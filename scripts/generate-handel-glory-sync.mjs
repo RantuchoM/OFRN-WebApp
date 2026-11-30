@@ -57,7 +57,7 @@ async function main() {
   const localDir = join(PARA_ACOMODAR_ROOT, TARGET_FOLDER);
   if (!existsSync(localDir)) throw new Error(`No está la carpeta local: ${localDir}`);
   const localNames = readdirSync(localDir)
-    .filter((f) => /\.pdf$/i.test(f))
+    .filter((f) => /\.pdf$/i.test(f) && !/^SCORE\b/i.test(f))
     .sort((a, b) => a.localeCompare(b, "es"));
   if (localNames.length !== 5) {
     throw new Error(`Se esperaban 5 PDF, hay ${localNames.length}`);

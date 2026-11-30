@@ -1246,7 +1246,7 @@ Fuente Drive [Orquesta particellas](https://drive.google.com/drive/folders/1HuUg
 | **3640** | Christmas Lullaby | Pärt, Arvo (255) | **5** | `Str` | [13TrnpJsujmtxEdUedg0Zf74RVSs3l8E1](https://drive.google.com/open?id=13TrnpJsujmtxEdUedg0Zf74RVSs3l8E1) |
 | **3641** | Estonian Lullaby | Pärt, Arvo (255) | **4** (falta Vln 2) | `Str` | [13OrYDRW4L6-ii-X7GuJgxkCCiaai47Wi](https://drive.google.com/open?id=13OrYDRW4L6-ii-X7GuJgxkCCiaai47Wi) |
 | **3642** | Vater unser | Pärt, Arvo (255) | **7** (SCORE + piano + cuerdas) | `Key - Str` | [1xWff483Dvqt1DGC6c9zrsxvgYsfyh1-p](https://drive.google.com/open?id=1xWff483Dvqt1DGC6c9zrsxvgYsfyh1-p) |
-| **3643** | Messiah [cuerdas y órgano] | Händel, G.F. (160) | **5** PDFs → **6** particellas | `Key - Str` | [1WolhjGr3Aw0NsHMLVISjYUOidMkPMIjy](https://drive.google.com/open?id=1WolhjGr3Aw0NsHMLVISjYUOidMkPMIjy) |
+| **3643** | Messiah [cuerdas y órgano] | Händel, G.F. (160) | **6** PDFs → **7** particellas (5 partes + SCORE) | `Key - Str` | [1WolhjGr3Aw0NsHMLVISjYUOidMkPMIjy](https://drive.google.com/open?id=1WolhjGr3Aw0NsHMLVISjYUOidMkPMIjy) |
 
 **Gira 130** *Navidad Coral* (18–19 dic 2026, Ensamble): bloque existente **Repertorio** (`programas_repertorios.id=100`). No se duplicó el bloque. Altas: 3640 orden 2, 3641 orden 3, 3642 orden 4, 3643 orden 5. Rutter **3196** (orden 1) no se tocó en esa carga; el 2026-09-29 se restauraron los nombres de los números en `obras.titulo` y en `titulo_concierto` de `repertorio_obras` **636**.
 
@@ -1262,7 +1262,7 @@ Fuente Drive [Orquesta particellas](https://drive.google.com/drive/folders/1HuUg
 - [x] Seeds aplicados (URLs Drive)
 - [ ] Estonian Lullaby: falta particella de **Violín 2**
 - [ ] Christmas / Estonian: sin SCORE
-- [ ] Messiah: sin vientos ni coro; duración `NULL` (partes de oratorio, no excerpt de YouTube); Vc+Cb misma hoja → dos slots, misma URL
+- [x] Messiah: SCORE Schering/Soldan, Peters 4500 (IMSLP #780570). Coro: Klavierauszug Peters 4501 (IMSLP #882345). Sin partes de vientos. Una silla Coro (sin headcount). Duración `NULL`; Vc+Cb misma hoja → dos slots, misma URL
 
 ---
 
@@ -1622,9 +1622,9 @@ Scripts: `aranjuezCatalog.mjs`, `process-aranjuez-local.mjs`, `generate-aranjuez
 
 ### Completado (2026-11-25) — Händel, And the Glory of the Lord (obra **3904**)
 
-Recorte del coro [3] Chorus (La mayor, 3/4, cierra en Adagio) desde `CUERDAS\Händel, G.F. - Messiah` (obra 3643). Cuerdas: página 3 (incluye el final del aria anterior). Violoncello y Contrabajo: páginas 3–4, un PDF y dos filas. Órgano: páginas 2–3. Orgánico `Key - Str`. Carpeta movida a `CUERDAS` ([Drive](https://drive.google.com/open?id=1PXj50RBWF1Wezl1yO7MbipYRfxVuCOzR)).
+Recorte del coro [3] Chorus (La mayor, 3/4, cierra en Adagio) desde `CUERDAS\Händel, G.F. - Messiah` (obra 3643). Cuerdas: página 3 (incluye el final del aria anterior). Violoncello y Contrabajo: páginas 3–4, un PDF y dos filas. Órgano: páginas 2–3. Score del mismo Peters/Schering: páginas 17–23 (el [4] Accompagnato empieza en la 24). Coro: recorte del Klavierauszug Peters 4501, páginas impresas 10–15. Orgánico `Key - Str + Coro` (una silla, sin headcount). Carpeta en `CUERDAS` ([Drive](https://drive.google.com/open?id=1PXj50RBWF1Wezl1yO7MbipYRfxVuCOzR)). Seed: `supabase/seed_messiah_schering_score.sql` (aplicado).
 
-Sin partes de coro en ese set. Duración 2:57 (Marriner, Academy of St Martin in the Fields, Decca 1976, solo este coro). Año 1741. Sigue en estado Solicitud. No hay YouTube de ese movimiento con fuente identificable.
+Duración 2:57 (Marriner, Academy of St Martin in the Fields, Decca 1976, solo este coro). Año 1741. Sigue en estado Solicitud. No hay YouTube de ese movimiento con fuente identificable.
 
 Scripts: `handelGloryCatalog.mjs`, `process-handel-glory-local.mjs`, `generate-handel-glory-sync.mjs`. Seed `supabase/seed_handel_glory_sync.sql`.
 
@@ -1678,7 +1678,7 @@ Sin sillas (no hay plantilla que no sea un invento):
 - **3911** Falú, estreno: título sin confirmar, sin material.
 - **3908** Rutter: derechos; no está definido si es piano u orquesta.
 
-**3904** Händel Glory: 6 partes reales (cuerdas + órgano). El coro SATB no se contó: no hay tamaño. **3894** Shostakovich: 6 partes reales (SCORE + 5 cuerdas); la nota dice que ya están cargadas. No se sumaron placeholders.
+**3904** Händel Glory: cuerdas + órgano + SCORE + Coro (Klavierauszug 4501 recortado; sin headcount). **3894** Shostakovich: 6 partes reales (SCORE + 5 cuerdas); la nota dice que ya están cargadas. No se sumaron placeholders.
 
 Coro en Mozart y Purcell: una sola silla marcador, no un headcount de cantantes. Mozart: no hay id Cantante Alto ni Cantante Bajo; el alto fue a Cantante Mezzo (**80**) y el bajo a Cantante Barítono (**38**).
 
@@ -1692,3 +1692,21 @@ Obras tocadas (26 particellas): **3209**, **3298**, **3322**, **3323**, **3324**
 
 - [x] Nota `CFg` y nombre `Fg Contrafagot` en linked
 - [x] Seeds y catálogos de esas obras alineados para que un re-run no vuelva al nombre viejo
+
+### Completado (2026-11-30) — Lote navidad cuerdas (Drive `1bd02QkY2zEMPMd4sDCPjhxhL3QpO-cso`)
+
+| ID | Título | Partes | Orgánico | Drive (CUERDAS) | Notas |
+|----|--------|--------|----------|-----------------|-------|
+| **3921** | Carol of the Bells, para Cuarteto de Cuerdas | 5 | `Str` | [1yKtIATfp7QM94KdwyQniyS8ArD1mx4J8](https://drive.google.com/open?id=1yKtIATfp7QM94KdwyQniyS8ArD1mx4J8) | Leontovych / arr. Naughtin |
+| **3922** | Jingle Bells, para Cuerdas | 7 | `Str` | [1oh69oNAEfyskP7UgWy96p9JSf89B7m-D](https://drive.google.com/open?id=1oh69oNAEfyskP7UgWy96p9JSf89B7m-D) | Dos atriles Vn1 (·1 ·2) |
+| **3923** | Palladio (I–III) | 6 | `Str` | [1u6ERxXloXl416YjEg4gfKWUF-1rjzxwr](https://drive.google.com/open?id=1u6ERxXloXl416YjEg4gfKWUF-1rjzxwr) | Jenkins; duración 960 s (Boosey 16′) |
+| **3924** | Noche de Paz, para Cuarteto de Cuerdas | 5 | `Str` | [1vBYY2QQivCN_toemFI09tAhulTo-0iLX](https://drive.google.com/open?id=1vBYY2QQivCN_toemFI09tAhulTo-0iLX) | Gruber / arr. Kono (Free-scores) |
+| **3925** | Deck the Halls, para Cuerdas | 6 (SCORE + 5) | `Str` | [1nEa4YR_ciD50FB2_XCv1KcUj7XwZAwiu](https://drive.google.com/open?id=1nEa4YR_ciD50FB2_XCv1KcUj7XwZAwiu) | Oficial; partes renombradas canónicamente (2026-11-30) |
+
+Scripts: `scripts/generate-navidad-lote-sync.mjs`. Seed `supabase/seed_navidad_lote_cuerdas_sync.sql` (aplicado). Tag **Navidad**. Carpetas movidas a `CUERDAS`.
+
+Asignadas a gira **171** *La Filarmonica Enciende la Navidad* (bloque repertorio **148**), junto con **3234** Canon en Re (Julayko), **970** A Christmas Festival [cuerdas] (Aburto) y **978** Navidad Blanca sencilla (Aibar). `sync_repertoire_shortcuts` OK.
+
+### Completado (2026-11-30) — Borodin, En las estepas del Asia Central (obra **3926**)
+
+Poema sinfónico 1880, 8:00. Estado Solicitud (sin PDF). Plantilla `2.2(EH).2.2 - 4.2.3.0 - Timp - Str` con sillas vacías. Primera en gira **201** *Horizontes del romanticismo ruso* (bloque **170**): orden 1; Sinfonía 2 (**3891**) y Concierto de Corno (**3649**) pasaron a 2 y 3.

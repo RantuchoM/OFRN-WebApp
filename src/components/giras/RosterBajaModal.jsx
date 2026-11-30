@@ -403,9 +403,13 @@ export default function RosterBajaModal({
     : isPresente
       ? "Confirmá el paso de ausente a presente en la nómina activa de la gira."
       : isGroupAlta
-        ? `Por inclusión de: ${causeLabels.join(", ") || "familia"}. Las personas marcadas recibirán notificación de convocatoria; las destildadas entrarán al roster sin mail.`
+        ? canNotify
+          ? `Por inclusión de: ${causeLabels.join(", ") || "familia"}. Las personas marcadas recibirán notificación de convocatoria; las destildadas entrarán al roster sin mail.`
+          : `Por inclusión de: ${causeLabels.join(", ") || "familia"}. Todavía no hay convocatoria inicial: nadie recibirá mail. Las personas marcadas entran al roster; las destildadas quedan afuera de este alta.`
         : isGroupBaja
-          ? `Por exclusión de: ${causeLabels.join(", ") || "fuente grupal"}. Las personas marcadas se desconvocarán; las destildadas quedarán como convocatoria manual sin notificación.`
+          ? canNotify
+            ? `Por exclusión de: ${causeLabels.join(", ") || "fuente grupal"}. Las personas marcadas se desconvocarán; las destildadas quedarán como convocatoria manual sin notificación.`
+            : `Por exclusión de: ${causeLabels.join(", ") || "fuente grupal"}. Todavía no hay convocatoria inicial: nadie recibirá mail. Las personas marcadas se desconvocan; las destildadas quedan como convocatoria manual.`
           : isDesconvocar
             ? "Indicá el motivo de la desconvocatoria."
             : "Indicá el motivo de la baja.";
@@ -707,8 +711,12 @@ export default function RosterBajaModal({
               <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2">
                 <p className="text-xs font-semibold text-slate-700">
                   {isGroupAlta
-                    ? `Se notificará a ${selectedCount} persona${selectedCount === 1 ? "" : "s"}`
-                    : `Se desconvocará a ${selectedCount} persona${selectedCount === 1 ? "" : "s"}`}
+                    ? canNotify
+                      ? `Se notificará a ${selectedCount} persona${selectedCount === 1 ? "" : "s"}`
+                      : `Entrarán al roster ${selectedCount} persona${selectedCount === 1 ? "" : "s"} (sin mail)`
+                    : canNotify
+                      ? `Se desconvocará a ${selectedCount} persona${selectedCount === 1 ? "" : "s"}`
+                      : `Se desconvocará a ${selectedCount} persona${selectedCount === 1 ? "" : "s"} (sin mail)`}
                 </p>
                 {manualAffectedCount > 0 && (
                   <p className="text-[11px] text-amber-800 mt-1 leading-snug">
