@@ -35,7 +35,6 @@ import { resolveLocalidadResidencia } from "../../utils/integranteDomicilioViati
 import {
   canonicalizeMealDiet,
   compareMealDietLabels,
-  isStandardOfrnDiet,
 } from "../../utils/dietOptions";
 import {
   isPersonEligibleForMealSlot,
@@ -1140,11 +1139,7 @@ function ComensalesDetailModal({
                         {seatingApellidoNombre(p)}
                       </span>
                       <span className="text-[10px] text-slate-400 uppercase truncate max-w-[40%] text-right shrink-0">
-                        {(!isStandardOfrnDiet(p.alimentacion)
-                          ? canonicalizeMealDiet(p.alimentacion)
-                          : null) ||
-                          p.instrumentos?.instrumento ||
-                          ""}
+                        {canonicalizeMealDiet(p.alimentacion)}
                       </span>
                     </li>
                   ))}
