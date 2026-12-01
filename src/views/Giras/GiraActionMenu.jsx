@@ -20,6 +20,7 @@ import {
   IconCopy,
   IconLayout,
   IconEye,
+  IconDrive,
 } from "../../components/ui/Icons";
 import AppNavLink from "../../components/ui/AppNavLink";
 
@@ -40,6 +41,7 @@ const GiraActionMenu = ({
   onClose,
   onMyRooming,
   onViewStagePlot,
+  hideAgendaForCobertura = false,
 }) => {
   const [expandedCategory, setExpandedCategory] = useState(null);
   const menuRef = useRef(null);
@@ -48,6 +50,9 @@ const GiraActionMenu = ({
   // Solo difusión: tiene rol difusión y no es editor → en el menú solo ve la opción Difusión
   const isOnlyDifusion = isDifusion && !isEditor;
   const isGuest = normalizedRole === "invitado";
+  // Accesos tipo tarjeta (Agenda / Partes / Drive / Comidas / Alojamiento):
+  // solo vista no editor (músico / personal). Editores ya tienen Logística completa.
+  const showPersonalShortcuts = !isEditor && !isOnlyDifusion;
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -175,6 +180,65 @@ const GiraActionMenu = ({
       {isOpen && (
         <div className="absolute right-0 top-full mt-1 w-64 md:w-56 bg-white rounded-xl shadow-2xl border border-slate-200 z-[1000] overflow-hidden animate-in fade-in zoom-in-95 origin-top-right">
           <div className="max-h-[60vh] overflow-y-auto">
+            {showPersonalShortcuts && (
+              <div className="border-b border-slate-100 py-1">
+                <div className="px-4 py-1.5 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                  Mis accesos
+                </div>
+                {!hideAgendaForCobertura ? (
+                  <SubMenuItem
+                    icon={IconCalendar}
+                    label="Agenda"
+                    view="AGENDA"
+                  />
+                ) : (
+                  <div className="w-full text-left px-4 py-3 md:py-2 text-sm md:text-xs flex items-center gap-3 md:gap-2 text-slate-300 pl-6 cursor-not-allowed">
+                    <IconCalendar size={16} className="shrink-0" />
+                    <span>Agenda (te cubren)</span>
+                  </div>
+                )}
+                <SubMenuItem
+                  icon={IconMusic}
+                  label="Mis Partes"
+                  view="REPERTOIRE"
+                  subTab="my_parts"
+                />
+                <button
+                  type="button"
+                  disabled={!gira.google_drive_folder_id}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (!gira.google_drive_folder_id) return;
+                    onClose();
+                    window.open(
+                      `https://drive.google.com/drive/folders/${gira.google_drive_folder_id}`,
+                      "_blank",
+                    );
+                  }}
+                  className={`w-full text-left px-4 py-3 md:py-2 text-sm md:text-xs flex items-center gap-3 md:gap-2 border-l-2 border-transparent pl-6 ${
+                    gira.google_drive_folder_id
+                      ? "text-slate-600 hover:bg-slate-50 hover:border-indigo-500"
+                      : "text-slate-300 cursor-not-allowed"
+                  }`}
+                >
+                  <IconDrive size={16} className="text-slate-400 shrink-0" />
+                  <span>Drive</span>
+                </button>
+                <SubMenuItem
+                  icon={IconUtensils}
+                  label="Mis Comidas"
+                  view="MEALS_PERSONAL"
+                />
+                {typeof onMyRooming === "function" && (
+                  <SubMenuItem
+                    icon={IconHotel}
+                    label="Mi Alojamiento"
+                    onClick={onMyRooming}
+                  />
+                )}
+              </div>
+            )}
+
             <CategoryItem
               label="Repertorio"
               icon={IconMusic}
@@ -199,25 +263,29 @@ const GiraActionMenu = ({
                 subTab="seating"
                 seatingView="escenario"
               />
-              <SubMenuItem
-                icon={IconFileText}
-                label="Mis Partes"
-                view="REPERTOIRE"
-                subTab="my_parts"
-              />
+              {!showPersonalShortcuts && (
+                <SubMenuItem
+                  icon={IconFileText}
+                  label="Mis Partes"
+                  view="REPERTOIRE"
+                  subTab="my_parts"
+                />
+              )}
             </CategoryItem>
 
-            <CategoryItem
-              icon={IconCalendar}
-              label="Agenda"
-              categoryKey="agenda"
-            >
-              <SubMenuItem
+            {!showPersonalShortcuts && (
+              <CategoryItem
                 icon={IconCalendar}
-                label="Agenda Detallada"
-                view="AGENDA"
-              />
-            </CategoryItem>
+                label="Agenda"
+                categoryKey="agenda"
+              >
+                <SubMenuItem
+                  icon={IconCalendar}
+                  label="Agenda Detallada"
+                  view="AGENDA"
+                />
+              </CategoryItem>
+            )}
 
             {isEditor && (
               <CategoryItem

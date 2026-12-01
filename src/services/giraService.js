@@ -830,7 +830,7 @@ export const getMyRoomingStatus = async (supabase, giraId, userId) => {
           hora_checkin,
           hora_checkout,
           id_segmento,
-          hoteles (nombre),
+          hoteles (nombre, direccion, link_mapa, telefono, localidades (localidad)),
           hospedaje_habitaciones (
             id,
             id_hospedaje,
@@ -992,6 +992,10 @@ export const getMyRoomingStatus = async (supabase, giraId, userId) => {
 
       assignments.push({
         hotel: booking.hoteles?.nombre || "Sin nombre asignado",
+        direccion: booking.hoteles?.direccion || null,
+        localidad: booking.hoteles?.localidades?.localidad || null,
+        link_mapa: booking.hoteles?.link_mapa || null,
+        telefono: booking.hoteles?.telefono || null,
         ...formatOccupancyStay(stay.dateIn, stay.dateOut, log),
         segmentIndex: segRow?.indice ?? null,
         segmentLabel: segRow

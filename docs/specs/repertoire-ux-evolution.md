@@ -1736,3 +1736,34 @@ Solicitudes del día con `link_drive` ya cargado y 0 particellas. Copiadas a Par
 - [x] PDFs canónicos + carpetas movidas (id Drive estable)
 - [x] Seed aplicado linked → Oficial con URLs
 - [x] Trigger `Timp.+n` aplicado y backfill
+
+### Completado (2026-12-01) — Palabras clave: Académico / Popular + específicos
+
+Taxonomía de filtrado en Archivo (`palabras_clave` / `obras_palabras_clave`):
+
+- **Académico** (id 69): paraguas de repertorio clásico/académico + forma cuando el título lo deja claro (`Sinfonía`, `Concierto`, `Obertura`, `Suite`, `Poema Sinfónico`, `Ballet`, `Oratorio`, `Aria`, `Cámara`, `Romanza`).
+- **Popular** (id 8): paraguas de lo no académico (Tango, Folclore, Jazz, Rock/Pop y afines) **junto** al tag específico.
+- Académico y Popular son **excluyentes** (0 solapes tras el sync).
+- Unificación: asignaciones `Folklore` → `Folclore`; tag `poe` → `Poema Sinfónico`; ambos tags basura eliminados.
+
+| Métrica | Antes | Después |
+|---------|------:|--------:|
+| Obras con ≥1 tag | 493 | **1517** (100%) |
+| Sin tag | 1024 | **0** |
+| Académico | 0 | ~854 |
+| Popular | ~62 | ~611 |
+| Tango | ~98 | ~193 |
+| Folclore | ~35 | ~174 |
+
+Scripts / seeds (aplicados linked):
+
+| Archivo | Rol |
+|---------|-----|
+| `scripts/classify-obras-tags.mjs` | Clasificador principal (compositor + título) → `supabase/seed_obras_tags_academico_popular_sync.sql` |
+| `scripts/classify-obras-tags-review-pass.mjs` … `pass4.mjs` | Cola incierta / revisión humana rápida |
+| `supabase/seed_obras_tags_*_sync.sql` | INSERT idempotente `obras_palabras_clave` |
+
+- [x] Crear `Académico`; unificar Folklore/poe
+- [x] Backfill Popular/Académico sobre obras ya tagueadas
+- [x] Pasada obra por obra + review passes hasta 0 sin tag
+- [x] Seeds aplicados en proyecto linked OFRN

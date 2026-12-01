@@ -11,8 +11,6 @@ import {
   IconMusic,
   IconChevronDown,
   IconHotel,
-  IconX,
-  IconClock,
   IconAlertTriangle,
   IconEdit,
 } from "../../components/ui/Icons";
@@ -24,38 +22,18 @@ import CommentButton from "../../components/comments/CommentButton";
 import RepertoireManager from "../../components/repertoire/RepertoireManager";
 import ProgramBorradorHelpBadge from "../../components/giras/ProgramBorradorHelpBadge";
 import GiraActionMenu from "./GiraActionMenu";
+import MyRoomingModal from "./MyRoomingModal";
 import StagePlotViewerModal from "./StagePlotViewerModal";
 import AppNavLink from "../../components/ui/AppNavLink";
 import { getProgramStyle, checkIsConvoked } from "../../utils/giraUtils";
 import { filterMembershipRowsForProgramDate } from "../../utils/ensembleMembership";
 import { getMyRoomingStatus } from "../../services/giraService";
-import {
-  formatHotelNights,
-  stayNightMarks,
-} from "../../utils/hotelStayEvents";
-import { createPortal } from "react-dom";
 import { resolveMiCoberturaForUser } from "../../utils/coberturaGira";
 
 const sliceTime = (value, fallback) => {
   if (value == null || value === "") return fallback;
   const s = String(value);
   return s.length >= 5 ? s.slice(0, 5) : s;
-};
-
-const formatRoomingMoment = (fecha, hora, defaultTime) => {
-  const timeStr = sliceTime(hora, defaultTime);
-  if (!fecha) {
-    return { dayLabel: null, timeLabel: `${timeStr} hs` };
-  }
-  const day = String(fecha).slice(0, 10);
-  const parsed = new Date(`${day}T${timeStr}`);
-  if (Number.isNaN(parsed.getTime())) {
-    return { dayLabel: null, timeLabel: `${timeStr} hs` };
-  }
-  return {
-    dayLabel: format(parsed, "EEEE dd/MM", { locale: es }),
-    timeLabel: `${timeStr} hs`,
-  };
 };
 
 const normalizeFamily = (value) =>
@@ -808,6 +786,7 @@ export default function GiraCard({
                   onDuplicate={() => onDuplicate(gira)}
                   onMyRooming={handleOpenMyRooming}
                   onViewStagePlot={handleViewStagePlot}
+                  hideAgendaForCobertura={hideAgendaForCobertura}
                 />
               </div>
               <div className="p-2 rounded-full hover:bg-white transition-colors [&_button]:text-slate-500 [&_button:hover]:text-fixed-indigo-600">
@@ -909,6 +888,7 @@ export default function GiraCard({
                 onDuplicate={() => onDuplicate(gira)}
                 onMyRooming={handleOpenMyRooming}
                 onViewStagePlot={handleViewStagePlot}
+                hideAgendaForCobertura={hideAgendaForCobertura}
               />
             </div>
           </div>
@@ -1184,6 +1164,7 @@ export default function GiraCard({
               onDuplicate={() => onDuplicate(gira)}
               onMyRooming={handleOpenMyRooming}
               onViewStagePlot={handleViewStagePlot}
+              hideAgendaForCobertura={hideAgendaForCobertura}
             />
           </div>
 
@@ -1322,157 +1303,12 @@ export default function GiraCard({
           )}
         </div>
       </div>
-      {/* MODAL MI ROOMING */}
-      {showRoomingModal &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-            onClick={() => setShowRoomingModal(false)}
-          >
-            <div
-              className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200 max-h-[85vh] flex flex-col"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="bg-fixed-indigo-600 p-4 text-white flex justify-between items-center shrink-0">
-                <h3 className="font-bold flex items-center gap-2">
-                  <IconHotel size={18} /> Mi Alojamiento
-                </h3>
-                <button
-                  onClick={() => setShowRoomingModal(false)}
-                  className="hover:rotate-90 transition-transform"
-                >
-                  <IconX size={20} />
-                </button>
-              </div>
-
-              <div className="p-5 space-y-4 overflow-y-auto">
-                {loadingRooming ? (
-                  <div className="py-10 text-center text-slate-400 animate-pulse">
-                    Consultando asignación...
-                  </div>
-                ) : myRooming?.assignments?.length > 0 ? (
-                  <>
-                    {myRooming.assignments.length > 1 && (
-                      <p className="text-xs text-slate-500">
-                        Tenés {myRooming.assignments.length} alojamientos en esta gira
-                      </p>
-                    )}
-                    {myRooming.assignments.map((assignment, idx) => {
-                      const checkIn = formatRoomingMoment(
-                        assignment.fecha_checkin,
-                        assignment.hora_checkin,
-                        "14:00",
-                      );
-                      const checkOut = formatRoomingMoment(
-                        assignment.fecha_checkout,
-                        assignment.hora_checkout,
-                        "10:00",
-                      );
-
-                      const nightMarks = stayNightMarks({
-                        early: assignment.earlyCheckIn,
-                        late: assignment.lateCheckOut,
-                      });
-
-                      return (
-                        <div
-                          key={`${assignment.room?.id ?? idx}-${assignment.hotel}`}
-                          className={`space-y-4 ${
-                            myRooming.assignments.length > 1
-                              ? "rounded-xl border border-slate-200 bg-slate-50/60 p-4"
-                              : ""
-                          }`}
-                        >
-                          {assignment.segmentLabel &&
-                            myRooming.assignments.length > 1 && (
-                              <div className="text-[10px] uppercase font-black text-indigo-600 tracking-wider">
-                                {assignment.segmentLabel}
-                              </div>
-                            )}
-
-                          <div>
-                            <label className="text-[10px] uppercase font-black text-slate-400 tracking-wider">
-                              Hotel
-                            </label>
-                            <div className="text-lg font-bold text-slate-800">
-                              {assignment.hotel}
-                            </div>
-                          </div>
-
-                          <div className="grid grid-cols-2 gap-4 py-3 border-y border-slate-100">
-                            <div>
-                              <label className="text-[10px] uppercase font-black text-slate-400 tracking-wider flex items-center gap-1">
-                                <IconClock size={10} /> Check-In
-                              </label>
-                              <div className="font-semibold text-slate-700 font-mono">
-                                {checkIn.dayLabel ? (
-                                  <>
-                                    <div>{checkIn.dayLabel}</div>
-                                    <div>{checkIn.timeLabel}</div>
-                                  </>
-                                ) : (
-                                  checkIn.timeLabel
-                                )}
-                              </div>
-                            </div>
-                            <div>
-                              <label className="text-[10px] uppercase font-black text-slate-400 tracking-wider flex items-center gap-1">
-                                <IconClock size={10} /> Check-Out
-                              </label>
-                              <div className="font-semibold text-slate-700 font-mono">
-                                {checkOut.dayLabel ? (
-                                  <>
-                                    <div>{checkOut.dayLabel}</div>
-                                    <div>{checkOut.timeLabel}</div>
-                                  </>
-                                ) : (
-                                  checkOut.timeLabel
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                          {assignment.nights != null && assignment.nights > 0 && (
-                            <div className="text-sm text-slate-600">
-                              <span className="text-[10px] uppercase font-black text-slate-400 tracking-wider mr-2">
-                                Noches
-                              </span>
-                              <span className="font-bold text-slate-800">
-                                {formatHotelNights(assignment.nights)}
-                              </span>
-                              {nightMarks.length > 0 && (
-                                <span className="ml-2 text-[11px] font-semibold text-sky-700">
-                                  {nightMarks.join(" · ")}
-                                </span>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </>
-                ) : (
-                  <div className="py-8 text-center px-4">
-                    <div className="text-slate-300 mb-2">
-                      <IconHotel size={40} className="mx-auto" />
-                    </div>
-                    <p className="text-slate-500 text-sm italic">
-                      No tienes una habitación asignada en este programa
-                      todavía.
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              <button
-                onClick={() => setShowRoomingModal(false)}
-                className="w-full py-4 bg-slate-50 text-slate-500 font-bold text-sm hover:bg-slate-100 transition-colors border-t border-slate-100"
-              >
-                Entendido
-              </button>
-            </div>
-          </div>,
-          document.body,
-        )}
+      <MyRoomingModal
+        open={showRoomingModal}
+        onClose={() => setShowRoomingModal(false)}
+        loading={loadingRooming}
+        myRooming={myRooming}
+      />
       <StagePlotViewerModal
         open={showStagePlotViewer}
         onClose={() => setShowStagePlotViewer(false)}

@@ -125,3 +125,10 @@
 - **Marca:** la cuenta cuyo mail es `ofrn.archivo@gmail.com` (`integrantes.mail`). No hay un `rol_sistema` aparte: tiene el rol `admin` que ya existe.
 - **Permisos:** un admin, en Gestión de usuarios, no puede bajarle los roles. El control queda en candado (`UsersManager`, `isProtectedIntegrante`). El trigger `integrantes_protect_owner_accounts` rechaza cambiar `rol_sistema` o el mail y rechaza borrar esa fila. Misma lista en `src/utils/protectedIntegrantes.js` y `integrantes_is_protected_email`.
 - **Boletas:** con «Ver como…», es la única sesión real que ve la boleta de la persona impersonada. Un admin común no la carga. Detalle en `concerto-competicion-votacion.md`.
+
+## 17. Listado Giras · vista tabla: accesos personales en ⋮
+- **Estado**: Completado (2026-12-01).
+- **Quién:** solo no editores (`!isEditor` en la fila = no puede editar ese programa; con rol efectivo músico/personal). Difusión-only sigue viendo solo Difusión.
+- **Qué:** dentro del menú ⋮, bloque **Mis accesos**: Agenda, Mis Partes, Drive, Mis Comidas, Mi Alojamiento (equivalente a los iconos rápidos de la tarjeta). No se agregan botones sueltos en la fila para no ensanchar la columna sticky.
+- **Mi Alojamiento:** modal compartido `MyRoomingModal` (también tarjeta); incluye dirección del hotel.
+- **Implementación:** `GiraActionMenu.jsx`, `GirasTableList.jsx`, `MyRoomingModal.jsx`, `GiraCard.jsx`, `giraService.getMyRoomingStatus`.

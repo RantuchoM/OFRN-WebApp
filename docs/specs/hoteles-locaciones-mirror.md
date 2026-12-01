@@ -48,3 +48,4 @@ Cada hotel maestro (`hoteles`) tiene una locación espejo (`locaciones`) vincula
 - [x] Anchos de columna redimensionables + editor expandible en `UniversalTable`
 - [x] Unificar locaciones (merge duplicados + remap FKs)
 - [x] RPC atómico `merge_locaciones` (rollback si falla a mitad)
+- [x] Migración `20261201150110_fix_hoteles_locaciones_drop_legacy_sync_triggers.sql`: elimina `trigger_sync_hotel_locacion` (BEFORE) + `trigger_sync_locacion_hotel` y funciones `sync_hotel_to_location` / `sync_location_to_hotel`, que coexistían con el espejo AFTER y rompían el UPDATE de `direccion` (ERROR 27000).

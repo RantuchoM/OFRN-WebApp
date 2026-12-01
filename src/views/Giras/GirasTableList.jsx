@@ -19,7 +19,9 @@ import { normalizeStringsComposition } from "../../utils/organicoConvocado";
 import { OrganicoConvocadoWithStrings } from "../../components/instrumentation/StringsCompositionMark";
 import ProgramBorradorHelpBadge from "../../components/giras/ProgramBorradorHelpBadge";
 import GiraActionMenu from "./GiraActionMenu";
+import MyRoomingModal from "./MyRoomingModal";
 import StagePlotViewerModal from "./StagePlotViewerModal";
+import { getMyRoomingStatus } from "../../services/giraService";
 
 const GRID_COLS =
   "grid-cols-[5.25rem_6.75rem_7.25rem_minmax(7rem,11rem)_minmax(11rem,2fr)_minmax(7rem,0.7fr)_minmax(11rem,13rem)_7.5rem] items-start gap-x-3";
@@ -187,6 +189,9 @@ function GiraTableRow({
   const [repertoireLocal, setRepertoireLocal] = useState(null);
   const [concertsLocal, setConcertsLocal] = useState(null);
   const [showStagePlotViewer, setShowStagePlotViewer] = useState(false);
+  const [myRooming, setMyRooming] = useState(null);
+  const [showRoomingModal, setShowRoomingModal] = useState(false);
+  const [loadingRooming, setLoadingRooming] = useState(false);
   const repertoireOpen = repertoireLocal ?? showRepertoire;
   const concertsOpen = concertsLocal ?? expandAllConcerts;
 
@@ -304,6 +309,23 @@ function GiraTableRow({
   const handleViewChange = (mode, tab) => {
     setActiveMenuId(null);
     updateView(mode, gira.id, tab);
+  };
+
+  const handleOpenMyRooming = async () => {
+    if (!user?.id) {
+      console.error("No hay un usuario identificado en el contexto");
+      return;
+    }
+    setLoadingRooming(true);
+    setShowRoomingModal(true);
+    try {
+      const data = await getMyRoomingStatus(supabase, gira.id, user.id);
+      setMyRooming(data);
+    } catch (error) {
+      console.error("Error al obtener rooming:", error);
+    } finally {
+      setLoadingRooming(false);
+    }
   };
 
   const coberturaTagTone =
@@ -509,9 +531,11 @@ function GiraTableRow({
             onClose={() => setActiveMenuId(null)}
             onMove={() => onMove(gira)}
             onDuplicate={() => onDuplicate(gira)}
+            onMyRooming={handleOpenMyRooming}
             onViewStagePlot={
               canViewStagePlot ? () => setShowStagePlotViewer(true) : undefined
             }
+            hideAgendaForCobertura={hideAgendaForCobertura}
           />
           </div>
           <button
@@ -622,6 +646,12 @@ function GiraTableRow({
         </div>
       )}
 
+      <MyRoomingModal
+        open={showRoomingModal}
+        onClose={() => setShowRoomingModal(false)}
+        loading={loadingRooming}
+        myRooming={myRooming}
+      />
       {showStagePlotViewer && (
         <StagePlotViewerModal
           open
