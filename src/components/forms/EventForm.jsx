@@ -37,6 +37,7 @@ import {
   isEventosInternasEmpty,
   sanitizeEventosInternasHtml,
 } from "../../utils/eventosInternas";
+import { normalizeEventDescripcionHtmlForSave } from "../../utils/eventDescripcionHtml";
 import { uploadEventoInternasImage } from "../../services/eventosInternasService";
 import FimbaRichTextEditor from "../../views/Fimba/FimbaRichTextEditor";
 import {
@@ -287,6 +288,17 @@ export default function EventForm({
   // 2. CREAR LA REFERENCIA
   const editorRef = useRef(null);
 
+  const syncDescripcionFromEditor = () => {
+    if (!editorRef.current) return;
+    const cleaned = normalizeEventDescripcionHtmlForSave(
+      editorRef.current.innerHTML,
+    );
+    if (editorRef.current.innerHTML !== cleaned) {
+      editorRef.current.innerHTML = cleaned;
+    }
+    setFormData((prev) => ({ ...prev, descripcion: cleaned }));
+  };
+
   // 3. FUNCIÓN CORREGIDA (Usa la ref y verifica que exista)
   const handleExecCommand = (command) => {
     // 1. Asegurar que tenemos la referencia antes de nada
@@ -300,9 +312,23 @@ export default function EventForm({
     editorRef.current.focus();
 
     // 4. Actualizar el estado manualmente leyendo el DOM actual
-    // Lo hacemos AQUÍ directamente para tener la versión más fresca
-    const newHtml = editorRef.current.innerHTML;
-    setFormData((prev) => ({ ...prev, descripcion: newHtml }));
+    syncDescripcionFromEditor();
+  };
+
+  const handleDescripcionPaste = (e) => {
+    e.preventDefault();
+    if (!editorRef.current) return;
+    const html = e.clipboardData?.getData("text/html") || "";
+    const plain = e.clipboardData?.getData("text/plain") || "";
+    const fragment = html
+      ? normalizeEventDescripcionHtmlForSave(html)
+      : String(plain)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/\r\n|\r|\n/g, "<br>");
+    document.execCommand("insertHTML", false, fragment || "");
+    syncDescripcionFromEditor();
   };
   const handleChange = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -377,6 +403,7 @@ export default function EventForm({
     (nextTipoId) => {
       const next = {
         ...formData,
+        descripcion: normalizeEventDescripcionHtmlForSave(formData.descripcion),
         ...(nextTipoId != null ? { id_tipo_evento: nextTipoId } : {}),
       };
       if (
@@ -395,7 +422,10 @@ export default function EventForm({
     if (maybeStayHourPrompt(formData.id_tipo_evento, formData.hora_inicio, true)) {
       return;
     }
-    onSave(formData);
+    const cleanedDescripcion = normalizeEventDescripcionHtmlForSave(
+      formData.descripcion,
+    );
+    onSave({ ...formData, descripcion: cleanedDescripcion });
   };
 
   const handleSafeClose = (e) => {
@@ -507,7 +537,8 @@ export default function EventForm({
               id="rich-editor"
               contentEditable
               suppressContentEditableWarning={true}
-              className="p-3 text-sm outline-none min-h-[80px] max-h-[150px] overflow-y-auto bg-white whitespace-pre-wrap"
+              className="p-3 text-sm outline-none min-h-[80px] max-h-[150px] overflow-y-auto bg-white whitespace-pre-wrap text-slate-800"
+              onPaste={handleDescripcionPaste}
               // CORRECCIÓN CLAVE AQUÍ:
               onInput={(e) => {
                 // 1. Capturamos el valor INMEDIATAMENTE en una variable
@@ -524,7 +555,8 @@ export default function EventForm({
                   !editorRef.current.innerHTML &&
                   formData.descripcion
                 ) {
-                  editorRef.current.innerHTML = formData.descripcion;
+                  editorRef.current.innerHTML =
+                    normalizeEventDescripcionHtmlForSave(formData.descripcion);
                 }
               }}
             />
@@ -534,11 +566,14 @@ export default function EventForm({
           {React.useEffect(() => {
             // Solo si tenemos referencia y datos
             if (editorRef.current && formData.descripcion !== undefined) {
+              const cleaned = normalizeEventDescripcionHtmlForSave(
+                formData.descripcion,
+              );
               // Y SOLO si el contenido visual es diferente al dato (para evitar loops)
-              if (editorRef.current.innerHTML !== formData.descripcion) {
+              if (editorRef.current.innerHTML !== cleaned) {
                 // Y CRUCIAL: Solo si NO estamos escribiendo en él activamente
                 if (document.activeElement !== editorRef.current) {
-                  editorRef.current.innerHTML = formData.descripcion;
+                  editorRef.current.innerHTML = cleaned;
                 }
               }
             }
@@ -546,7 +581,8 @@ export default function EventForm({
           {/* Dependencia formData.id para que se resetee al cambiar de evento, pero no en cada letra */}
 
           <p className="text-[9px] text-slate-400 mt-1 text-right">
-            Escribe libremente. Usa los botones para formato.
+            Escribe libremente. Usa los botones para formato. Sin color de letra
+            (se limpia al pegar/guardar).
           </p>
         </div>
         <div className="flex items-stretch gap-2">

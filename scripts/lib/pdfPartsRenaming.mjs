@@ -90,7 +90,7 @@ export function normalizeInstrumentLabel(rawName) {
     return inst;
   }
 
-  if (/\bscore\b|partitura|full score/i.test(name)) return "SCORE";
+  if (/\bscore\b|\bmaster\b|partitura|full score/i.test(name)) return "SCORE";
   if (/\b[oó]rgano\b|\borgan\b/i.test(name) && !/orchestra/i.test(name))
     return "Órgano";
   if (/\btenor\b/i.test(name) && !/\bsax/i.test(name)) return "Voz";
@@ -198,7 +198,7 @@ export function normalizeInstrumentLabel(rawName) {
   if (/\bviolino\b/i.test(name)) return "Violín 1";
   if (/\bvioloncelo\b/i.test(name)) return "Violoncello";
   if (/\bcontrabaixo\b/i.test(name)) return "Contrabajo";
-  if (/\bpercuss[aã]o\b/i.test(name)) return "Perc Percusión";
+  if (/\bpercuss[aã]o\b/i.test(name)) return "Percusión";
   if (/\bbombo\b|\bgran\s+cassa\b/i.test(name)) return "Perc Bombo";
   if (/\bpratos\b|\bpiatti\b/i.test(name)) return "Perc Platillo";
   if (/\btamburo\b|\btamburino\b/i.test(name)) return "Perc Tambor";
@@ -461,11 +461,11 @@ export function normalizeInstrumentLabel(rawName) {
     );
     if (percNum) {
       const n = percNum[1] || percNum[2] || percNum[3];
-      return `Perc Percusión ${n}`;
+      return `Percusión ${n}`;
     }
   }
   if (/\bpercussion\b|\bpercusión\b|\bpercusi[oó]n\b|\bperc\b/i.test(name))
-    return "Perc Percusión";
+    return "Percusión";
   if (/\bbells\b|\bcampanas?\b/i.test(name) && /\bperc\b/i.test(name))
     return "Perc Campanas";
   if (/\bharp\b|\barpa\s*2\b/i.test(name)) return "Arpa 2";

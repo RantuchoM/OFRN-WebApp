@@ -3,6 +3,7 @@ import EventDescripcionImagesButton from "./EventDescripcionImagesButton";
 import { highlightHtmlSearch } from "../../utils/agendaHelpers";
 import {
   extractEventDescripcionImageSrcs,
+  stripEventDescripcionTextColors,
   stripHtmlImageTags,
 } from "../../utils/eventDescripcionHtml";
 
@@ -29,7 +30,10 @@ export default function AgendaEventDescripcionHtml({
   );
   const displayHtml = useMemo(() => {
     if (!raw) return "";
-    return highlightHtmlSearch(stripHtmlImageTags(raw), query);
+    return highlightHtmlSearch(
+      stripEventDescripcionTextColors(stripHtmlImageTags(raw)),
+      query,
+    );
   }, [raw, query]);
 
   useEffect(() => {

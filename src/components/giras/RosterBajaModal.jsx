@@ -220,6 +220,12 @@ export default function RosterBajaModal({
     return affectedMembers.filter((a) => a.isAlreadyManual).length;
   }, [isGroupChange, affectedMembers]);
 
+  /** Alta por fuente: entran todos los nuevos; la casilla solo afecta mail. */
+  const enteringAltaCount = useMemo(() => {
+    if (!isGroupAlta) return 0;
+    return affectedMembers.filter((a) => !a.isAlreadyManual).length;
+  }, [isGroupAlta, affectedMembers]);
+
   const selectedCoberturaPerson = useMemo(() => {
     if (!coberturaId) return null;
     return (
@@ -358,7 +364,9 @@ export default function RosterBajaModal({
   );
 
   const nombre = isGroupChange
-    ? `${selectedCount} de ${affectedMembers.length} integrante(s)`
+    ? isGroupAlta && !canNotify
+      ? `${enteringAltaCount} integrante(s) (sin mail)`
+      : `${selectedCount} de ${affectedMembers.length} integrante(s)`
     : musician.nombre_completo || seatingApellidoNombre(musician);
 
   const isDesconvocar = action === "desconvocar";
@@ -405,11 +413,11 @@ export default function RosterBajaModal({
       : isGroupAlta
         ? canNotify
           ? `Por inclusión de: ${causeLabels.join(", ") || "familia"}. Las personas marcadas recibirán notificación de convocatoria; las destildadas entrarán al roster sin mail.`
-          : `Por inclusión de: ${causeLabels.join(", ") || "familia"}. Todavía no hay convocatoria inicial: nadie recibirá mail. Las personas marcadas entran al roster; las destildadas quedan afuera de este alta.`
+          : `Por inclusión de: ${causeLabels.join(", ") || "familia"}. Nadie recibirá mail (falta la convocatoria inicial o las notificaciones están desactivadas). Las personas nuevas de la fuente entran al roster; las casillas solo sirven para avisar cuando ya se pueda notificar.`
         : isGroupBaja
           ? canNotify
             ? `Por exclusión de: ${causeLabels.join(", ") || "fuente grupal"}. Las personas marcadas se desconvocarán; las destildadas quedarán como convocatoria manual sin notificación.`
-            : `Por exclusión de: ${causeLabels.join(", ") || "fuente grupal"}. Todavía no hay convocatoria inicial: nadie recibirá mail. Las personas marcadas se desconvocan; las destildadas quedan como convocatoria manual.`
+            : `Por exclusión de: ${causeLabels.join(", ") || "fuente grupal"}. Nadie recibirá mail. Las personas marcadas se desconvocan; las destildadas quedan como convocatoria manual.`
           : isDesconvocar
             ? "Indicá el motivo de la desconvocatoria."
             : "Indicá el motivo de la baja.";
@@ -713,16 +721,24 @@ export default function RosterBajaModal({
                   {isGroupAlta
                     ? canNotify
                       ? `Se notificará a ${selectedCount} persona${selectedCount === 1 ? "" : "s"}`
-                      : `Entrarán al roster ${selectedCount} persona${selectedCount === 1 ? "" : "s"} (sin mail)`
+                      : `Entrarán al roster ${enteringAltaCount} persona${enteringAltaCount === 1 ? "" : "s"} (sin mail)`
                     : canNotify
                       ? `Se desconvocará a ${selectedCount} persona${selectedCount === 1 ? "" : "s"}`
                       : `Se desconvocará a ${selectedCount} persona${selectedCount === 1 ? "" : "s"} (sin mail)`}
                 </p>
                 {manualAffectedCount > 0 && (
                   <p className="text-[11px] text-amber-800 mt-1 leading-snug">
-                    {manualAffectedCount === 1
-                      ? `Hay 1 persona convocada manualmente: ${isGroupAlta ? "no se notificará" : "no se desconvocará"} salvo que actives su casilla.`
-                      : `Hay ${manualAffectedCount} personas convocadas manualmente: ${isGroupAlta ? "no se notificarán" : "no se desconvocarán"} salvo que actives su casilla.`}
+                    {isGroupAlta
+                      ? canNotify
+                        ? manualAffectedCount === 1
+                          ? "Hay 1 persona convocada manualmente: no se notificará salvo que actives su casilla."
+                          : `Hay ${manualAffectedCount} personas convocadas manualmente: no se notificarán salvo que actives su casilla.`
+                        : manualAffectedCount === 1
+                          ? "Hay 1 persona ya convocada manualmente (casilla apagada; activarla no envía mail)."
+                          : `Hay ${manualAffectedCount} personas ya convocadas manualmente (casilla apagada; activarla no envía mail).`
+                      : manualAffectedCount === 1
+                        ? "Hay 1 persona convocada manualmente: no se desconvocará salvo que actives su casilla."
+                        : `Hay ${manualAffectedCount} personas convocadas manualmente: no se desconvocarán salvo que actives su casilla.`}
                   </p>
                 )}
               </div>
@@ -771,9 +787,20 @@ export default function RosterBajaModal({
                                 · Quedará como manual
                               </span>
                             )}
-                            {!checked && !a.isAlreadyManual && isGroupAlta && (
+                            {!checked &&
+                              !a.isAlreadyManual &&
+                              isGroupAlta &&
+                              canNotify && (
                               <span className="ml-1.5 text-slate-600 font-semibold">
                                 · Sin notificación
+                              </span>
+                            )}
+                            {!checked &&
+                              !a.isAlreadyManual &&
+                              isGroupAlta &&
+                              !canNotify && (
+                              <span className="ml-1.5 text-slate-600 font-semibold">
+                                · Entra igual
                               </span>
                             )}
                           </span>

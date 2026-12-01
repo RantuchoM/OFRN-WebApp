@@ -1,6 +1,7 @@
 import React from "react";
 import { IconUtensils, IconX, IconCheck } from "../ui/Icons";
 import { getDeadlineStatus } from "../../utils/agendaHelpers";
+import { sanitizeEventDescripcionHtml } from "../../utils/eventDescripcionHtml";
 
 /**
  * Modal de acción de comida (confirmar / asistencia) para la agenda.
@@ -40,7 +41,9 @@ export default function AgendaMealActionModal({
             {event.descripcion ? (
               <span
                 dangerouslySetInnerHTML={{
-                  __html: event.descripcion,
+                  __html: sanitizeEventDescripcionHtml(event.descripcion, {
+                    keepImages: false,
+                  }),
                 }}
               />
             ) : (

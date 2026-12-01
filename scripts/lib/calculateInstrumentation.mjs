@@ -1,5 +1,58 @@
 /** Copia de src/utils/instrumentation.js (calculateInstrumentation) para scripts Node. Mantener en sync. */
 
+function isTimpaniLabel(name = "", baseName = "", abreviaturaFromDb = null) {
+  const abr = String(abreviaturaFromDb || "")
+    .toLowerCase()
+    .trim();
+  if (
+    abr === "timp" ||
+    abr === "timb" ||
+    abr.includes("timbal") ||
+    abr.includes("timpani")
+  ) {
+    return true;
+  }
+
+  const n = String(name || "").toLowerCase();
+  const b = String(baseName || "").toLowerCase();
+  if (
+    b.includes("timbal") ||
+    b.includes("timpani") ||
+    b === "timp" ||
+    b === "timb"
+  ) {
+    return true;
+  }
+  if (
+    n.includes("timbal") ||
+    n.includes("timpani") ||
+    n.includes("perc timp") ||
+    n.includes("perc timb") ||
+    n.includes("perc. timp") ||
+    n.includes("perc. timb") ||
+    n.includes("perc.timp") ||
+    n.includes("perc.timb") ||
+    /(^|[^a-z])timp([^a-z]|$)/.test(n) ||
+    /(^|[^a-z])timb([^a-z]|$)/.test(n)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function formatPercussionLabel(total) {
+  if (!total || total <= 0) return "";
+  if (total === 1) return "Perc";
+  return `Perc.x${total}`;
+}
+
+function formatTimpPercLabel(hasTimp, percCount = 0) {
+  if (hasTimp) {
+    return percCount > 0 ? `Timp.+${percCount}` : "Timp";
+  }
+  return formatPercussionLabel(percCount);
+}
+
 function getSolistaLabel(baseName, rawBaseName, abreviaturaFromDb) {
   if (abreviaturaFromDb && typeof abreviaturaFromDb === "string") {
     return abreviaturaFromDb.trim();
@@ -13,7 +66,7 @@ function getSolistaLabel(baseName, rawBaseName, abreviaturaFromDb) {
   if (baseName.includes("trompet") || baseName.includes("fliscorno")) return "Tpt";
   if (baseName.includes("trombon") || baseName.includes("trombón")) return "Tbn";
   if (baseName.includes("tuba") || baseName.includes("bombard")) return "Tba";
-  if (baseName.includes("timbal") || baseName.includes("perc timb") || baseName.includes("perc timp")) return "Timp";
+  if (isTimpaniLabel(baseName, baseName, abreviaturaFromDb)) return "Timp";
   if (baseName.includes("perc") || baseName.includes("bombo") || baseName.includes("platillo") || baseName.includes("caja")) return "Perc";
   if (baseName.includes("arpa")) return "Hp";
   if (baseName.includes("piano") || baseName.includes("celesta") || baseName.includes("clavec") || baseName.includes("órgano")) return "Key";
@@ -72,12 +125,7 @@ export function calculateInstrumentation(parts) {
       if (note) families[famKey].notes.push(note);
     };
 
-    if (
-      name.includes("perc timb") ||
-      name.includes("perc timp") ||
-      name.includes("perc. timb") ||
-      baseName.includes("timbal")
-    ) {
+    if (isTimpaniLabel(name, baseName, abreviaturaFromDb)) {
       families.timp = true;
     } else if (
       name.startsWith("perc") ||
@@ -134,13 +182,7 @@ export function calculateInstrumentation(parts) {
 
   let standardStr = `${fmt(families.fl)}.${fmt(families.ob)}.${fmt(families.cl)}.${fmt(families.bn)} - ${fmt(families.hn)}.${fmt(families.tpt)}.${fmt(families.tbn)}.${fmt(families.tba)}`;
 
-  let percStr = "";
-  if (families.timp) {
-    percStr = families.perc.count > 0 ? `Timp.+${families.perc.count}` : "Timp";
-  } else {
-    if (families.perc.count === 1) percStr = "Perc";
-    else if (families.perc.count > 1) percStr = `Perc.x${families.perc.count}`;
-  }
+  let percStr = formatTimpPercLabel(families.timp, families.perc.count);
   if (families.perc.notes.length > 0 && percStr !== "") {
     percStr += `(${families.perc.notes.join(", ")})`;
   }

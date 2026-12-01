@@ -8,6 +8,7 @@ import {
 } from "../../components/ui/Icons";
 import {
   extractEventDescripcionImageSrcs,
+  normalizeEventDescripcionHtmlForSave,
   sanitizeEventDescripcionHtml,
 } from "../../utils/eventDescripcionHtml";
 import {
@@ -319,16 +320,43 @@ export default function FimbaEventDetalleEditor({
 }) {
   const editorRef = useRef(null);
 
+  const syncFromEditor = () => {
+    if (!editorRef.current) return "";
+    const cleaned = normalizeEventDescripcionHtmlForSave(
+      editorRef.current.innerHTML,
+    );
+    if (editorRef.current.innerHTML !== cleaned) {
+      editorRef.current.innerHTML = cleaned;
+    }
+    return cleaned;
+  };
+
   const handleExecCommand = (command) => {
     if (!editorRef.current) return;
     document.execCommand(command, false, null);
     editorRef.current.focus();
-    onChange?.(editorRef.current.innerHTML);
+    onChange?.(syncFromEditor());
+  };
+
+  const handlePaste = (e) => {
+    e.preventDefault();
+    if (!editorRef.current) return;
+    const html = e.clipboardData?.getData("text/html") || "";
+    const plain = e.clipboardData?.getData("text/plain") || "";
+    const fragment = html
+      ? normalizeEventDescripcionHtmlForSave(html)
+      : String(plain)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/\r\n|\r|\n/g, "<br>");
+    document.execCommand("insertHTML", false, fragment || "");
+    onChange?.(syncFromEditor());
   };
 
   useEffect(() => {
     if (!editorRef.current) return;
-    const next = value || "";
+    const next = normalizeEventDescripcionHtmlForSave(value || "");
     if (editorRef.current.innerHTML === next) return;
     if (document.activeElement === editorRef.current) return;
     editorRef.current.innerHTML = next;
@@ -419,11 +447,12 @@ export default function FimbaEventDetalleEditor({
             lineHeight: 1.45,
             background: "#fff",
           }}
+          onPaste={handlePaste}
           onInput={(e) => {
             onChange?.(e.currentTarget.innerHTML);
           }}
           onBlur={() => {
-            onBlur?.(editorRef.current?.innerHTML ?? value ?? "");
+            onBlur?.(syncFromEditor() || value || "");
           }}
           onFocus={() => {
             if (
@@ -431,7 +460,8 @@ export default function FimbaEventDetalleEditor({
               !editorRef.current.innerHTML &&
               value
             ) {
-              editorRef.current.innerHTML = value;
+              editorRef.current.innerHTML =
+                normalizeEventDescripcionHtmlForSave(value);
             }
           }}
         />

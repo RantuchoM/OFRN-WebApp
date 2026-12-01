@@ -583,7 +583,7 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
     proxima_gira: true,
     fecha: false,
     observaciones: false,
-    tags: false,
+    tags: true,
     acciones: true,
   });
 

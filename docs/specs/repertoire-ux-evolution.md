@@ -1682,7 +1682,7 @@ Sin sillas (no hay plantilla que no sea un invento):
 
 Coro en Mozart y Purcell: una sola silla marcador, no un headcount de cantantes. Mozart: no hay id Cantante Alto ni Cantante Bajo; el alto fue a Cantante Mezzo (**80**) y el bajo a Cantante Barítono (**38**).
 
-Deuda: `calculate_obra_instrumentacion` en vivo rotula un `Timbales` suelto (instrumento **13a**) como `Perc`, salvo que el nombre de archivo parezca `Perc Timbal` o entre por la rama timbal. El archivo de la migración no se tomó como producción. Se forzó a mano `Timp` en **3912** (`1.1.1.1 - 2.1.1.0 - Timp - Str`) y **3905** (`M., Bar., T., S. - 0.0.0.0 - 0.2.3.0 - Timp - Key - Str + Coro`), con el mismo `UPDATE` al final del seed. No se cambió el trigger. La próxima edición de una particella lo vuelve a `Perc`.
+Deuda resuelta (2026-12-01, migración `20261201111500_fix_instrumentacion_timp_label`): el trigger sumaba timbal+perc y lo formateaba como `Perc.xn`. Ahora `Timp` / `Timp.+n` si hay variante de timbal (nombre, instrumento **13a**/Timbales o abreviatura `Timp`/`Timb`). Paridad en `src/utils/instrumentation.js`.
 
 ### Completado (2026-11-26) — Contrafagot: nota `CFg` y prefijo `Fg Contrafagot`
 
@@ -1710,3 +1710,29 @@ Asignadas a gira **171** *La Filarmonica Enciende la Navidad* (bloque repertorio
 ### Completado (2026-11-30) — Borodin, En las estepas del Asia Central (obra **3926**)
 
 Poema sinfónico 1880, 8:00. Estado Solicitud (sin PDF). Plantilla `2.2(EH).2.2 - 4.2.3.0 - Timp - Str` con sillas vacías. Primera en gira **201** *Horizontes del romanticismo ruso* (bloque **170**): orden 1; Sinfonía 2 (**3891**) y Concierto de Corno (**3649**) pasaron a 2 y 3.
+
+### Completado (2026-12-01) — Tres solicitudes con carpeta (Danzón / Puttin / Christmas sexteto)
+
+Solicitudes del día con `link_drive` ya cargado y 0 particellas. Copiadas a Para acomodar, renombradas canónicamente, seed a Oficial. Distintas de las obras Oficiales existentes (Danzón orquesta **3080**, Christmas Festival orquesta **1999**).
+
+| ID | Título | Partes | Orgánico | Destino | Drive |
+|----|--------|-------:|----------|---------|-------|
+| **3927** | Danzón No. 2 [brass + perc] (Márquez / Van Hof) | 10 | `0.0.0.0 - 1.2.1.1 - Timp.+3` | `VIENTOS\BRONCES` | [1Xqb…](https://drive.google.com/open?id=1Xqbpxk_pJphZPdi2nO_4y87tpSk-WYlq) |
+| **3928** | Puttin' on the Ritz [quinteto de bronces] (Berlin / Roberts) | 7 | `0.0.0.0 - 1.2.1.1 - Perc` | `VIENTOS\BRONCES` | [1NbY…](https://drive.google.com/open?id=1NbY4MuU4CPUAyvMoepYe_NKwOV6c5dMF) |
+| **3929** | A Christmas Festival [sexteto] (Anderson) | 7 | `1.0.1.1 - 1.0.1.1` | `VIENTOS` | [17_e…](https://drive.google.com/open?id=17_eS02PNuBfRH79cLVZqcbGT0e3atrOR) |
+
+- **3927**: brass (Hn, 2 tpt, tbn, tuba) + SCORE + perc 1–3 + timbal (las perc vienen del set orquestal). Sin split.
+- **3928**: un PDF MuseScore 25 págs → split SCORE (2–8) + 5 bronces + Percusión/Finger Snap (24–25); se excluye portada p.1.
+- **3929**: Fl/Cl/Bn/Hn/Tbn/Tuba + MASTER→SCORE; ya por instrumento.
+- Fix `pdfPartsRenaming`: `Percusión` / `Percusión N` (antes `Perc Percusión`); `\bmaster\b` → SCORE.
+- Fix trigger/JS instrumentación: variantes de timbal → `Timp` / `Timp.+n` (migración `20261201111500`).
+
+| Script | Rol |
+|--------|-----|
+| `scripts/lib/solicitudes20261201Catalog.mjs` | Metadata + manifiesto Puttin |
+| `scripts/process-solicitudes-20261201-local.mjs` | Flatten/split/rename local |
+| `scripts/generate-solicitudes-20261201-sync.mjs` | Seed `supabase/seed_solicitudes_20261201_sync.sql` |
+
+- [x] PDFs canónicos + carpetas movidas (id Drive estable)
+- [x] Seed aplicado linked → Oficial con URLs
+- [x] Trigger `Timp.+n` aplicado y backfill

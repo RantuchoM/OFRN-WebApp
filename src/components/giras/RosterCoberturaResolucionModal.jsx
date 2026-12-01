@@ -73,8 +73,10 @@ export default function RosterCoberturaResolucionModal({
 
         <div className="px-4 py-3 space-y-3 overflow-y-auto">
           <p className="text-[11px] text-slate-600 leading-snug">
-            Elegí cómo resolver la cobertura. En ambos casos se notifica a las
-            personas con mail (titular y quien cubre, si aplica).
+            Elegí cómo resolver la cobertura.
+            {notifyEnabled
+              ? " En ambos casos se notifica a las personas con mail (titular y quien cubre, si aplica)."
+              : " Nadie recibirá mail (falta la convocatoria inicial o las notificaciones están desactivadas)."}
           </p>
 
           <fieldset className="space-y-2">

@@ -44,3 +44,9 @@ El alta individual de músicos en una gira no dispara la notificación de bienve
 ### Estado
 - Flujo de alta individual actualizado para respetar el flag de notificación y reutilizar la infraestructura de la cola de notificaciones existente.
 
+### Copy UI — inclusión/exclusión grupal (`RosterBajaModal`, 2026-11-30)
+- Gate real de mail: `notificacion_inicial_enviada` + `notificaciones_habilitadas` (`canNotify` / `notificationsReady` desde `GiraRoster`).
+- Si `!canNotify`, el modal **no** promete “Se notificará…”: subtítulo y banner dicen que entran/salen **sin mail**.
+- En **alta** por ensamble/familia la casilla solo define quién recibiría mail; el roster se actualiza por la fuente. Sin poder notificar, el copy aclara que las casillas no cambian el alta y el badge de destildado es «Entra igual» (no «Sin notificación»).
+- Misma regla de copy en `RosterCoberturaResolucionModal` cuando `!canNotify`.
+

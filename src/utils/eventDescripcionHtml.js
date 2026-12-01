@@ -78,6 +78,80 @@ export function stripHtmlImageTags(html) {
   return String(html || "").replace(IMG_TAG_RE, "");
 }
 
+/** Props de `style` que no deben vivir en `eventos.descripcion` (copiar/pegar). */
+const DROPPED_STYLE_PROPS = new Set([
+  "color",
+  "background",
+  "background-color",
+  "background-image",
+]);
+
+function shouldDropStyleProp(propRaw) {
+  const prop = String(propRaw || "")
+    .trim()
+    .toLowerCase();
+  if (!prop) return true;
+  if (DROPPED_STYLE_PROPS.has(prop)) return true;
+  // Variables Tailwind pegadas desde la UI (`--tw-scale-x`, etc.).
+  if (prop.startsWith("--tw-")) return true;
+  return false;
+}
+
+/**
+ * Quita colores / fondos (y basura Tailwind) del HTML de descripción.
+ * El editor OFRN solo ofrece B/I/U; el gris suele entrar por pegar desde la agenda.
+ * @param {unknown} html
+ * @returns {string}
+ */
+export function stripEventDescripcionTextColors(html) {
+  let s = String(html || "");
+  if (!s) return "";
+
+  s = s.replace(/\sstyle\s*=\s*(['"])([\s\S]*?)\1/gi, (_full, quote, content) => {
+    const kept = String(content)
+      .split(";")
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .filter((part) => !shouldDropStyleProp(part.split(":")[0]));
+    if (!kept.length) return "";
+    return ` style=${quote}${kept.join("; ")}${quote}`;
+  });
+
+  s = s.replace(/\s(?:color|bgcolor)\s*=\s*(['"])[\s\S]*?\1/gi, "");
+  s = s.replace(/\s(?:color|bgcolor)\s*=\s*[^\s>]+/gi, "");
+
+  s = s.replace(/\sclass\s*=\s*(['"])([^'"]*)\1/gi, (_full, quote, classes) => {
+    const kept = String(classes)
+      .split(/\s+/)
+      .filter(Boolean)
+      .filter((c) => !/^ql-color-/i.test(c) && !/^ql-bg-/i.test(c));
+    if (!kept.length) return "";
+    return ` class=${quote}${kept.join(" ")}${quote}`;
+  });
+
+  // &lt;font&gt; legacy: sin color ya no aporta nada.
+  s = s.replace(/<\/?font\b[^>]*>/gi, "");
+
+  // Spans que quedaron solo como envoltorio del color.
+  let prev;
+  do {
+    prev = s;
+    s = s.replace(/<span\s*>\s*<\/span>/gi, "");
+    s = s.replace(/<span\s*>((?:(?!<span\b)[\s\S])*?)<\/span>/gi, "$1");
+  } while (s !== prev);
+
+  return s;
+}
+
+/**
+ * Normaliza descripción antes de persistir (sin color de letra/fondo).
+ * @param {unknown} html
+ * @returns {string}
+ */
+export function normalizeEventDescripcionHtmlForSave(html) {
+  return stripEventDescripcionTextColors(html);
+}
+
 function escapeAttr(s) {
   return String(s ?? "")
     .replace(/&/g, "&amp;")
@@ -89,13 +163,14 @@ function escapeAttr(s) {
 /**
  * Sanitizado liviano para preview de Detalle / descripción.
  * Conserva &lt;img&gt; solo si `keepImages` y el src pasa la allowlist.
+ * También quita colores/fondos pegados.
  * @param {unknown} html
  * @param {{ keepImages?: boolean }} [opts]
  * @returns {string}
  */
 export function sanitizeEventDescripcionHtml(html, opts = {}) {
   const keepImages = Boolean(opts.keepImages);
-  let s = String(html || "");
+  let s = stripEventDescripcionTextColors(html);
   if (!s) return "";
   s = s.replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, "");
   s = s.replace(/<iframe[\s\S]*?>[\s\S]*?<\/iframe>/gi, "");

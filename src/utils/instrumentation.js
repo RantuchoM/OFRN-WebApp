@@ -115,11 +115,65 @@ export function formatPercussionLabel(total) {
   return `Perc.x${total}`;
 }
 
+/** Timp / Timp.+n si hay timbal; si no, Perc / Perc.xn. */
+export function formatTimpPercLabel(hasTimp, percCount = 0) {
+  if (hasTimp) {
+    return percCount > 0 ? `Timp.+${percCount}` : "Timp";
+  }
+  return formatPercussionLabel(percCount);
+}
+
+/**
+ * Timbal / timpani por nombre de archivo, instrumento o abreviatura
+ * (Timp, Timb, Perc Timp, Perc Timb, Perc Timbal, Timbales, …).
+ * Paridad SQL: `public._instr_is_timpani`.
+ */
+export function isTimpaniLabel(name = "", baseName = "", abreviaturaFromDb = null) {
+  const abr = String(abreviaturaFromDb || "")
+    .toLowerCase()
+    .trim();
+  if (
+    abr === "timp" ||
+    abr === "timb" ||
+    abr.includes("timbal") ||
+    abr.includes("timpani")
+  ) {
+    return true;
+  }
+
+  const n = String(name || "").toLowerCase();
+  const b = String(baseName || "").toLowerCase();
+  if (
+    b.includes("timbal") ||
+    b.includes("timpani") ||
+    b === "timp" ||
+    b === "timb"
+  ) {
+    return true;
+  }
+  if (
+    n.includes("timbal") ||
+    n.includes("timpani") ||
+    n.includes("perc timp") ||
+    n.includes("perc timb") ||
+    n.includes("perc. timp") ||
+    n.includes("perc. timb") ||
+    n.includes("perc.timp") ||
+    n.includes("perc.timb") ||
+    /(^|[^a-z])timp([^a-z]|$)/.test(n) ||
+    /(^|[^a-z])timb([^a-z]|$)/.test(n)
+  ) {
+    return true;
+  }
+  return false;
+}
+
 /**
  * PARIDAD BD: `calculateInstrumentation` (y helpers de clasificación/formato de esta sección)
  * tienen réplica en Postgres: `public.calculate_obra_instrumentacion` +
  * trigger `obras_particellas_sync_instrumentacion`
- * (`supabase/migrations/20260630120000_obras_instrumentacion_sync_trigger.sql`).
+ * (`supabase/migrations/20260630120000_obras_instrumentacion_sync_trigger.sql`
+ * y `20261201111500_fix_instrumentacion_timp_label.sql`).
  * Si cambiás criterios de clasificación, solistas o formato del string aquí, actualizá también esa migración
  * (o una nueva migración que reemplace las funciones SQL).
  */
@@ -141,7 +195,7 @@ function getSolistaLabel(baseName, rawBaseName, abreviaturaFromDb) {
   if (baseName.includes("trompet") || baseName.includes("fliscorno")) return "Tpt";
   if (baseName.includes("trombon") || baseName.includes("trombón")) return "Tbn";
   if (baseName.includes("tuba") || baseName.includes("bombard")) return "Tba";
-  if (baseName.includes("timbal") || baseName.includes("perc timb") || baseName.includes("perc timp")) return "Timp";
+  if (isTimpaniLabel(baseName, baseName, abreviaturaFromDb)) return "Timp";
   if (baseName.includes("perc") || baseName.includes("bombo") || baseName.includes("platillo") || baseName.includes("caja")) return "Perc";
   if (baseName.includes("arpa")) return "Hp";
   if (baseName.includes("piano") || baseName.includes("celesta") || baseName.includes("clavec") || baseName.includes("órgano")) return "Key";
@@ -200,12 +254,7 @@ export const calculateInstrumentation = (parts) => {
       if (note) families[famKey].notes.push(note);
     };
 
-    if (
-      name.includes("perc timb") ||
-      name.includes("perc timp") ||
-      name.includes("perc. timb") ||
-      baseName.includes("timbal")
-    ) {
+    if (isTimpaniLabel(name, baseName, abreviaturaFromDb)) {
       families.timp = true;
     } else if (
       name.startsWith("perc") ||
@@ -263,9 +312,8 @@ export const calculateInstrumentation = (parts) => {
   // Construir string estándar (Maderas - Metales)
   let standardStr = `${fmt(families.fl)}.${fmt(families.ob)}.${fmt(families.cl)}.${fmt(families.bn)} - ${fmt(families.hn)}.${fmt(families.tpt)}.${fmt(families.tbn)}.${fmt(families.tba)}`;
 
-  // Percusión: total de percusionistas como Perc / Perc.xN
-  const percTotal = (families.timp ? 1 : 0) + families.perc.count;
-  let percStr = formatPercussionLabel(percTotal);
+  // Timbal → Timp / Timp.+n; sin timbal → Perc / Perc.xn
+  let percStr = formatTimpPercLabel(families.timp, families.perc.count);
   if (families.perc.notes.length > 0 && percStr !== "") {
     percStr += `(${families.perc.notes.join(", ")})`;
   }
@@ -280,7 +328,8 @@ export const calculateInstrumentation = (parts) => {
   // Verificar si la parte estándar está vacía (todo ceros)
   const isStandardEmpty =
     standardStr.startsWith("0.0.0.0 - 0.0.0.0") &&
-    percTotal === 0 &&
+    !families.timp &&
+    families.perc.count === 0 &&
     !families.str &&
     families.harp.count === 0 &&
     families.key.count === 0;
