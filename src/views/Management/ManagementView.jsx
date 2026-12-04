@@ -23,6 +23,7 @@ import {
   IconClipboardCheck,
   IconFileText,
   IconMail,
+  IconHotel,
 } from "../../components/ui/Icons";
 import { VenuesManager } from "../../components/management/VenuesManager";
 import SeatingReports from "./SeatingReports";
@@ -37,6 +38,7 @@ import ViaticosSeguimientoReport from "./ViaticosSeguimientoReport";
 import ContratacionesHub from "./ContratacionesHub";
 import ConstanciasHub from "./ConstanciasHub";
 import MailPlantillasHub from "./MailPlantillasHub";
+import LogisticaReglasModelosHub from "./LogisticaReglasModelosHub";
 import ManagementSectionCard from "./ManagementSectionCard";
 
 const DEFAULT_SECTIONS = [
@@ -53,6 +55,7 @@ const DEFAULT_SECTIONS = [
   "contrataciones",
   "constancias",
   "plantillas_mails",
+  "modelos_logistica",
 ];
 
 const HOME_VIEW = "home";
@@ -102,6 +105,7 @@ const SECTION_ORDER = [
   "contrataciones",
   "constancias",
   "plantillas_mails",
+  "modelos_logistica",
 ];
 
 const SECTION_CONFIG = {
@@ -273,6 +277,19 @@ const SECTION_CONFIG = {
     iconClasses:
       "bg-sky-50 text-sky-600 group-hover:bg-sky-600 group-hover:text-white",
     titleClasses: "text-sky-900 group-hover:text-sky-700",
+  },
+  modelos_logistica: {
+    title: "Modelos logística",
+    tabLabel: "Modelos logística",
+    subtitle: "Normas base de reglas (CI/CO y comidas)",
+    description:
+      "Editá modelos estándar por zona y horario de concierto (días relativos al miércoles). Se aplican desde Logística de cada gira.",
+    icon: IconHotel,
+    cardClasses:
+      "border-teal-100 hover:border-teal-300 hover:shadow-md focus-visible:ring-teal-300",
+    iconClasses:
+      "bg-teal-50 text-teal-600 group-hover:bg-teal-600 group-hover:text-white",
+    titleClasses: "text-teal-900 group-hover:text-teal-700",
   },
   horas: {
     title: "Horas",
@@ -462,7 +479,8 @@ export default function ManagementView({
     activeTab === "viaticos_seguimiento" ||
     activeTab === "contrataciones" ||
     activeTab === "constancias" ||
-    activeTab === "plantillas_mails";
+    activeTab === "plantillas_mails" ||
+    activeTab === "modelos_logistica";
 
   const headerSubtitle = isHomeView
     ? "Selecciona el informe que deseas abrir. Las vistas se cargan bajo demanda."
@@ -623,6 +641,12 @@ export default function ManagementView({
           enabledSections.has("plantillas_mails") && (
             <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
               <MailPlantillasHub supabase={supabase} />
+            </div>
+          )}
+        {activeTab === "modelos_logistica" &&
+          enabledSections.has("modelos_logistica") && (
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+              <LogisticaReglasModelosHub supabase={supabase} />
             </div>
           )}
       </div>

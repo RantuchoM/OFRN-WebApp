@@ -453,6 +453,22 @@ Optimizar `src/views/Repertoire/RepertoireView.jsx` en pantallas móviles para m
 - [x] PDFs renombrados y sincronizados a Drive
 - [x] Seed ejecutado en Supabase (obra 3536, 6 particellas)
 
+### Dvořák — Sinfonía Nro. 6 en Re mayor, Op. 60 (2026-12-03)
+- Solicitud **obra 3931** completada desde IMSLP (Simrock score #26977 + Orchestra Parts Project).
+- Carpeta [Drive](https://drive.google.com/open?id=1LobFyDEB-w_uPAQsHF0fFqdMy2L25QV-) (`Para acomodar\Dvorak, A. - Sinfonia Nro 6, Op. 60`): **25 particellas** (SCORE sin portada + Fl1/2, Ob1/2, Cl A 1/2, Fg1/2, Corno D 1/2, Corno E 3/4, Tpt D 1/2, Tb1–3, Tuba, Timp, Vn1/2, Va, Vc, Cb).
+- Orgánico `2.2.2.2 - 4.2.3.1 - Timp - Str`. Fl 1 dobla piccolo (sin PDF aparte). Vc+Cb comparten hoja grabada (misma página → dos PDFs).
+- `obras.titulo` con 4 movimientos (IMSLP), `duracion_segundos` 2580 (43′ Average Duration), YouTube Bělohlávek/Czech Philharmonic.
+
+| Script | Rol |
+|--------|-----|
+| `scripts/fetch-dvorak-sym6-imslp.py` | Descarga IMSLP CDN |
+| `scripts/lib/dvorakSym6Catalog.mjs` | Splits/crops/wholes + metadata |
+| `scripts/process-dvorak-sym6-local.mjs` | Split/crop/rename local |
+| `scripts/generate-dvorak-sym6-sync.mjs` | Genera `supabase/seed_dvorak_sym6_sync.sql` |
+
+- [x] PDFs canónicos en Drive y seed ejecutado (obra 3931, estado Oficial)
+- [x] Carpeta movida a `ORQUESTA\Dvorak, A. - Sinfonia Nro 6, Op. 60` (mismo id Drive)
+
 ### Dvořák — Serenata para Cuerdas en Mi mayor, Op. 22 (2026-11-02)
 - Carpeta [Drive](https://drive.google.com/drive/folders/1Uv4vvVa0b0qMMWbgM8MjD2E0dxeML9Ve) (`CUERDAS\Dvorak, A. - Serenata para Cuerdas en Mi Mayor Op. 22`): 6 PDFs ya canónicos → **6 particellas** (SCORE, Violín 1, Violín 2, Viola, Violoncello, Contrabajo). `PORTADA.png` ignorada.
 - Único renombrado: `Violín II …` → `Violín 2 …`.
@@ -1709,7 +1725,22 @@ Asignadas a gira **171** *La Filarmonica Enciende la Navidad* (bloque repertorio
 
 ### Completado (2026-11-30) — Borodin, En las estepas del Asia Central (obra **3926**)
 
-Poema sinfónico 1880, 8:00. Estado Solicitud (sin PDF). Plantilla `2.2(EH).2.2 - 4.2.3.0 - Timp - Str` con sillas vacías. Primera en gira **201** *Horizontes del romanticismo ruso* (bloque **170**): orden 1; Sinfonía 2 (**3891**) y Concierto de Corno (**3649**) pasaron a 2 y 3.
+Poema sinfónico 1880, 8:00. Plantilla inicial `2.2(EH).2.2 - 4.2.3.0 - Timp - Str` con sillas vacías. Primera en gira **201** *Horizontes del romanticismo ruso* (bloque **170**): orden 1; Sinfonía 2 (**3891**) y Concierto de Corno (**3649**) pasaron a 2 y 3.
+
+### Completado (2026-12-03) — Borodin Estepas: PDFs IMSLP → Oficial (obra **3926**)
+- Set tipográfico Richard Steele Bobo (CC0): SCORE + 23 partes ya separadas (IMSLP #1016329 / #1016445–#1016461 / #1016337–#1016342).
+- Carpeta [Drive](https://drive.google.com/open?id=1GBslOuvf6ak4f2RS95pEC1SAS-YNHlF4) → `ORQUESTA\Borodin, A. - En las estepas del Asia Central` (**24** PDFs).
+- Orgánico `2.2(EH).2.2 - 4.2.3.0 - Timp - Str`; Clarinete A; Corno/Trompeta F; `nota_organico=EH` en Ob EH. Título con *Allegretto con moto*; YouTube Svetlanov/USSR SO; 480 s.
+
+| Script | Rol |
+|--------|-----|
+| `scripts/fetch-borodin-estepas-imslp.py` | Descarga IMSLP |
+| `scripts/lib/borodinEstepasCatalog.mjs` | Metadata + wholes |
+| `scripts/process-borodin-estepas-local.mjs` | Rename canónico |
+| `scripts/generate-borodin-estepas-sync.mjs` | Seed `supabase/seed_borodin_estepas_sync.sql` |
+
+- [x] Seed aplicado linked → Oficial con URLs
+- [x] Carpeta archivada en ORQUESTA (id Drive estable)
 
 ### Completado (2026-12-01) — Tres solicitudes con carpeta (Danzón / Puttin / Christmas sexteto)
 
@@ -1767,3 +1798,11 @@ Scripts / seeds (aplicados linked):
 - [x] Backfill Popular/Académico sobre obras ya tagueadas
 - [x] Pasada obra por obra + review passes hasta 0 sin tag
 - [x] Seeds aplicados en proyecto linked OFRN
+
+### Completado (2026-12-01) — Compositores en obras que no tenían
+
+Había **53** obras sin fila `obras_compositores` con `rol = compositor`. Seed `supabase/seed_obras_sin_compositor_sync.sql` (aplicado linked):
+
+- Reutilizó catálogo existente (p. ej. Muse, Nirvana, Estefan, Toquinho, Entraigas-Gallo, Ligeti/`György Ligeti`, Llamazares, Tradicional*, Varios, Lennon-McCartney, etc.).
+- Altas nuevas: **Jobim, Antônio Carlos**; **de Moraes, Vinicius**; **Redding, Otis**; **Monkeypuzzle** (autor MuseScore de *Treasures of Stone*).
+- Quedan **2** sin compositor confiable: **1183** *A dúo (Chamamé) - Cosquín 2023* (sin autor claro en título/Drive) y **3794** *Partida* (Informativo vacío).

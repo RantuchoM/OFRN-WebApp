@@ -26,6 +26,7 @@ ALTER TABLE public.transportes
 - Export viáticos: `check_patente_oficial = stored || logData.es_oficial`.
 - Export destaques: `check_patente_oficial = massConfig || person || travelData.es_oficial || logística personal`.
 - Patente en PDF (`patente`): override → logística de tabla → travel del lote → buses del integrante (`transportes.patente` || `giras_transportes.patente`).
+- [x] **Patente visible/editable en Gira → Transportes (2026-12-02):** la placa del card usa `giras_transportes.patente` con fallback a `transportes.patente`. El formulario de edición permite cargar/override por unidad de gira (útil en charters sin patente de catálogo).
 - Un override manual en `true` sigue valiendo; si el vehículo es oficial, el check no se puede apagar (el PDF debe coincidir con la flota).
 
 ## UI

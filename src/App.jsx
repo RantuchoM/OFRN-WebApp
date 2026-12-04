@@ -1118,6 +1118,7 @@ const ProtectedApp = ({ initialTab }) => {
               "contrataciones",
               "constancias",
               "plantillas_mails",
+              "modelos_logistica",
             ]}
           />
         );

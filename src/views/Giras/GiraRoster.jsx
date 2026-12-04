@@ -117,6 +117,10 @@ import {
   getRosterTableColumnCount,
 } from "../../utils/rosterInstrumentSort";
 import {
+  buildRosterHotelColumnMap,
+  fetchRosterHotelColumnData,
+} from "../../utils/rosterHotelColumn";
+import {
   isGiraEligibleForGestionContrataciones,
   isInvitadoNoEstable,
   needsAereoMode,
@@ -140,6 +144,7 @@ const CONDICIONES = [
 const ROSTER_SORT_STORAGE_KEY = "gira_roster_sort_by";
 const ROSTER_SORT_OPTIONS = new Set([
   "rol",
+  "apellido",
   "localidad",
   "region",
   "instrumento",
@@ -959,15 +964,35 @@ export default function GiraRoster({
   }, [seatingSortCtx, rawRoster]);
 
   const [visibleColumns, setVisibleColumns] = useState({
-    telefono: true,
-    mail: true,
+    contacto: true,
     alimentacion: false,
     localidad: true,
+    hoteles: false,
     ensambles: true,
     genero: false,
   });
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const columnMenuRef = useRef(null);
+  const [hotelColumnRaw, setHotelColumnRaw] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!supabase || gira?.id == null) {
+      setHotelColumnRaw(null);
+      return undefined;
+    }
+    fetchRosterHotelColumnData(supabase, gira.id)
+      .then((data) => {
+        if (!cancelled) setHotelColumnRaw(data);
+      })
+      .catch((err) => {
+        console.warn("GiraRoster hoteles columna:", err?.message || err);
+        if (!cancelled) setHotelColumnRaw(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [supabase, gira?.id]);
 
   const [showInstrumentationModal, setShowInstrumentationModal] =
     useState(false);
@@ -1388,6 +1413,19 @@ export default function GiraRoster({
           return -1;
 
         switch (sortBy) {
+          case "apellido": {
+            const nameCmp = (seatingApellido(a) || "").localeCompare(
+              seatingApellido(b) || "",
+              "es",
+              { sensitivity: "base" },
+            );
+            if (nameCmp !== 0) return nameCmp;
+            return String(a.nombre || "").localeCompare(
+              String(b.nombre || ""),
+              "es",
+              { sensitivity: "base" },
+            );
+          }
           case "localidad": {
             const locA = a.localidades?.localidad || "zzz";
             const locB = b.localidades?.localidad || "zzz";
@@ -3585,13 +3623,35 @@ export default function GiraRoster({
   const toggleColumn = (col) =>
     setVisibleColumns((prev) => ({ ...prev, [col]: !prev[col] }));
 
+  const columnMenuLabels = {
+    contacto: "Contacto",
+    alimentacion: "Alimentación",
+    localidad: "Localidad",
+    hoteles: "Hoteles",
+    ensambles: "Ensambles",
+    genero: "Género",
+  };
+
   const sortLabelMap = {
     rol: "Rol",
+    apellido: "Apellido",
     localidad: "Localidad",
     region: "Región",
     instrumento: "Instrumento",
     genero: "Género",
   };
+
+  const rosterHotelByIntegrante = useMemo(() => {
+    if (!hotelColumnRaw) return new Map();
+    return buildRosterHotelColumnMap({
+      people: localRoster,
+      bookings: hotelColumnRaw.bookings,
+      rooms: hotelColumnRaw.rooms,
+      excludedIds: hotelColumnRaw.excludedIds,
+      segments: hotelColumnRaw.segments,
+      segmentRows: hotelColumnRaw.segmentRows,
+    });
+  }, [hotelColumnRaw, localRoster]);
 
   const currentSortLabel = sortLabelMap[sortBy] || "Rol";
 
@@ -3708,6 +3768,13 @@ export default function GiraRoster({
       { header: "Domicilio", key: "domicilio", width: 26, type: "text", defaultSelected: false },
       { header: "Residencia", key: "residencia", width: 26, type: "text", defaultSelected: false },
       { header: "Viáticos (Loc)", key: "viaticos", width: 26, type: "text", defaultSelected: false },
+      {
+        header: "Hoteles",
+        key: "hoteles",
+        width: 28,
+        type: "text",
+        defaultSelected: false,
+      },
       { header: "Dieta", key: "alimentacion", width: 22, type: "text", defaultSelected: false },
       { header: "Cargo", key: "cargo", width: 22, type: "text", defaultSelected: false },
       { header: "Jornada", key: "jornada", width: 22, type: "text", defaultSelected: false },
@@ -3740,6 +3807,8 @@ export default function GiraRoster({
           domicilio: m.domicilio || "",
           residencia: m._loc_residencia?.localidad || "",
           viaticos: m._loc_viaticos?.localidad || "",
+          hoteles:
+            rosterHotelByIntegrante.get(integranteKey(m.id))?.text || "",
           alimentacion: m.alimentacion || "",
           cargo: m.cargo || "",
           jornada: m.jornada || "",
@@ -3747,7 +3816,7 @@ export default function GiraRoster({
           condicion: m.condicion || "",
           estado_gira: m.estado_gira || "",
         })),
-    [localRoster]
+    [localRoster, rosterHotelByIntegrante]
   );
 
   const handleExportCuadroFirmasRoster = async (formatOrOptions) => {
@@ -4052,7 +4121,7 @@ export default function GiraRoster({
                 menuKey="order"
                 menuWidth={176}
               >
-                  {["rol", "localidad", "region", "instrumento", "genero"].map(
+                  {["rol", "apellido", "localidad", "region", "instrumento", "genero"].map(
                     (crit) => (
                       <button
                         key={crit}
@@ -4436,8 +4505,8 @@ export default function GiraRoster({
                       onChange={() => toggleColumn(col)}
                       className="rounded text-fixed-indigo-600"
                     />
-                    <span className="text-xs text-slate-700 capitalize">
-                      {col}
+                    <span className="text-xs text-slate-700">
+                      {columnMenuLabels[col] || col}
                     </span>
                   </label>
                 ))}
@@ -4486,9 +4555,16 @@ export default function GiraRoster({
                     Localidad (res. / viát.)
                   </th>
                 )}
-                <th className="hidden md:table-cell py-2 px-3 border-r border-slate-100">
-                  Contacto
-                </th>
+                {visibleColumns.hoteles && (
+                  <th className="hidden md:table-cell py-2 px-3 border-r border-slate-100">
+                    Hoteles
+                  </th>
+                )}
+                {visibleColumns.contacto !== false && (
+                  <th className="hidden md:table-cell py-2 px-3 border-r border-slate-100">
+                    Contacto
+                  </th>
+                )}
                 {visibleColumns.alimentacion && (
                   <th className="hidden md:table-cell py-2 px-3 border-r border-slate-100">
                     Alim.
@@ -4551,6 +4627,9 @@ export default function GiraRoster({
                       rolesList={rolesList}
                       instrumentsList={instrumentsList}
                       defaultRolId={DEFAULT_ROL_ID}
+                      hotelLines={
+                        rosterHotelByIntegrante.get(integranteKey(m.id)) || null
+                      }
                       grupoTags={integranteGruposMap.get(String(m.id)) || []}
                       onRemoveFromGrupo={
                         isEditor ? handleRemoveFromGrupo : undefined

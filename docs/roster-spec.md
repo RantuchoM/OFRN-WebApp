@@ -62,6 +62,19 @@ Distinta de `funcion = reemplazo`. El ausente manda a otra persona **sin abonar*
 ## 5. Consumo en Servicios
 - La función `resolveGiraRosterIds` en `giraService.js` es la implementación de referencia para esta lógica.
 
+## 5.1 Columna Hoteles (Nómina / export)
+- En `GiraRoster`, menú **Columnas** → **Hoteles** (off por defecto). También sale en el **exportador universal** (columna opcional).
+- Por persona y **por tramo**: habitación asignada → nombre del hotel; si está en `giras_hospedajes_excluidos` → **No alojado**; si es local del tramo → **Local**; si no → **Sin asignar**. Ausentes → `—`.
+- Varios tramos → una línea por tramo (`T1: …` / `T2: …`). Un solo tramo → solo el valor.
+- Util: `src/utils/rosterHotelColumn.js` (`buildRosterHotelColumnMap` / `fetchRosterHotelColumnData`). UI: `RosterTableRow` + `getRosterTableColumnCount`.
+
+## 5.2 Orden de la nómina
+- Menú **Orden**: Rol, **Apellido**, Localidad, Región, Instrumento, Género. Persiste en `localStorage` (`gira_roster_sort_by`).
+- **Apellido** usa `seatingApellido` (preferencia si hay) y desempata por nombre; ausentes siguen al final.
+
+## 5.3 Columnas visibles
+- Menú **Columnas**: Contacto (on por defecto), Alimentación, Localidad, Hoteles, Ensambles, Género. Destildar **Contacto** oculta teléfono/mail de la tabla (desktop).
+
 ## 6. Alta, autor e historial
 
 - Cada fila de `giras_integrantes` guarda `created_at` (alta de esa fila) y `creado_por` (integrante que la dio de alta). Ediciones de rol, instrumento o motivo no pisan esos campos.

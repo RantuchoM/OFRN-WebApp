@@ -51,7 +51,7 @@ Cada fila tiene el icono de repertorio (abre `RepertoireManager`) y, a la derech
 
 ## Conciertos
 
-Aparecen debajo de la fila solo cuando el botón de agenda está activo, en tipografía más chica e indentados (`pl-14`). No hay renglón resumen. Listan fecha, hora, locación y localía. Pasados quedan atenuados. Sin conciertos en un programa que no es Comisión: aviso ámbar y, si se puede editar, acceso a la sección de conciertos del formulario.
+Aparecen debajo de la fila solo cuando el botón de agenda está activo, en tipografía más chica e indentados (`pl-14`). No hay renglón resumen. Listan fecha, hora, locación y localidad de la sede (`locaciones.localidades.localidad`) al lado con `|` (la localidad no se trunca; sí el nombre de la locación). Pasados quedan atenuados. Sin conciertos en un programa que no es Comisión: aviso ámbar y, si se puede editar, acceso a la sección de conciertos del formulario.
 
 ## Hecho
 

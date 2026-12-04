@@ -1243,6 +1243,11 @@
           </html>
         `;
       },
+      // HTML libre (operativos / scripts): cuerpo en detalle.html; asunto en detalle.asunto
+      html_libre: (_nombre: string, _gira: string, d: any) => {
+        const html = String(d?.html || d?.html_content || "").trim();
+        return html || "<p></p>";
+      },
     };
 
     // --- HANDLER PRINCIPAL ---
@@ -1411,6 +1416,8 @@
                 ? `[MODELO] Constancia denegada (${tipoAsunto}) | ${nombreGira || "OFRN"}`
                 : `Constancia denegada (${tipoAsunto}) | ${nombreGira || "OFRN"}`;
             }
+          } else if (tid === "html_libre") {
+            subject = String(detalle?.asunto || "Aviso OFRN").trim() || "Aviso OFRN";
           }
 
           // Asunto: anexar fechas de gira cuando existan (evitar confusión entre giras).

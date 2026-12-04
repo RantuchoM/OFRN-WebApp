@@ -589,6 +589,7 @@ export default function GirasTransportesManager({
   const [editFormData, setEditFormData] = useState({
     id_transporte: "",
     detalle: "",
+    patente: "",
     capacidad: "",
     costo: "",
     categoria_logistica: "PASAJEROS",
@@ -878,7 +879,7 @@ export default function GirasTransportesManager({
       const { data: list } = await supabase
         .from("giras_transportes")
         .select(
-          `id, detalle, costo, capacidad_maxima, id_transporte, id_chofer, categoria_logistica, transportes ( id, nombre, patente, icon, documentacion, es_oficial ), chofer:integrantes!giras_transportes_id_chofer_fkey ( id, nombre, apellido, nombre_preferencia, apellido_preferencia, dni, link_carnet, link_dni_img )`,
+          `id, detalle, costo, capacidad_maxima, patente, id_transporte, id_chofer, categoria_logistica, transportes ( id, nombre, patente, icon, documentacion, es_oficial ), chofer:integrantes!giras_transportes_id_chofer_fkey ( id, nombre, apellido, nombre_preferencia, apellido_preferencia, dni, link_carnet, link_dni_img )`,
         )
         .eq("id_gira", giraId)
         .order("id");
@@ -1156,7 +1157,11 @@ export default function GirasTransportesManager({
       }
 
       return { label, count, inferredCount };
-    });
+    }).sort((a, b) =>
+      String(a.label || "").localeCompare(String(b.label || ""), "es", {
+        sensitivity: "base",
+      }),
+    );
   };
 
   const handleInsertItinerary = async (template, startDate, startTime) => {
@@ -1291,11 +1296,15 @@ export default function GirasTransportesManager({
 
   const handleAddTransport = async () => {
     if (!newTransp.id_transporte) return toast.message("Selecciona tipo");
+    const catalogRow = catalog.find(
+      (c) => String(c.id) === String(newTransp.id_transporte),
+    );
     await supabase.from("giras_transportes").insert([
       {
         id_gira: giraId,
         id_transporte: parseInt(newTransp.id_transporte),
         detalle: newTransp.detalle,
+        patente: catalogRow?.patente || null,
         costo: parseFloat(newTransp.costo) || 0,
         capacidad_maxima: newTransp.capacidad
           ? parseInt(newTransp.capacidad)
@@ -1916,6 +1925,7 @@ export default function GirasTransportesManager({
     setEditFormData({
       id_transporte: t.id_transporte ? String(t.id_transporte) : "",
       detalle: t.detalle || "",
+      patente: String(t.patente || t.transportes?.patente || "").trim(),
       capacidad: t.capacidad_maxima || "",
       costo: t.costo || "",
       categoria_logistica,
@@ -1947,6 +1957,7 @@ export default function GirasTransportesManager({
             ? "Traslado interno"
             : "De pasajeros";
 
+      const patenteValue = String(editFormData.patente || "").trim() || null;
       const { error: transportError } = await supabase
         .from("giras_transportes")
         .update({
@@ -1954,6 +1965,7 @@ export default function GirasTransportesManager({
             ? parseInt(editFormData.id_transporte, 10)
             : null,
           detalle: editFormData.detalle,
+          patente: patenteValue,
           capacidad_maxima: editFormData.capacidad
             ? parseInt(editFormData.capacidad, 10)
             : null,
@@ -2680,7 +2692,9 @@ export default function GirasTransportesManager({
                       <>
                         <div className="hidden md:flex md:col-start-3 md:row-start-1 md:row-span-2 items-start min-w-0 w-full self-start justify-start">
                           <TransportVehicleIdentity
-                            patente={t.transportes?.patente}
+                            patente={
+                              t.patente || t.transportes?.patente || ""
+                            }
                             nombre={t.transportes?.nombre}
                             transport={t}
                             onOpenDocs={openVehicleDocsModal}
@@ -2696,7 +2710,9 @@ export default function GirasTransportesManager({
                               {t.detalle || "Sin detalle"}
                             </h4>
                             <TransportVehicleIdentity
-                              patente={t.transportes?.patente}
+                              patente={
+                                t.patente || t.transportes?.patente || ""
+                              }
                               nombre={t.transportes?.nombre}
                               transport={t}
                               onOpenDocs={openVehicleDocsModal}

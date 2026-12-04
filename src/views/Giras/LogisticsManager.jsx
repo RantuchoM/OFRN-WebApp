@@ -45,6 +45,7 @@ import { toInstantKey } from "../../utils/giraTramos";
 import { useConfirmDialog } from "../../hooks/useConfirmDialog";
 import { toast } from "sonner";
 import MealSlotCellEditor from "../../components/logistics/MealSlotCellEditor";
+import ApplyLogisticaModelosModal from "../../components/logistics/ApplyLogisticaModelosModal";
 import EventForm from "../../components/forms/EventForm";
 import { normalizeEventosInternasHtml } from "../../utils/eventosInternas";
 import { filterAndRankMultiTokenSearch } from "../../utils/sanitize";
@@ -1054,8 +1055,21 @@ export default function LogisticsManager({
   const [chipPreviewModal, setChipPreviewModal] = useState(null);
   const [attemptErrors, setAttemptErrors] = useState({});
   const [stayExtraPending, setStayExtraPending] = useState({});
+  const [applyModelosOpen, setApplyModelosOpen] = useState(false);
 
   const debounceRef = useRef({});
+
+  const defaultModeloFechas = useMemo(() => {
+    const seg = segments?.[activeTramoIdx] || segments?.[0];
+    const desde =
+      seg?.fecha_desde || gira?.fecha_desde || gira?.fecha_inicio || null;
+    const hasta =
+      seg?.fecha_hasta || gira?.fecha_hasta || gira?.fecha_fin || desde || null;
+    return {
+      fechaDesde: desde ? String(desde).slice(0, 10) : "",
+      fechaHasta: hasta ? String(hasta).slice(0, 10) : "",
+    };
+  }, [segments, activeTramoIdx, gira]);
 
   useEffect(() => {
     if (logisticsRules?.length > 0)
@@ -1790,6 +1804,15 @@ export default function LogisticsManager({
                 className={`flex items-center gap-1 px-2 py-0.5 rounded-md text-[8px] md:text-[9px] font-black uppercase transition-all border-2 ${criteriaCollapsed ? "bg-indigo-600 text-white border-indigo-800 shadow-sm" : "bg-white text-slate-500 border-slate-300"}`}
               >
                 {criteriaCollapsed ? "Chips" : "Editor"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setApplyModelosOpen(true)}
+                className="flex items-center gap-1 px-2 py-0.5 rounded-md text-[8px] md:text-[9px] font-black uppercase transition-all border-2 border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-600 hover:text-white hover:border-teal-700"
+                title="Aplicar modelos base desde Gestión"
+              >
+                <IconCalendarPlus size={12} />
+                Modelos
               </button>
             </div>
 
@@ -2776,6 +2799,16 @@ export default function LogisticsManager({
           </div>
         </div>
       )}
+
+      <ApplyLogisticaModelosModal
+        open={applyModelosOpen}
+        onClose={() => setApplyModelosOpen(false)}
+        supabase={supabase}
+        giraId={gira?.id}
+        defaultFechaDesde={defaultModeloFechas.fechaDesde}
+        defaultFechaHasta={defaultModeloFechas.fechaHasta}
+        onApplied={refresh}
+      />
 
       <style>{`
         .shadow-r { box-shadow: 6px 0 12px -4px rgba(0,0,0,0.15); }

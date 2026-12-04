@@ -33,7 +33,7 @@ BEGIN
   INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Maderas');
   INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Bronces');
   INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Percusión');
-  INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Prod.');
+  INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'ENSAMBLE', 500677, NULL);
 
   INSERT INTO public.eventos (
     id_gira, id_tipo_evento, fecha, hora_inicio, hora_fin, descripcion,
@@ -86,7 +86,7 @@ BEGIN
   INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Maderas');
   INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Bronces');
   INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Percusión');
-  INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Prod.');
+  INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'ENSAMBLE', 500677, NULL);
 
   INSERT INTO public.eventos (
     id_gira, id_tipo_evento, fecha, hora_inicio, hora_fin, descripcion,
@@ -139,7 +139,7 @@ BEGIN
   INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Maderas');
   INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Bronces');
   INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Percusión');
-  INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Prod.');
+  INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'ENSAMBLE', 500677, NULL);
 
   INSERT INTO public.eventos (
     id_gira, id_tipo_evento, fecha, hora_inicio, hora_fin, descripcion,
@@ -241,7 +241,7 @@ BEGIN
   INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Maderas');
   INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Bronces');
   INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Percusión');
-  INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Prod.');
+  INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'ENSAMBLE', 500677, NULL);
 
   INSERT INTO public.giras_integrantes (id_gira, id_integrante, estado, rol)
   VALUES (v_gid, 8456903, 'confirmado', 'musico');
@@ -345,7 +345,7 @@ BEGIN
   INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Maderas');
   INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Bronces');
   INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Percusión');
-  INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Prod.');
+  INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'ENSAMBLE', 500677, NULL);
 
   INSERT INTO public.eventos (
     id_gira, id_tipo_evento, fecha, hora_inicio, hora_fin, descripcion,
@@ -496,7 +496,7 @@ BEGIN
   INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Maderas');
   INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Bronces');
   INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Percusión');
-  INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Prod.');
+  INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'ENSAMBLE', 500677, NULL);
 
   INSERT INTO public.eventos (
     id_gira, id_tipo_evento, fecha, hora_inicio, hora_fin, descripcion,
@@ -548,7 +548,7 @@ BEGIN
   INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Maderas');
   INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Bronces');
   INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Percusión');
-  INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Prod.');
+  INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'ENSAMBLE', 500677, NULL);
 
   INSERT INTO public.eventos (
     id_gira, id_tipo_evento, fecha, hora_inicio, hora_fin, descripcion,
@@ -665,7 +665,7 @@ BEGIN
   INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Maderas');
   INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Bronces');
   INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Percusión');
-  INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Prod.');
+  INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'ENSAMBLE', 500677, NULL);
 
   INSERT INTO public.eventos (
     id_gira, id_tipo_evento, fecha, hora_inicio, hora_fin, descripcion,
@@ -767,7 +767,7 @@ BEGIN
   INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Maderas');
   INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Bronces');
   INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Percusión');
-  INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'FAMILIA', NULL, 'Prod.');
+  INSERT INTO public.giras_fuentes (id_gira, tipo, valor_id, valor_texto) VALUES (v_gid, 'ENSAMBLE', 500677, NULL);
 
   INSERT INTO public.eventos (
     id_gira, id_tipo_evento, fecha, hora_inicio, hora_fin, descripcion,

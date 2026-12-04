@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Preview mail · Montani · 12a</title>
+  <style>
+    :root {
+      --bg: #e8edf5;
+      --panel: #ffffff;
+      --ink: #1e293b;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --brand: #312e81;
+      --brand-soft: #eef2ff;
+      --ok: #166534;
+      --ok-bg: #ecfdf5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(1200px 500px at 10% -10%, #c7d2fe 0%, transparent 55%),
+        radial-gradient(900px 400px at 100% 0%, #bae6fd 0%, transparent 50%),
+        var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      padding: 28px 16px 48px;
+    }
+    .shell { max-width: 720px; margin: 0 auto; }
+    .chrome {
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 14px 14px 0 0;
+      padding: 14px 18px;
+      font-size: 13px;
+    }
+    .chrome strong { color: #fff; }
+    .meta {
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-top: 0;
+      padding: 14px 18px;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    .meta div { margin: 2px 0; }
+    .meta .label { color: var(--muted); display: inline-block; min-width: 64px; }
+    .mail {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-top: 0;
+      border-radius: 0 0 14px 14px;
+      padding: 28px 24px 32px;
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.08);
+    }
+    .email-body {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 16px;
+      line-height: 1.55;
+      color: #1f2937;
+      max-width: 560px;
+    }
+    .email-body p { margin: 0 0 14px; }
+    .card {
+      border: 1px solid #dbe3f0;
+      border-radius: 10px;
+      overflow: hidden;
+      margin: 18px 0 20px;
+    }
+    .card h3 {
+      margin: 0;
+      padding: 10px 14px;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      background: var(--brand-soft);
+      color: var(--brand);
+    }
+    .card .row {
+      padding: 10px 14px;
+      border-top: 1px solid #eef2f7;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      font-size: 14.5px;
+    }
+    .card .row .k {
+      color: #64748b;
+      font-size: 12px;
+      display: block;
+      margin-bottom: 2px;
+    }
+    .same {
+      background: var(--ok-bg);
+      color: var(--ok);
+      font-weight: 700;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 13px;
+    }
+    a { color: #3730a3; }
+    .sign {
+      margin-top: 22px;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      font-size: 14px;
+      color: #334155;
+    }
+    .hint {
+      margin-top: 18px;
+      font-size: 12px;
+      color: var(--muted);
+      font-family: "Segoe UI", system-ui, sans-serif;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="chrome">
+      Vista previa · <strong>Montani</strong> · mismo vehículo · no enviado
+    </div>
+    <div class="meta">
+      <div><span class="label">Para</span> <strong>Edelvais Montani</strong> &lt;edelmontani9@gmail.com&gt;</div>
+      <div><span class="label">Asunto</span> <strong>Tu alojamiento y transporte | Del Silencio al Horizonte (12a)</strong></div>
+      <div><span class="label">De</span> Filarmónica SCRN &lt;filarmonica.scrn@gmail.com&gt;</div>
+    </div>
+
+    <div class="mail">
+      <div class="email-body">
+        <p>Hola Edelvais,</p>
+        <p>
+          Te escribo para confirmar tu alojamiento y transporte en la gira
+          <strong>Del Silencio al Horizonte</strong> (Sinf 15/26 · 12a),
+          del <strong>jueves 3 al sábado 5 de diciembre</strong> en Villa Regina.
+        </p>
+
+        <div class="card">
+          <h3>Alojamiento</h3>
+          <div class="row">
+            <span class="k">Hotel / departamento</span>
+            Complejo Solar Apart
+          </div>
+          <div class="row">
+            <span class="k">Dirección</span>
+            Yapeyú Sur 780, Villa Regina
+          </div>
+          <div class="row">
+            <span class="k">Mapa</span>
+            <a href="https://share.google/smX0nHHjjcCciZkLG" target="_blank" rel="noopener">Abrir ubicación</a>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Transporte</h3>
+          <div class="row">
+            <span class="k">Larga distancia e interno</span>
+            <span class="same">Mismo vehículo · KQ0628</span>
+          </div>
+        </div>
+
+        <p>¡Buen viaje!</p>
+        <div class="sign">
+          Filarmónica SCRN<br />
+          Producción · Giras
+        </div>
+      </div>
+      <p class="hint">Caso «mismo vehículo». Ver también el preview de Salva (transportes distintos).</p>
+    </div>
+  </div>
+</body>
+</html>

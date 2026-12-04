@@ -128,6 +128,7 @@ export default function RosterTableRow({
   contratacionAereoPending = false,
   grupoTags = [],
   onRemoveFromGrupo,
+  hotelLines = null,
 }) {
   const showMotivoStick =
     Boolean(m.en_giras_integrantes) && !pendingBajaForRow;
@@ -462,29 +463,69 @@ export default function RosterTableRow({
         </td>
       )}
 
+      {/* HOTELES (por tramo) */}
+      {visibleColumns.hoteles && (
+        <td
+          className={`hidden md:table-cell py-1.5 px-3 text-xs text-slate-600 border-r border-slate-100/50 ${mutedCell}`}
+          title={hotelLines?.title || undefined}
+        >
+          {hotelLines?.lines?.length ? (
+            <div className="space-y-0.5 leading-snug">
+              {hotelLines.lines.map((line, i) => {
+                const isLocal = /\bLocal$/.test(line) || line === "Local";
+                const isNoAloj =
+                  /\bNo alojado$/.test(line) || line === "No alojado";
+                const isSin =
+                  /\bSin asignar$/.test(line) || line === "Sin asignar";
+                return (
+                  <div
+                    key={`${m.id}-hotel-${i}`}
+                    className={
+                      isLocal
+                        ? "text-slate-400"
+                        : isNoAloj
+                          ? "text-amber-700 font-semibold"
+                          : isSin
+                            ? "text-slate-300 italic"
+                            : "font-semibold text-slate-700"
+                    }
+                  >
+                    {line}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <span className="text-slate-300">—</span>
+          )}
+        </td>
+      )}
+
       {/* CONTACTO (sólo escritorio) */}
-      <td
-        className={`hidden md:table-cell py-1.5 px-3 border-r border-slate-100/50 text-xs ${mutedCell}`}
-      >
-        <div className="flex flex-col gap-1">
-          {m.telefono && (
-            <div className="flex items-center gap-1 text-slate-600">
-              <IconPhone size={10} className="text-slate-400" />
-              <span>{m.telefono}</span>
-              <WhatsAppLink phone={m.telefono} iconSize={14} />
-            </div>
-          )}
-          {contactMail && (
-            <div
-              className="flex items-center gap-1 max-w-[180px] truncate"
-              title={contactMail}
-            >
-              <IconMail size={10} className="text-slate-400 shrink-0" />
-              <span className="text-slate-500 truncate">{contactMail}</span>
-            </div>
-          )}
-        </div>
-      </td>
+      {visibleColumns.contacto !== false && (
+        <td
+          className={`hidden md:table-cell py-1.5 px-3 border-r border-slate-100/50 text-xs ${mutedCell}`}
+        >
+          <div className="flex flex-col gap-1">
+            {m.telefono && (
+              <div className="flex items-center gap-1 text-slate-600">
+                <IconPhone size={10} className="text-slate-400" />
+                <span>{m.telefono}</span>
+                <WhatsAppLink phone={m.telefono} iconSize={14} />
+              </div>
+            )}
+            {contactMail && (
+              <div
+                className="flex items-center gap-1 max-w-[180px] truncate"
+                title={contactMail}
+              >
+                <IconMail size={10} className="text-slate-400 shrink-0" />
+                <span className="text-slate-500 truncate">{contactMail}</span>
+              </div>
+            )}
+          </div>
+        </td>
+      )}
 
       {/* ALIMENTACIÓN */}
       {visibleColumns.alimentacion && (

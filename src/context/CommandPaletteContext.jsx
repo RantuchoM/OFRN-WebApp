@@ -41,6 +41,7 @@ import {
     IconBulb, IconSpiralNotebook, IconManagement, IconSettingsWheel,
     IconHistory, IconMap, IconClipboardCheck, IconTrophy, IconClock,
     IconMail,
+    IconHotel,
 } from '../components/ui/Icons';
 
 const MANAGEMENT_SECTION_ICONS = {
@@ -57,6 +58,7 @@ const MANAGEMENT_SECTION_ICONS = {
   contrataciones: IconClipboardCheck,
   constancias: IconFileText,
   plantillas_mails: IconMail,
+  modelos_logistica: IconHotel,
   horas: IconClock,
 };
 

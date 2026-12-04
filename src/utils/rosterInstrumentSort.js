@@ -133,10 +133,13 @@ export function getRosterInstrumentGroupKey(musician, seatingCtx) {
  * Columnas visibles de la tabla del roster (debe coincidir con thead / RosterTableRow).
  */
 export function getRosterTableColumnCount(visibleColumns = {}) {
-  let count = 6;
+  // Fijas: checkbox, rol/instr, nombre, estado, acciones
+  let count = 5;
   if (visibleColumns.genero) count += 1;
   if (visibleColumns.ensambles) count += 1;
   if (visibleColumns.localidad) count += 1;
+  if (visibleColumns.hoteles) count += 1;
+  if (visibleColumns.contacto !== false) count += 1;
   if (visibleColumns.alimentacion) count += 1;
   return count;
 }

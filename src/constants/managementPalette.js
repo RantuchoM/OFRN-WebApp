@@ -110,6 +110,19 @@ export const MANAGEMENT_PALETTE_ENTRIES = [
     ],
   },
   {
+    slug: "modelos_logistica",
+    id: "mgmt-modelos-logistica",
+    label: "Gestión: Modelos logística",
+    section: "Informes de Gestión",
+    aliases: [
+      "modelos de reglas",
+      "reglas base",
+      "normas logística",
+      "check-in modelo",
+      "comidas modelo",
+    ],
+  },
+  {
     id: "mgmt-horas",
     label: "Horas",
     section: "Informes de Gestión",

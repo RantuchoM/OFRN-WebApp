@@ -618,15 +618,21 @@ function GiraTableRow({
                   {when}
                   {time ? ` ${time}` : ""}
                 </span>
-                <span className="min-w-0 truncate">
+                <span className="flex min-w-0 items-baseline gap-1 overflow-hidden">
                   <LocacionNombreSpan
+                    className="min-w-0 truncate"
                     nombre={concert.locaciones?.nombre}
                     idLocacion={concert.id_locacion}
                     locacion={concert.locaciones}
                   />
-                  {concert.locaciones?.localidades?.localidad
-                    ? ` · ${concert.locaciones.localidades.localidad}`
-                    : ""}
+                  {concert.locaciones?.localidades?.localidad ? (
+                    <span
+                      className="shrink-0 whitespace-nowrap text-slate-500"
+                      title={concert.locaciones.localidades.localidad}
+                    >
+                      | {concert.locaciones.localidades.localidad}
+                    </span>
+                  ) : null}
                 </span>
               </li>
             );

@@ -21,6 +21,7 @@ const IDS = {
   PILTRI: 10,
   VN: 5,
   Natacha: 8456903,
+  Prod: 500677,
   Bariloche: 5,
   VillaRegina: 60,
   Viedma: 57,
@@ -34,13 +35,22 @@ const IDS = {
   Frutillar: null,
 };
 
-const FAM_FULL = ["Cuerdas", "Maderas", "Bronces", "Percusión", "Prod."];
-const FAM_VIENTOS = ["Maderas", "Bronces", "Percusión", "Prod."];
+const FAM_FULL = ["Cuerdas", "Maderas", "Bronces", "Percusión"];
+const FAM_VIENTOS = ["Maderas", "Bronces", "Percusión"];
 
 /** @typedef {{ tipo: 'FAMILIA'|'ENSAMBLE'|'PERSONA', label: string, id?: number }} Fuente */
 
+const FUENTE_PROD = { tipo: "ENSAMBLE", label: "Prod.", id: IDS.Prod };
+
 /** @type {Fuente[]} */
-const FUENTE_FULL = FAM_FULL.map((f) => ({ tipo: "FAMILIA", label: f }));
+const FUENTE_FULL = [
+  ...FAM_FULL.map((f) => ({ tipo: "FAMILIA", label: f })),
+  FUENTE_PROD,
+];
+const FUENTE_VIENTOS = [
+  ...FAM_VIENTOS.map((f) => ({ tipo: "FAMILIA", label: f })),
+  FUENTE_PROD,
+];
 
 /** Cuerdas Val = solo cuerdas de valle (no todo CFVal) */
 const FUENTE_CUERDAS_VAL = [
@@ -188,7 +198,7 @@ const PROGRAMAS = [
     director_nota: "Martin Fraile Milstein; solista Elías Gurevich (violín)",
     obras_nota: "Weill Violin Concerto; Beethoven octeto",
     localias: [{ id: IDS.Viedma, nombre: "Viedma" }],
-    fuentes: FAM_VIENTOS.map((f) => ({ tipo: "FAMILIA", label: f })),
+    fuentes: FUENTE_VIENTOS,
     personas: [
       {
         id: IDS.Natacha,
@@ -547,11 +557,11 @@ async function writeExcel(outPath) {
     "Alcance: 16 programas (#1–#16). Estado Borrador. Sin repertorio, sin ensayos, sin logística, sin ciclos de cámara, sin Jazz Band.",
     "Sí: programas + giras_fuentes + giras_localidades + conciertos (eventos id_tipo_evento=1) + Natacha en #5 vía giras_integrantes.",
     "",
-    "Full orquesta = FAMILIA Cuerdas|Maderas|Bronces|Percusión|Prod.",
+    "Full orquesta = FAMILIA Cuerdas|Maderas|Bronces|Percusión + ENSAMBLE Prod.",
     "Cuerdas Val = ENSAMBLE CAV+CEB+CPAT (no todo CFVal).",
     "Cuerdas Mon / CFMontaña = ENSAMBLE CFMon.",
     "Mannheim (#8/#9/#12) = ENSAMBLE CFMar + CFVal.",
-    "#5 = FAMILIA Maderas|Bronces|Percusión|Prod. + Rutinelli Natacha (id 8456903) confirmado.",
+    "#5 = FAMILIA Maderas|Bronces|Percusión + ENSAMBLE Prod. + Rutinelli Natacha (id 8456903) confirmado.",
     "",
     "Zonas inferidas: Andina / Valle / Atlántica (Alto Valle y Valle Medio unificados como Valle).",
     "Programa #1: localía solo Bariloche; nota de Frutillar (Chile) pendiente.",

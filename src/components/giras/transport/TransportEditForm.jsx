@@ -34,6 +34,11 @@ export default function TransportEditForm({
                 ...editFormData,
                 id_transporte: id,
                 es_oficial: !!selected?.es_oficial,
+                // Si no hay override de gira, heredar patente del catálogo
+                patente:
+                  String(editFormData.patente || "").trim() ||
+                  selected?.patente ||
+                  "",
               });
             }}
           >
@@ -62,7 +67,25 @@ export default function TransportEditForm({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
+        <div>
+          <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1 block">
+            Patente
+          </label>
+          <input
+            type="text"
+            value={editFormData.patente || ""}
+            onChange={(e) =>
+              setEditFormData({
+                ...editFormData,
+                patente: e.target.value.toUpperCase(),
+              })
+            }
+            className="w-full border border-indigo-200 rounded-lg px-3 py-2 text-sm font-mono tracking-wide focus:ring-2 focus:ring-indigo-200 outline-none"
+            placeholder="ABC123"
+            maxLength={12}
+          />
+        </div>
         <div>
           <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1 block">
             Capacidad
