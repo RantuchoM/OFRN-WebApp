@@ -114,6 +114,7 @@ const url = `${window.location.origin}${window.location.pathname}?tab=giras&view
 - Implementación: `GirasYearSummaryBar.jsx`, `useGirasYearSummary.js`, `girasYearSummary.js` (`countProgramsByTypeSplit`, `countConvokedEnsayos`).
 - Visible solo en `mode === LIST` y cuando `filterDateEnd >= endOfCurrentYearLocal()`.
 - [x] Atajos de rango en el listado: «Ver año completo» y «Ver dos meses atrás», junto a «+ Programa».
+- [x] Desde noviembre: debajo del resumen (o del listado si el rango ya llega al 31/12 del año en curso), sugerencia **«Ver próximo año»** que extiende `filterDateEnd` al **31/12 del año siguiente** sin cambiar el «desde». Se oculta si el rango ya llega a ese tope. Helpers: `endOfNextYearLocal`, `shouldSuggestExtendToNextYear` en `giraDateRange.js`.
 
 ## Resumen
 

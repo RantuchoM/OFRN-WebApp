@@ -11,6 +11,24 @@ export function endOfCurrentYearLocal(d = new Date()) {
   return `${d.getFullYear()}-12-31`;
 }
 
+/** 31/12 del año siguiente (zona local). */
+export function endOfNextYearLocal(d = new Date()) {
+  return `${d.getFullYear() + 1}-12-31`;
+}
+
+/**
+ * Nov–dic: sugerir extender el «hasta» del listado al 31/12 del año siguiente
+ * cuando el rango ya llega al fin del año en curso pero aún no al del siguiente.
+ */
+export function shouldSuggestExtendToNextYear(filterDateEnd, d = new Date()) {
+  if (d.getMonth() < 10) return false;
+  const yearEnd = endOfCurrentYearLocal(d);
+  const nextYearEnd = endOfNextYearLocal(d);
+  const end = normalizeIsoDate(filterDateEnd);
+  if (!end) return false;
+  return end >= yearEnd && end < nextYearEnd;
+}
+
 function maxDateString(a, b) {
   if (!a) return b || null;
   if (!b) return a;

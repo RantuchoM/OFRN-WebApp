@@ -23,6 +23,7 @@ import {
   IconUtensils,
   IconLayoutDashboard,
   IconEdit,
+  IconChevronRight,
 } from "../../components/ui/Icons";
 import { useAuth } from "../../context/AuthContext";
 import {
@@ -52,7 +53,9 @@ import GirasYearSummaryBar from "../../components/giras/GirasYearSummaryBar";
 import {
   compareProgramsForList,
   endOfCurrentYearLocal,
+  endOfNextYearLocal,
   programOverlapsDateRange,
+  shouldSuggestExtendToNextYear,
   toLocalDateString,
 } from "../../utils/giraDateRange";
 import { useLogistics } from "../../hooks/useLogistics";
@@ -265,12 +268,14 @@ export default function GirasView({ supabase, trigger = 0 }) {
     endOfCurrentYearLocal(),
   );
   const yearEnd = endOfCurrentYearLocal();
+  const nextYearEnd = endOfNextYearLocal();
   const yearStart = `${today.slice(0, 4)}-01-01`;
   const twoMonthsAgo = format(subMonths(parseISO(today), 2), "yyyy-MM-dd");
   const isFullYearRange =
     filterDateStart === yearStart && filterDateEnd === yearEnd;
   const isTwoMonthsRange =
     filterDateStart === twoMonthsAgo && filterDateEnd === yearEnd;
+  const showNextYearSuggestion = shouldSuggestExtendToNextYear(filterDateEnd);
 
   const applyListDatePreset = (preset) => {
     const active =
@@ -282,6 +287,10 @@ export default function GirasView({ supabase, trigger = 0 }) {
     }
     setFilterDateStart(preset === "year" ? yearStart : twoMonthsAgo);
     setFilterDateEnd(yearEnd);
+  };
+
+  const extendRangeToNextYear = () => {
+    setFilterDateEnd(nextYearEnd);
   };
 
   const coordinatedEnsembleIds = useMemo(
@@ -2224,6 +2233,18 @@ export default function GirasView({ supabase, trigger = 0 }) {
                 ensayosBorrador={yearEnsayosBorrador}
                 isLoading={yearSummaryLoading}
               />
+            )}
+            {showNextYearSuggestion && (
+              <button
+                type="button"
+                onClick={extendRangeToNextYear}
+                title={`Extender el rango hasta el 31/12/${nextYearEnd.slice(0, 4)}`}
+                className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-600 shadow-sm hover:border-indigo-500 hover:bg-indigo-50 hover:text-indigo-700"
+              >
+                <IconCalendar size={16} className="shrink-0" />
+                Ver próximo año
+                <IconChevronRight size={16} className="shrink-0 opacity-70" />
+              </button>
             )}
           </div>
         )}
