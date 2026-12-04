@@ -29,6 +29,28 @@ export function shouldSuggestExtendToNextYear(filterDateEnd, d = new Date()) {
   return end >= yearEnd && end < nextYearEnd;
 }
 
+/**
+ * Índice del último programa del año calendario en un listado ya ordenado
+ * (por fecha efectiva / próximo concierto). -1 si no hay ninguno.
+ */
+export function indexOfLastProgramInCalendarYear(
+  programs,
+  year,
+  referenceDate = toLocalDateString(),
+) {
+  if (!Array.isArray(programs) || programs.length === 0) return -1;
+  const y = Number(year);
+  if (!Number.isFinite(y)) return -1;
+  let last = -1;
+  for (let i = 0; i < programs.length; i++) {
+    const sortDate = normalizeIsoDate(
+      getProgramListDates(programs[i], referenceDate).sortDate,
+    );
+    if (sortDate && Number(sortDate.slice(0, 4)) === y) last = i;
+  }
+  return last;
+}
+
 function maxDateString(a, b) {
   if (!a) return b || null;
   if (!b) return a;

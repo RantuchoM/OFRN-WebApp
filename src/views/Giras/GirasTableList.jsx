@@ -679,6 +679,8 @@ export default function GirasTableList({
   onDeleteGira,
   showRepertoire = false,
   expandAllConcerts = false,
+  renderAfterIndex = null,
+  afterIndexContent = null,
 }) {
   return (
     <div className="w-full min-w-0 overflow-visible rounded-xl border border-slate-200 bg-white shadow-sm md:min-w-[920px]">
@@ -701,19 +703,27 @@ export default function GirasTableList({
         </div>
         <div className="sticky right-0 bg-slate-50" />
       </div>
-      {giras.map((gira) => (
-        <GiraTableRow
-          key={gira.id}
-          gira={gira}
-          {...rowProps}
-          isEditor={canEditGira(gira)}
-          isHighlighted={
-            highlightedGiraId && String(gira.id) === String(highlightedGiraId)
-          }
-          onCancel={() => onDeleteGira(gira)}
-          showRepertoire={showRepertoire}
-          expandAllConcerts={expandAllConcerts}
-        />
+      {giras.map((gira, index) => (
+        <React.Fragment key={gira.id}>
+          <GiraTableRow
+            gira={gira}
+            {...rowProps}
+            isEditor={canEditGira(gira)}
+            isHighlighted={
+              highlightedGiraId && String(gira.id) === String(highlightedGiraId)
+            }
+            onCancel={() => onDeleteGira(gira)}
+            showRepertoire={showRepertoire}
+            expandAllConcerts={expandAllConcerts}
+          />
+          {renderAfterIndex != null &&
+            index === renderAfterIndex &&
+            afterIndexContent != null && (
+              <div className="border-t border-slate-200 bg-slate-50/90 p-2">
+                {afterIndexContent}
+              </div>
+            )}
+        </React.Fragment>
       ))}
     </div>
   );

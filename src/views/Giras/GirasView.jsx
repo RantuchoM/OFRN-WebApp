@@ -54,6 +54,7 @@ import {
   compareProgramsForList,
   endOfCurrentYearLocal,
   endOfNextYearLocal,
+  indexOfLastProgramInCalendarYear,
   programOverlapsDateRange,
   shouldSuggestExtendToNextYear,
   toLocalDateString,
@@ -1495,6 +1496,33 @@ export default function GirasView({ supabase, trigger = 0 }) {
     canSeeCanceladas,
   ]);
 
+  const lastCurrentYearProgramIndex = useMemo(() => {
+    if (!showNextYearSuggestion) return -1;
+    return indexOfLastProgramInCalendarYear(
+      filteredGiras,
+      Number(today.slice(0, 4)),
+      listReferenceDate,
+    );
+  }, [
+    showNextYearSuggestion,
+    filteredGiras,
+    today,
+    listReferenceDate,
+  ]);
+
+  const nextYearSuggestionButton = showNextYearSuggestion ? (
+    <button
+      type="button"
+      onClick={extendRangeToNextYear}
+      title={`Extender el rango hasta el 31/12/${nextYearEnd.slice(0, 4)}`}
+      className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-600 shadow-sm hover:border-indigo-500 hover:bg-indigo-50 hover:text-indigo-700"
+    >
+      <IconCalendar size={16} className="shrink-0" />
+      Ver próximo año
+      <IconChevronRight size={16} className="shrink-0 opacity-70" />
+    </button>
+  ) : null;
+
   const toggleFilterType = (type) =>
     setFilterType((prev) => {
       const newSet = new Set(prev);
@@ -2181,6 +2209,10 @@ export default function GirasView({ supabase, trigger = 0 }) {
                 No se encontraron programas en el rango seleccionado.
               </div>
             )}
+            {filteredGiras.length === 0 &&
+              !loading &&
+              !isAdding &&
+              nextYearSuggestionButton}
             {filteredGiras.length > 0 &&
               (listLayout === "table" ? (
                 <GirasTableList
@@ -2204,14 +2236,29 @@ export default function GirasView({ supabase, trigger = 0 }) {
                   onDeleteGira={handleCancelGira}
                   showRepertoire={showRepertoireInCards}
                   expandAllConcerts={expandAllConcerts}
+                  renderAfterIndex={
+                    lastCurrentYearProgramIndex >= 0
+                      ? lastCurrentYearProgramIndex
+                      : null
+                  }
+                  afterIndexContent={
+                    lastCurrentYearProgramIndex >= 0
+                      ? nextYearSuggestionButton
+                      : null
+                  }
                 />
               ) : (
-                filteredGiras.map((gira) => (
+                filteredGiras.map((gira, index) => (
                   <React.Fragment key={gira.id}>
                     {renderGiraCard(gira)}
+                    {index === lastCurrentYearProgramIndex &&
+                      nextYearSuggestionButton}
                   </React.Fragment>
                 ))
               ))}
+            {filteredGiras.length > 0 &&
+              lastCurrentYearProgramIndex < 0 &&
+              nextYearSuggestionButton}
             {editingId && (
               <ProgramEditModal>
                 {renderInlineGiraForm(
@@ -2233,18 +2280,6 @@ export default function GirasView({ supabase, trigger = 0 }) {
                 ensayosBorrador={yearEnsayosBorrador}
                 isLoading={yearSummaryLoading}
               />
-            )}
-            {showNextYearSuggestion && (
-              <button
-                type="button"
-                onClick={extendRangeToNextYear}
-                title={`Extender el rango hasta el 31/12/${nextYearEnd.slice(0, 4)}`}
-                className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-600 shadow-sm hover:border-indigo-500 hover:bg-indigo-50 hover:text-indigo-700"
-              >
-                <IconCalendar size={16} className="shrink-0" />
-                Ver próximo año
-                <IconChevronRight size={16} className="shrink-0 opacity-70" />
-              </button>
             )}
           </div>
         )}
