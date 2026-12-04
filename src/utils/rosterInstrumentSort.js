@@ -1,4 +1,5 @@
 import { integranteKey } from "./integranteIds";
+import { countsTowardInstrumentationConvoked } from "./instrumentation";
 import { SEATING_STRING_INSTR_IDS } from "./seatingStringsComposition";
 import {
   buildSeatingContainerRankMap,
@@ -69,13 +70,48 @@ export function buildRosterSeatingSortContext(containers = [], items = []) {
   };
 }
 
-/**
- * Comparador para «Orden: Instrumento» con cuerdas según seating.
- */
-export function compareRosterByInstrument(a, b, seatingCtx, rolePriority) {
+const SPECIAL_GIRA_ROLES = new Set(["director", "solista"]);
+
+function isSpecialGiraRole(rol) {
+  return SPECIAL_GIRA_ROLES.has(String(rol || "").toLowerCase());
+}
+
+/** `musico` y `mus_prod` van en separadores de instrumento; producción/staff/etc. abajo. */
+function isInstrumentSectionRole(rol) {
+  return countsTowardInstrumentationConvoked(rol);
+}
+
+function compareByApellido(a, b) {
+  return (a.apellido || "").localeCompare(b.apellido || "", "es");
+}
+
+function compareByRoleThenApellido(a, b, rolePriority) {
   const pA = rolePriority(a.rol_gira);
   const pB = rolePriority(b.rol_gira);
   if (pA !== pB) return pA - pB;
+  return compareByApellido(a, b);
+}
+
+/**
+ * Comparador para «Orden: Instrumento» con cuerdas según seating.
+ * 1) Director/solista arriba (sin separador de instrumento).
+ * 2) `musico` + `mus_prod` por instrumento/contenedor.
+ * 3) Producción y demás roles abajo, por orden de rol (no mezclados con músicos).
+ */
+export function compareRosterByInstrument(a, b, seatingCtx, rolePriority) {
+  const specialA = isSpecialGiraRole(a.rol_gira);
+  const specialB = isSpecialGiraRole(b.rol_gira);
+  if (specialA !== specialB) return specialA ? -1 : 1;
+  if (specialA && specialB) {
+    return compareByRoleThenApellido(a, b, rolePriority);
+  }
+
+  const sectionA = isInstrumentSectionRole(a.rol_gira);
+  const sectionB = isInstrumentSectionRole(b.rol_gira);
+  if (sectionA !== sectionB) return sectionA ? -1 : 1;
+  if (!sectionA && !sectionB) {
+    return compareByRoleThenApellido(a, b, rolePriority);
+  }
 
   const tierA = stringSortTier(a, seatingCtx);
   const tierB = stringSortTier(b, seatingCtx);
@@ -86,19 +122,16 @@ export function compareRosterByInstrument(a, b, seatingCtx, rolePriority) {
     const rankB = seatingCtx.getRank(b.id);
     const cmp = compareRankTuples(rankA, rankB);
     if (cmp !== 0) return cmp;
-    return (a.apellido || "").localeCompare(b.apellido || "", "es");
+    return compareByApellido(a, b);
   }
 
   const instA = String(a.id_instr || "999");
   const instB = String(b.id_instr || "999");
-  if (instA !== instB) return instA.localeCompare(instB, undefined, { numeric: true });
-  return (a.apellido || "").localeCompare(b.apellido || "", "es");
-}
+  if (instA !== instB) {
+    return instA.localeCompare(instB, undefined, { numeric: true });
+  }
 
-const SPECIAL_GIRA_ROLES = new Set(["director", "solista"]);
-
-function isSpecialGiraRole(rol) {
-  return SPECIAL_GIRA_ROLES.has(String(rol || "").toLowerCase());
+  return compareByRoleThenApellido(a, b, rolePriority);
 }
 
 function musicianInstrumentLabel(musician) {
@@ -118,7 +151,7 @@ function stringContainerLabel(musician, seatingCtx) {
 
 /** Clave estable del grupo para selección masiva (orden por instrumento). */
 export function getRosterInstrumentGroupKey(musician, seatingCtx) {
-  if (!musician || isSpecialGiraRole(musician.rol_gira)) return null;
+  if (!musician || !isInstrumentSectionRole(musician.rol_gira)) return null;
 
   if (isStringInstrument(musician.id_instr)) {
     const containerId = seatingCtx?.getContainerId?.(musician.id);
@@ -146,14 +179,15 @@ export function getRosterTableColumnCount(visibleColumns = {}) {
 
 /**
  * Separador visual entre filas del roster (solo orden por instrumento).
- * @returns {{ type: 'container' | 'instrument', label: string } | null}
+ * @returns {{ type: 'container' | 'instrument', label: string, groupKey?: string } | null}
  */
 export function getRosterInstrumentRowSeparator(prev, curr, seatingCtx) {
   if (!prev || !curr) return null;
-  if (isSpecialGiraRole(curr.rol_gira)) return null;
+  if (!isInstrumentSectionRole(curr.rol_gira)) return null;
 
   const currIsString = isStringInstrument(curr.id_instr);
-  const prevIsString = isStringInstrument(prev.id_instr);
+  const prevInSection = isInstrumentSectionRole(prev.rol_gira);
+  const prevIsString = prevInSection && isStringInstrument(prev.id_instr);
 
   if (currIsString) {
     const prevContainer = prevIsString
@@ -180,9 +214,12 @@ export function getRosterInstrumentRowSeparator(prev, curr, seatingCtx) {
     };
   }
 
-  const prevInst = String(prev.id_instr || "");
-  const currInst = String(curr.id_instr || "");
-  if (prevInst === currInst) return null;
+  if (
+    prevInSection &&
+    String(prev.id_instr || "") === String(curr.id_instr || "")
+  ) {
+    return null;
+  }
 
   return {
     type: "instrument",

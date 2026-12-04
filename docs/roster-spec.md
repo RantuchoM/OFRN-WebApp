@@ -71,6 +71,7 @@ Distinta de `funcion = reemplazo`. El ausente manda a otra persona **sin abonar*
 ## 5.2 Orden de la nómina
 - Menú **Orden**: Rol, **Apellido**, Localidad, Región, Instrumento, Género. Persiste en `localStorage` (`gira_roster_sort_by`).
 - **Apellido** usa `seatingApellido` (preferencia si hay) y desempata por nombre; ausentes siguen al final.
+- **Instrumento** (`rosterInstrumentSort.js`): director y solista van arriba (sin separador). Luego **`musico` + `mus_prod`** en el separador de su instrumento / contenedor de cuerdas. **Producción** y demás roles (staff, chofer, etc.) van **abajo**, por `roles.orden` — no se mezclan con los músicos.
 
 ## 5.3 Columnas visibles
 - Menú **Columnas**: Contacto (on por defecto), Alimentación, Localidad, Hoteles, Ensambles, Género. Destildar **Contacto** oculta teléfono/mail de la tabla (desktop).
