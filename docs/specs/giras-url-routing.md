@@ -115,6 +115,7 @@ const url = `${window.location.origin}${window.location.pathname}?tab=giras&view
 - Visible solo en `mode === LIST` y cuando `filterDateEnd >= endOfCurrentYearLocal()`.
 - [x] Atajos de rango en el listado: «Ver año completo» y «Ver dos meses atrás», junto a «+ Programa».
 - [x] Desde noviembre: debajo del **último programa del año en curso** (antes del resumen anual y de programas del año siguiente), sugerencia **«Ver próximo año»** que extiende `filterDateEnd` al **31/12 del año siguiente** sin cambiar el «desde». Se oculta si el rango ya llega a ese tope. Helpers: `endOfNextYearLocal`, `shouldSuggestExtendToNextYear`, `indexOfLastProgramInCalendarYear` en `giraDateRange.js`.
+- [x] Misma sugerencia en **Agenda general** (`UnifiedAgenda` sin `giraId`): debajo del último mes del año en curso; extiende `filterDateTo` al 31/12 del año siguiente. Detalle: `docs/specs/ajustes_interfaz_y_roles.md` §8b.
 
 ## Resumen
 

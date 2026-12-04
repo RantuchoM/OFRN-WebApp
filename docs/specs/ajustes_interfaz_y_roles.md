@@ -53,6 +53,12 @@
 - **Comportamiento**: Retrocede `filterDateFrom` 7 días o 1 mes (repetible). En agenda general, el fetch inicial ya trae ~1 mes de pasado (`AGENDA_PRELOAD_PAST_MONTHS`); la vista sigue filtrando “desde hoy”. Dentro de esa ventana, expandir **solo re-filtra en cliente**. **Re-fetch** si el rango pide fechas anteriores a `getAgendaPreloadFromDateLocal()` (p. ej. el primer “1 mes antes” desde hoy, o semanas que salgan de la ventana). En gira se acota al primer evento. Ancla de scroll al expandir.
 - **Implementación**: `dates.js` (`getAgendaPreloadFromDateLocal`, `getAgendaQueryFromDateLocal`), `useAgendaData.js`, `UnifiedAgenda.jsx` (`handleOneWeekBefore` / `handleOneMonthBefore` + header primer mes).
 
+## 8b. Agenda general: ver próximo año (nov–dic)
+- **Estado**: Completado (2026-12-04).
+- **UI**: En `UnifiedAgenda` **sin** `giraId` (Agenda general), desde noviembre: botón **«Ver próximo año»** debajo del último mes/evento del año en curso (si ya no queda ninguno del año, al inicio del listado / lista vacía).
+- **Comportamiento**: pone `filterDateTo` en el **31/12 del año siguiente** (la query usa `getAgendaQueryToDateLocal` = max(Hasta, hoy+monthsLimit)). Se oculta cuando el techo efectivo ya llega a ese tope. Misma idea que el listado de Giras (`shouldSuggestExtendToNextYear` / `endOfNextYearLocal`).
+- **Implementación**: `UnifiedAgenda.jsx`; helpers en `giraDateRange.js` + `dates.js`.
+
 ## 9. Agenda OFRN: toggle «con FIMBA»
 - **Estado**: Completado (2026-08-27). Actualizado (2026-10-03): el chip no está siempre visible.
 - **UI**: Chip sticky arriba (junto a Importar / Buscar), label **con FIMBA**, solo para staff (`filterIsEditor` / `filterIsManagement` / `filterIsTechnician`, incl. «Ver como…» según permisos efectivos). Músicos **no** ven el toggle.

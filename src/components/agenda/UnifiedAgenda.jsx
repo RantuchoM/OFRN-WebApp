@@ -19,6 +19,7 @@ import {
   IconPlus,
   IconList,
   IconChevronDown,
+  IconChevronRight,
   IconMapPin,
   IconCalendar,
   IconEye,
@@ -91,7 +92,12 @@ import {
   getCurrentTimeLocal,
   timeStringToMinutes,
   addMonthsToDateStringLocal,
+  getAgendaQueryToDateLocal,
 } from "../../utils/dates";
+import {
+  endOfNextYearLocal,
+  shouldSuggestExtendToNextYear,
+} from "../../utils/giraDateRange";
 import { getTransportEventAffectedSummary } from "../../utils/transportLogisticsWarning";
 import {
   getNowLinePlacement,
@@ -2924,6 +2930,42 @@ export default function UnifiedAgenda({
     }, {});
   }, [filteredItems]);
 
+  const agendaEffectiveTo = useMemo(
+    () => getAgendaQueryToDateLocal(filterDateTo, monthsLimit),
+    [filterDateTo, monthsLimit],
+  );
+  const nextYearEnd = endOfNextYearLocal();
+  const showNextYearSuggestion =
+    !giraId && shouldSuggestExtendToNextYear(agendaEffectiveTo);
+  const lastCurrentYearMonthKey = useMemo(() => {
+    if (!showNextYearSuggestion) return null;
+    const yPrefix = `${new Date().getFullYear()}-`;
+    let last = null;
+    for (const key of Object.keys(groupedByMonth).sort()) {
+      if (key.startsWith(yPrefix)) last = key;
+    }
+    return last;
+  }, [groupedByMonth, showNextYearSuggestion]);
+
+  const extendAgendaRangeToNextYear = useCallback(() => {
+    setFilterDateTo(nextYearEnd);
+  }, [nextYearEnd, setFilterDateTo]);
+
+  const nextYearSuggestionButton = showNextYearSuggestion ? (
+    <div className="px-3 py-3">
+      <button
+        type="button"
+        onClick={extendAgendaRangeToNextYear}
+        title={`Extender el rango hasta el 31/12/${nextYearEnd.slice(0, 4)}`}
+        className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-600 shadow-sm hover:border-indigo-500 hover:bg-indigo-50 hover:text-indigo-700"
+      >
+        <IconCalendar size={16} className="shrink-0" />
+        Ver próximo año
+        <IconChevronRight size={16} className="shrink-0 opacity-70" />
+      </button>
+    </div>
+  ) : null;
+
   // Dónde va la línea "ahora" (dentro de un evento o entre dos) y evento "actual" para filtro/scroll
   const linePlacement = useMemo(
     () => getNowLinePlacement(filteredItems),
@@ -3610,6 +3652,9 @@ export default function UnifiedAgenda({
           <div
             className={`transition-opacity duration-500 ${isRefreshing ? "opacity-60 pointer-events-none" : "opacity-100"}`}
           >
+            {showNextYearSuggestion &&
+              !lastCurrentYearMonthKey &&
+              nextYearSuggestionButton}
             {Object.entries(groupedByMonth).map(
               ([monthKey, monthEvents], monthIndex) => {
               const monthDate = parseISO(monthEvents[0].fecha);
@@ -5016,11 +5061,18 @@ export default function UnifiedAgenda({
                       </React.Fragment>
                     );
                   })}
+                  {monthKey === lastCurrentYearMonthKey &&
+                    nextYearSuggestionButton}
                 </div>
               );
             })}
           </div>
         )}
+
+        {!giraId &&
+          !loading &&
+          items.length === 0 &&
+          nextYearSuggestionButton}
 
         {/* FOOTER DE CARGA */}
         {!giraId && !loading && (
