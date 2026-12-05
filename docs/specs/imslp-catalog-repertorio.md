@@ -13,6 +13,7 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 - [x] Pasada A ejecutada (2026-12-05): **5132** filas en `imslp_catalog`; **906** compositores nuevos; mails de progreso a `ofrn.archivo@gmail.com` cada 150; match OFRN inicial ~20; 5131/5132 con `id_compositor`
 - [ ] Pasada B: enrich (orgánico OFRN, duración, copyright fino, título programa)
 - [ ] Pasada C: ranking ediciones 1–3
+- [ ] Pasada C: solistas en `instrumentacion` / orgánico — marcados aparte; **no** mezclar con sillas de orquesta (ver regla abajo)
 
 ### Conteos pasada A (por `genre_bucket`, post-dedupe)
 
@@ -37,6 +38,16 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 | NON-PD US | se muestran; decisión de derechos fuera del filtro |
 | Orgánico vacío | filtro de instrumentación no oculta filas sin enrich (misma heurística que Archivo); UI muestra `(pendiente enrich)` |
 | Orgánico en UI | Desktop (`lg+`): columna propia. Mobile/tablet (`<lg`): texto mono compacto bajo título/compositor (misma celda Obra) |
+
+## Reglas de producto (pasada C — orgánico / solistas)
+
+**No contemplado antes** en esta spec ni en el parser Pass B (`imslpInstrDetailToOfrn` / `resolveInstrumentacion`): solo se traduce el shorthand tutti IMSLP → OFRN.
+
+| Tema | Decisión |
+|------|----------|
+| Solistas vs tutti | En obras concertantes (y campos de catálogo relacionados), los solistas van **marcados aparte** del conteo de sillas de orquesta. Nunca inflar clarinetes / violines / etc. con la parte solista. |
+| Notación OFRN | Misma convención que `calculateInstrumentation` / `es_solista` en particellas: prefijo de abreviaturas **antes** del shorthand tutti, separado por ` - `. Ej.: `Vn - 2.2.2.2 - 4.2.3.1 - Timp - Str`; varios del mismo instrumento `2xVn`; varios distintos `Vn, Vc - …`. Abreviaturas desde `instrumentos.abreviatura` (heurística Fl/Ob/Cl/…/Vn/Vc si falta). **No** usar formas tipo `solo Vl` / `Vl solo` si el catálogo OFRN ya usa el prefijo de abreviatura. |
+| Alcance scraper | Producto para Pasada C (checklist arriba). Pass B hoy no extrae solistas del InstrDetail; no implementar el scraper C aquí — solo dejar la regla viva. |
 
 ## Archivos
 

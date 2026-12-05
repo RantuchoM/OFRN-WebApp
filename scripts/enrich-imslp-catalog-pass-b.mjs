@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 /**
  * Pasada B — Enrich de imslp_catalog (por ficha IMSLP).
- * - InstrDetail → instrumentacion OFRN
+ * - InstrDetail → instrumentacion OFRN (tutti shorthand; solistas aparte = Pasada C)
  * - duración, tonalidad, opus
  * - titulo_programa (HTML) + work_title españolizado
  * - copyright fino (WorkNonPD-*)
  * - hasta 3 ediciones (score/partes) candidatas
  * - Reanudable: solo filas con enriched_at IS NULL (o --force)
  * - Mail a ofrn.archivo@gmail.com cada N obras
+ *
+ * Pasada C (no implementada aquí): solistas marcados aparte del tutti —
+ * ver docs/specs/imslp-catalog-repertorio.md («Reglas de producto (pasada C — orgánico / solistas)»).
  *
  * Uso:
  *   SUPABASE_URL=... SUPABASE_ANON_KEY=... node scripts/enrich-imslp-catalog-pass-b.mjs
