@@ -13,8 +13,10 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 - [x] Pasada A ejecutada (2026-12-05): **5132** filas en `imslp_catalog`; **906** compositores nuevos; mails de progreso a `ofrn.archivo@gmail.com` cada 150; match OFRN inicial ~20; 5131/5132 con `id_compositor`
 - [x] Script enrich pasada B (`scripts/enrich-imslp-catalog-pass-b.mjs`)
 - [x] Pasada B ejecutada (2026-12-05): **5132/5132** con `enriched_at`; lote reanudable `enriched_at IS NULL` (3979 en la corrida final); OK 3951 · fallos API/página 28 (marcados `ENRICH_FAIL` + `enriched_at` para no reintentar); con `instrumentacion` **4759**; con `duration_seconds` **1666**; con ediciones **3401**; NON-PD **61**. Mail **solo final** a `ofrn.archivo@gmail.com` (sin `--progress-mail`); hitos de chat cada ~150 en `/opt/cursor/artifacts/imslp-pass-b-chat-progress.log`
-- [ ] Pasada C: ranking ediciones 1–3
-- [ ] Pasada C: solistas en `instrumentacion` / orgánico — marcados aparte; **no** mezclar con sillas de orquesta (ver regla abajo)
+- [x] Script refine pasada C (`scripts/refine-imslp-catalog-pass-c.mjs` + `scripts/lib/imslpPassC.mjs`) — offline sobre raw/editions de B
+- [x] Pasada C ejecutada (2026-12-05): **5132** filas vistas; **3536** updates; **776** orgánicos con solista (prefijo OFRN); **767** con solista detectado; **3401** editions re-rankeadas; mail final a Archivo; **0** fallos
+- [ ] Pasada D (opcional): YouTube de referencia solo si vínculo fácil/seguro
+- [ ] Slice futuro WW5 (quinteto maderas): no hay lista “with Parts Available”; cruzar categoría IMSLP × partes — **analizar aparte** (no mezclar con catálogo orquestal)
 
 ### Conteos pasada A (por `genre_bucket`, post-dedupe)
 
@@ -58,7 +60,8 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 |------|----------|
 | Solistas vs tutti | En obras concertantes (y campos de catálogo relacionados), los solistas van **marcados aparte** del conteo de sillas de orquesta. Nunca inflar clarinetes / violines / etc. con la parte solista. |
 | Notación OFRN | Misma convención que `calculateInstrumentation` / `es_solista` en particellas: prefijo de abreviaturas **antes** del shorthand tutti, separado por ` - `. Ej.: `Vn - 2.2.2.2 - 4.2.3.1 - Timp - Str`; varios del mismo instrumento `2xVn`; varios distintos `Vn, Vc - …`. Abreviaturas desde `instrumentos.abreviatura` (heurística Fl/Ob/Cl/…/Vn/Vc si falta). **No** usar formas tipo `solo Vl` / `Vl solo` si el catálogo OFRN ya usa el prefijo de abreviatura. |
-| Alcance scraper | Producto para Pasada C (checklist arriba). Pass B hoy no extrae solistas del InstrDetail; no implementar el scraper C aquí — solo dejar la regla viva. |
+| Alcance scraper | Pass C **offline**: parsea `instrumentation_raw` + título (ignora solistas vocales); reordena `editions` por score+partes / PD / completitud. No re-fetch IMSLP. |
+| Mail Archivo | Solo mail final (como Pass B sin `--progress-mail`). |
 
 ## Archivos
 
@@ -68,4 +71,5 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 - `src/utils/imslpInstrDetail.js` + `scripts/lib/imslpInstrDetail.mjs`
 - `scripts/sync-imslp-orchestra-catalog.mjs`
 - `scripts/enrich-imslp-catalog-pass-b.mjs` + `scripts/lib/imslpEnrichParse.mjs`
+- `scripts/refine-imslp-catalog-pass-c.mjs` + `scripts/lib/imslpPassC.mjs`
 - `supabase/migrations/20261205022920_imslp_catalog.sql`
