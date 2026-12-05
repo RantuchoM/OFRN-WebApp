@@ -35,7 +35,8 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 | Ya en OFRN | badge con `id_obra_ofrn` |
 | Solicitada | badge + botón deshabilitado vía `id_obra_solicitada` |
 | NON-PD US | se muestran; decisión de derechos fuera del filtro |
-| Orgánico vacío | filtro de instrumentación no oculta filas sin enrich (misma heurística que Archivo) |
+| Orgánico vacío | filtro de instrumentación no oculta filas sin enrich (misma heurística que Archivo); UI muestra `(pendiente enrich)` |
+| Orgánico en UI | Desktop (`lg+`): columna propia. Mobile/tablet (`<lg`): texto mono compacto bajo título/compositor (misma celda Obra) |
 
 ## Archivos
 
