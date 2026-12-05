@@ -1,0 +1,173 @@
+/**
+ * Catálogo IMSLP (pasada A): lectura + Solicitar → obra Solicitud.
+ */
+
+function buildSolicitudTitulo(row) {
+  if (row?.titulo_programa && String(row.titulo_programa).trim()) {
+    return row.titulo_programa.trim();
+  }
+  const main = String(row?.work_title || "").trim() || "Sin título";
+  const alt = String(row?.work_title_alt || "").trim();
+  if (alt) return `${main} [${alt}]`;
+  return main;
+}
+
+function buildObservaciones(row) {
+  const lines = [
+    `IMSLP: ${row.imslp_url || ""}`,
+    row.imslp_page_title ? `Página: ${row.imslp_page_title}` : null,
+    row.genre_bucket ? `Lista: ${row.genre_bucket}` : null,
+    row.instrumentation_raw
+      ? `InstrDetail IMSLP: ${row.instrumentation_raw}`
+      : null,
+    row.copyright_status ? `Copyright: ${row.copyright_status}` : null,
+  ].filter(Boolean);
+  return lines.join("\n");
+}
+
+export async function fetchImslpCatalog(supabase, { limit = 5000 } = {}) {
+  const { data, error } = await supabase
+    .from("imslp_catalog")
+    .select(
+      `
+      id,
+      imslp_page_title,
+      imslp_url,
+      work_title,
+      work_title_alt,
+      titulo_programa,
+      composer_label,
+      composer_apellido,
+      composer_nombre,
+      genre_bucket,
+      work_number,
+      key_raw,
+      instrumentation_raw,
+      instrumentacion,
+      duration_seconds,
+      has_full_score,
+      has_parts,
+      copyright_status,
+      editions,
+      suggested_tag_ids,
+      id_compositor,
+      id_pais,
+      nationality_raw,
+      id_obra_ofrn,
+      id_obra_solicitada,
+      scraped_at,
+      enriched_at,
+      compositores:id_compositor ( id, apellido, nombre, id_pais, paises:id_pais ( id, nombre ) ),
+      paises:id_pais ( id, nombre )
+    `,
+    )
+    .order("composer_apellido", { ascending: true })
+    .order("work_title", { ascending: true })
+    .limit(limit);
+  if (error) throw error;
+  return data || [];
+}
+
+/**
+ * Crea obra estado Solicitud (fecha_esperada null), tags sugeridos, mail archivista.
+ */
+export async function solicitarImslpCatalogRow(supabase, row, user) {
+  if (!row?.id) throw new Error("Fila IMSLP inválida");
+  if (!user?.id) throw new Error("Sesión inválida");
+  if (row.id_obra_solicitada) {
+    return { obraId: row.id_obra_solicitada, already: true };
+  }
+
+  const titulo = buildSolicitudTitulo(row);
+  const payload = {
+    titulo,
+    estado: "Solicitud",
+    fecha_esperada: null,
+    instrumentacion: row.instrumentacion || null,
+    duracion_segundos: row.duration_seconds || null,
+    observaciones: buildObservaciones(row),
+    comentarios: "Solicitada desde catálogo IMSLP (Repertorio).",
+    id_usuario_carga: user.id,
+    link_drive: null,
+    link_youtube: null,
+  };
+
+  const { data: obra, error } = await supabase
+    .from("obras")
+    .insert([payload])
+    .select("id")
+    .single();
+  if (error) throw error;
+
+  const obraId = obra.id;
+
+  if (row.id_compositor) {
+    const { error: relErr } = await supabase.from("obras_compositores").insert([
+      {
+        id_obra: obraId,
+        id_compositor: row.id_compositor,
+        rol: "compositor",
+      },
+    ]);
+    if (relErr) throw relErr;
+  }
+
+  const tagIds = Array.isArray(row.suggested_tag_ids)
+    ? [...new Set(row.suggested_tag_ids.filter(Boolean))]
+    : [];
+  if (tagIds.length) {
+    const { error: tagErr } = await supabase.from("obras_palabras_clave").insert(
+      tagIds.map((id_palabra_clave) => ({
+        id_obra: obraId,
+        id_palabra_clave,
+      })),
+    );
+    if (tagErr) throw tagErr;
+  }
+
+  const { error: upErr } = await supabase
+    .from("imslp_catalog")
+    .update({
+      id_obra_solicitada: obraId,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", row.id);
+  if (upErr) throw upErr;
+
+  const composerLabel =
+    row.composer_label ||
+    [row.composer_apellido, row.composer_nombre].filter(Boolean).join(", ") ||
+    null;
+
+  // Misma alerta que WorkForm (no bloquea si falla el mail)
+  supabase.functions
+    .invoke("mails_produccion", {
+      body: {
+        action: "enviar_mail",
+        templateId: "nueva_obra",
+        email: "ofrn.archivo@gmail.com",
+        nombre: `${user.nombre || ""} ${user.apellido || ""}`.trim() || "Usuario",
+        gira: null,
+        detalle: {
+          titulo,
+          compositores: composerLabel,
+          arregladores: null,
+          duracion: row.duration_seconds
+            ? String(Math.round(row.duration_seconds / 60))
+            : null,
+          anio: null,
+          estado: "Solicitud",
+          instrumentacion: payload.instrumentacion,
+          link_drive: null,
+          link_youtube: null,
+          observaciones: payload.observaciones,
+          comentarios: payload.comentarios,
+        },
+      },
+    })
+    .then(({ error: mailErr }) => {
+      if (mailErr) console.error("mails_produccion nueva_obra (IMSLP):", mailErr);
+    });
+
+  return { obraId, already: false };
+}

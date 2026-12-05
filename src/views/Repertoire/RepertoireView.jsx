@@ -37,6 +37,7 @@ import WorkProgramHistoryModal from "../../components/repertoire/WorkProgramHist
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import ComposersManager from "./ComposersManager";
 import TagsManager from "./TagsManager";
+import ImslpCatalogView from "./ImslpCatalogView";
 import TagMultiSelect from "../../components/filters/TagMultiSelect";
 import RepertoireSelectionBar from "../../components/repertoire/RepertoireSelectionBar";
 import InstrumentationFilterModal from "../../components/repertoire/InstrumentationFilterModal";
@@ -512,6 +513,7 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
   const [deleteWorkConfirm, setDeleteWorkConfirm] = useState(null);
   const [deletingWork, setDeletingWork] = useState(false);
   const [showSolicitudes, setShowSolicitudes] = useState(false);
+  const [showImslpCatalog, setShowImslpCatalog] = useState(false);
   const solicitudesRef = useRef(null);
   const mobileFiltersRef = useRef(null);
   const mobileFiltersPanelRef = useRef(null);
@@ -1437,6 +1439,15 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
     rose: "bg-rose-50 text-rose-700 border-rose-200",
   };
 
+  if (showImslpCatalog) {
+    return (
+      <ImslpCatalogView
+        supabase={supabase}
+        onBack={() => setShowImslpCatalog(false)}
+      />
+    );
+  }
+
   return (
     <div className="space-y-3 md:space-y-6 h-full flex flex-col overflow-hidden animate-in fade-in">
       <div className="bg-white p-2.5 md:p-4 rounded-xl shadow-sm border border-slate-200 shrink-0 flex flex-row justify-between items-center gap-2 md:gap-4">
@@ -1450,6 +1461,14 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
           <div className="text-xs text-slate-500 bg-slate-100 px-2 md:px-3 py-1 rounded-full shrink-0">{allFilteredWorks.length} resultados</div>
         </div>
         <div className="flex shrink-0 flex-nowrap md:flex-wrap gap-1.5 md:gap-3 items-center overflow-x-auto no-scrollbar md:overflow-visible">
+          <button
+            type="button"
+            onClick={() => setShowImslpCatalog(true)}
+            className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 md:px-3 py-1.5 rounded border border-slate-300 bg-white text-slate-600 hover:border-indigo-400 hover:bg-indigo-50 hover:text-indigo-800"
+            title="Catálogo IMSLP (orquesta con partes)"
+          >
+            IMSLP
+          </button>
           <div className="relative" ref={solicitudesRef}>
             <button
               type="button"
