@@ -1,8 +1,9 @@
 /**
- * Cache local diario (IndexedDB) de repertorio OFRN (`obras`) e `imslp_catalog`.
+ * Cache local de repertorio OFRN (`obras`) e `imslp_catalog` (IndexedDB).
  *
- * - Primer acceso del día (o cache vacío): descarga completa paginada.
- * - Reentrada el mismo día: sync delta `updated_at > last_sync`.
+ * - Vacío / schema distinto / force / caducidad larga: full paginado.
+ * - Reentrada: solo sync delta `updated_at > last_sync` (sin full por día calendario).
+ * - Invalidación: logout, bump de `CACHE_SCHEMA`, o TTL largo opcional.
  * - `newSinceLastAccess`: ids con `created_at` (obras) / `scraped_at|created_at`
  *   (imslp) posteriores al `lastAccessAt` previo.
  *
@@ -18,6 +19,15 @@ const DB_VERSION = 1;
 const META_STORE = "meta";
 const OBRAS_STORE = "obras";
 const IMSLP_STORE = "imslp";
+
+/** Subir cuando cambie el shape del select cacheado (invalida IDB). */
+export const CACHE_SCHEMA = 2;
+
+/**
+ * Caducidad larga opcional (full refresh). `0` / null = desactivada.
+ * Default 30 días: no fuerza full cada día; solo si el cache quedó muy viejo.
+ */
+export const CACHE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 const PAGE = 1000;
 
@@ -119,13 +129,6 @@ const inflight = new Map();
 const memory = { obras: null, imslp: null };
 /** Un solo touch de lastAccessAt por dataset y sesión (evita vaciar +N entre vistas). */
 const accessTouched = { obras: false, imslp: false };
-
-function localDayKey(now = new Date()) {
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
 
 function openDb() {
   if (dbPromise) return dbPromise;
@@ -315,6 +318,16 @@ function mergeById(existing, deltas) {
   return [...map.values()];
 }
 
+function isCacheExpired(meta, nowMs = Date.now()) {
+  const maxAge = Number(CACHE_MAX_AGE_MS) || 0;
+  if (maxAge <= 0) return false;
+  const synced = meta?.fullSyncedAt || meta?.lastSyncAt;
+  if (!synced) return true;
+  const t = Date.parse(String(synced));
+  if (!Number.isFinite(t)) return true;
+  return nowMs - t > maxAge;
+}
+
 /**
  * @param {'obras'|'imslp'} dataset
  * @param {object} opts
@@ -332,17 +345,17 @@ async function ensureDataset(supabase, dataset, opts = {}) {
           ["id", true],
         ];
   const memKey = dataset === "obras" ? "obras" : "imslp";
-  const today = localDayKey();
   const forceFull = Boolean(opts.forceFull);
 
-  const key = `${dataset}:${today}:${forceFull ? "full" : "sync"}`;
+  const key = `${dataset}:${forceFull ? "full" : "sync"}`;
   if (inflight.has(key)) return inflight.get(key);
 
   const run = (async () => {
     let meta = (await readMeta(dataset)) || {
       dataset,
-      dayKey: null,
+      schema: null,
       lastSyncAt: null,
+      fullSyncedAt: null,
       lastAccessAt: null,
       rowCount: 0,
     };
@@ -357,16 +370,19 @@ async function ensureDataset(supabase, dataset, opts = {}) {
       }
     }
 
-    const dayMismatch = meta.dayKey !== today;
     const empty = !rows.length;
+    const schemaMismatch = meta.schema !== CACHE_SCHEMA;
+    const expired = isCacheExpired(meta);
     let mode = "memory";
     let deltas = [];
 
-    const needFull = forceFull || dayMismatch || empty || !meta.lastSyncAt;
+    const needFull =
+      forceFull || empty || !meta.lastSyncAt || schemaMismatch || expired;
 
     if (needFull) {
       mode = "full";
       rows = await fetchAllPaged(supabase, table, select, { orderCols });
+      const syncedAt = maxUpdatedAt(rows, new Date().toISOString());
       try {
         await replaceAllRows(storeName, rows);
       } catch (e) {
@@ -375,17 +391,19 @@ async function ensureDataset(supabase, dataset, opts = {}) {
       meta = {
         ...meta,
         dataset,
-        dayKey: today,
-        lastSyncAt: maxUpdatedAt(rows, new Date().toISOString()),
+        schema: CACHE_SCHEMA,
+        lastSyncAt: syncedAt,
+        fullSyncedAt: new Date().toISOString(),
         rowCount: rows.length,
       };
     } else {
-      // Si el remoto bajó mucho (borrados), forzar full.
       try {
+        // Si el remoto bajó mucho (borrados), forzar full.
         const remoteCount = await countRemote(supabase, table);
         if (remoteCount + 25 < (meta.rowCount || rows.length)) {
           mode = "full";
           rows = await fetchAllPaged(supabase, table, select, { orderCols });
+          const syncedAt = maxUpdatedAt(rows, new Date().toISOString());
           try {
             await replaceAllRows(storeName, rows);
           } catch (e) {
@@ -393,8 +411,9 @@ async function ensureDataset(supabase, dataset, opts = {}) {
           }
           meta = {
             ...meta,
-            dayKey: today,
-            lastSyncAt: maxUpdatedAt(rows, new Date().toISOString()),
+            schema: CACHE_SCHEMA,
+            lastSyncAt: syncedAt,
+            fullSyncedAt: new Date().toISOString(),
             rowCount: rows.length,
           };
         } else {
@@ -414,13 +433,13 @@ async function ensureDataset(supabase, dataset, opts = {}) {
             }
             meta = {
               ...meta,
-              dayKey: today,
+              schema: CACHE_SCHEMA,
               lastSyncAt: maxUpdatedAt(deltas, meta.lastSyncAt),
               rowCount: rows.length,
             };
           } else {
             mode = "cache";
-            meta = { ...meta, dayKey: today, rowCount: rows.length };
+            meta = { ...meta, schema: CACHE_SCHEMA, rowCount: rows.length };
           }
         }
       } catch (e) {
@@ -437,6 +456,11 @@ async function ensureDataset(supabase, dataset, opts = {}) {
       meta = { ...meta, lastAccessAt: new Date().toISOString() };
       accessTouched[dataset] = true;
     }
+    // Quitar dayKey legacy si existía.
+    if ("dayKey" in meta) {
+      const { dayKey: _drop, ...rest } = meta;
+      meta = rest;
+    }
     try {
       await writeMeta(meta);
     } catch (e) {
@@ -448,7 +472,6 @@ async function ensureDataset(supabase, dataset, opts = {}) {
       rows,
       total: rows.length,
       mode,
-      dayKey: today,
       lastSyncAt: meta.lastSyncAt,
       newSinceLastAccess,
       deltaCount: deltas.length,
@@ -463,14 +486,47 @@ async function ensureDataset(supabase, dataset, opts = {}) {
   }
 }
 
-/** Sync + lectura de obras OFRN (cache diario). */
+/** Sync + lectura de obras OFRN (delta por updated_at). */
 export async function ensureObrasCache(supabase, opts = {}) {
   return ensureDataset(supabase, "obras", opts);
 }
 
-/** Sync + lectura de imslp_catalog (cache diario). */
+/** Sync + lectura de imslp_catalog (delta por updated_at). */
 export async function ensureImslpCatalogCache(supabase, opts = {}) {
   return ensureDataset(supabase, "imslp", opts);
+}
+
+/**
+ * Invalida memoria + IndexedDB (logout / schema bump externo).
+ * Seguro llamar sin await; no lanza.
+ */
+export async function clearRepertoireCaches() {
+  memory.obras = null;
+  memory.imslp = null;
+  accessTouched.obras = false;
+  accessTouched.imslp = false;
+  inflight.clear();
+  try {
+    const db = await openDb();
+    const tx = db.transaction(
+      [META_STORE, OBRAS_STORE, IMSLP_STORE],
+      "readwrite",
+    );
+    tx.objectStore(META_STORE).clear();
+    tx.objectStore(OBRAS_STORE).clear();
+    tx.objectStore(IMSLP_STORE).clear();
+    await txDone(tx);
+  } catch (e) {
+    console.warn("repertoireDailyCache: clear failed", e);
+    try {
+      if (typeof indexedDB !== "undefined") {
+        indexedDB.deleteDatabase(DB_NAME);
+      }
+    } catch {
+      /* ignore */
+    }
+    dbPromise = null;
+  }
 }
 
 /** Filas en memoria si ya se sincronizó en esta sesión. */

@@ -1,5 +1,6 @@
 import React, { createContext, useState, useEffect, useContext } from "react";
 import { supabase } from "../services/supabase";
+import { clearRepertoireCaches } from "../utils/repertoireDailyCache";
 
 const AuthContext = createContext();
 
@@ -252,7 +253,9 @@ export function AuthProvider({ children }) {
     localStorage.removeItem("app_user");
     setRealUser(null);
     setImpersonatedUser(null);
-    window.location.href = "/login"; 
+    // No bloquear el redirect; limpia cache de repertorio/IMSLP en background.
+    clearRepertoireCaches().catch(() => {});
+    window.location.href = "/login";
   };
 
   const value = {

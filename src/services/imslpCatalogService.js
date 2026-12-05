@@ -249,8 +249,8 @@ export async function countImslpCatalog(supabase) {
 }
 
 /**
- * Catálogo IMSLP vía cache diario + sync delta (`updated_at > last_sync`).
- * Primer acceso del día: full; reentrada: solo deltas.
+ * Catálogo IMSLP vía cache local + sync delta (`updated_at > last_sync`).
+ * Full solo vacío / schema / TTL largo / force; reentrada: solo deltas.
  * @returns {{ rows: object[], total: number, mode?: string, newSinceLastAccess?: number[] }}
  */
 export async function fetchImslpCatalog(supabase, opts = {}) {

@@ -222,7 +222,7 @@ export default function ImslpCatalogView({ supabase, onBack }) {
         supabase.from("palabras_clave").select("id, tag"),
       ]);
       if (tagsRes.error) throw tagsRes.error;
-      // Cache diario + delta; full solo el primer acceso del día / vacío.
+      // Cache + delta; full solo vacío / schema / TTL / force.
       setRows(catalog.rows || catalog);
       setNewImslpIdsSinceAccess(catalog.newSinceLastAccess || []);
       setTagsById(new Map((tagsRes.data || []).map((t) => [t.id, t.tag])));
