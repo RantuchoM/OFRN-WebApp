@@ -128,18 +128,19 @@ async function sendProgressMail(supabase, { processed, total, phase, extras }) {
   return true;
 }
 
-async function fetchPendingRows(supabase, { force, limit }) {
+async function fetchPendingRows(supabase, { force, limit, genreBucket }) {
   const pageSize = 1000;
   const rows = [];
   for (let from = 0; ; from += pageSize) {
     let q = supabase
       .from("imslp_catalog")
       .select(
-        "id, imslp_page_title, work_title, work_title_alt, has_parts, composer_label",
+        "id, imslp_page_title, work_title, work_title_alt, has_parts, composer_label, genre_bucket",
       )
       .order("id", { ascending: true })
       .range(from, from + pageSize - 1);
     if (!force) q = q.is("enriched_at", null);
+    if (genreBucket) q = q.eq("genre_bucket", genreBucket);
     const { data, error } = await q;
     if (error) throw error;
     if (!data?.length) break;
@@ -163,6 +164,7 @@ async function main() {
     parseInt(argValue("--delay-ms", "300"), 10) || 300,
   );
   const limit = parseInt(argValue("--limit", "0"), 10) || 0;
+  const genreBucket = argValue("--genre-bucket", null);
 
   const url =
     process.env.SUPABASE_URL ||
@@ -183,9 +185,9 @@ async function main() {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  const rows = await fetchPendingRows(supabase, { force, limit });
+  const rows = await fetchPendingRows(supabase, { force, limit, genreBucket });
   console.log(
-    `[pass-b] pendientes: ${rows.length}${force ? " (force)" : ""}; delay=${delayMs}ms; reportEvery=${reportEvery}`,
+    `[pass-b] pendientes: ${rows.length}${force ? " (force)" : ""}${genreBucket ? ` bucket=${genreBucket}` : ""}; delay=${delayMs}ms; reportEvery=${reportEvery}`,
   );
 
   if (!rows.length) {

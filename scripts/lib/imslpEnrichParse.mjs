@@ -402,6 +402,7 @@ export function extractEditions(wikitext, limit = 3) {
   const sections = text.split(/\n(?===)/);
   const scores = [];
   const parts = [];
+  const packaged = [];
   for (const section of sections) {
     const title = (section.split("\n", 1)[0] || "").replace(/=+/g, "").trim();
     if (/Arrangements|Transcriptions|For Piano|Vocal|Chorus|MIDI|Braille/i.test(title)) {
@@ -409,15 +410,38 @@ export function extractEditions(wikitext, limit = 3) {
     }
     const isFull = /^Full Scores$/i.test(title);
     const isParts = /^Parts$/i.test(title);
-    if (!isFull && !isParts) continue;
+    const isPackaged = /^Scores and Parts$/i.test(title);
+    if (!isFull && !isParts && !isPackaged) continue;
     const blocks = [...section.matchAll(/\{\{#fte:imslpfile([\s\S]*?)\n\}\}/g)].map(
       (m) => parseFileBlock(m[1]),
     );
     if (isFull) scores.push(...blocks);
     if (isParts) parts.push(...blocks);
+    if (isPackaged) packaged.push(...blocks);
   }
 
   const scored = [];
+  // Empaquetados (WW5 / cámara): un PDF o pocos archivos con score+parts
+  for (const p of packaged) {
+    let rank = 8;
+    if (/public domain/i.test(p.copyright)) rank += 3;
+    if (p.hasScore && p.hasParts) rank += 2;
+    else if (p.hasParts || p.hasScore) rank += 1;
+    scored.push({
+      rank,
+      edition: {
+        label: `${p.label} (score+parts)`,
+        hasScore: true,
+        hasParts: true,
+        scoreFiles: p.scoreFiles.length ? p.scoreFiles : p.fileNames.slice(0, 2),
+        partsFiles: p.partsFiles.length
+          ? p.partsFiles
+          : p.fileNames.filter((n) => !/score/i.test(n)).slice(0, 8),
+        copyright: p.copyright || null,
+        notes: p.notes,
+      },
+    });
+  }
   const usedParts = new Set();
   for (const score of scores) {
     let best = null;
@@ -547,9 +571,14 @@ export function enrichFromWikitext(wikitext, categories, row) {
       ? head
       : row.work_title_alt || null;
 
-  const has_full_score = /===Full Scores===/i.test(wikitext);
+  const has_full_score =
+    /===Full Scores===/i.test(wikitext) ||
+    /===Scores===/i.test(wikitext) ||
+    /===Scores and Parts===/i.test(wikitext);
   const has_parts =
-    /===Parts===/i.test(wikitext) || row.has_parts !== false;
+    /===Parts===/i.test(wikitext) ||
+    /===Scores and Parts===/i.test(wikitext) ||
+    row.has_parts !== false;
   const editions = extractEditions(wikitext, 3);
   const copyright_status =
     copyrightFromCategories(categories) ||

@@ -20,6 +20,36 @@ import {
 
 const PAGE_SIZE = 50;
 
+const SLICE_TABS = [
+  { id: "orchestra", label: "Orquesta" },
+  { id: "strings", label: "Cuerdas" },
+  { id: "wind_quintet", label: "Quinteto maderas" },
+];
+
+const STRING_BUCKET = "String Orchestra";
+const WIND_QUINTET_BUCKET = "Wind Quintet";
+
+const SOLO_ABBREV =
+  "(?:Key|Vn|Va|Vc|Cb|Fl|Ob|Cl|Fg|Cor|Tpt|Tbn|Tba|Hp|Timp)";
+
+/** Prefijo de solistas OFRN (Pass C): `Vn - …`, `2xFl, Key - …`. */
+export function hasSoloistPrefix(instrumentacion) {
+  const s = String(instrumentacion || "").trim();
+  if (!s || /^\d/.test(s)) return false;
+  const head = s.split(/\s+-\s+/)[0] || "";
+  return new RegExp(
+    `^(?:\\d+x)?${SOLO_ABBREV}(?:,\\s*(?:\\d+x)?${SOLO_ABBREV})*$`,
+  ).test(head);
+}
+
+function rowMatchesSlice(row, slice) {
+  const bucket = row.genre_bucket || "";
+  if (slice === "strings") return bucket === STRING_BUCKET;
+  if (slice === "wind_quintet") return bucket === WIND_QUINTET_BUCKET;
+  // Orquesta: todo lo demás del catálogo orquestal (excluye cuerdas y WW5)
+  return bucket !== STRING_BUCKET && bucket !== WIND_QUINTET_BUCKET;
+}
+
 function formatDuration(sec) {
   if (sec == null || sec === "") return "—";
   const m = Math.round(Number(sec) / 60);
@@ -43,6 +73,8 @@ export default function ImslpCatalogView({ supabase, onBack }) {
   const [error, setError] = useState(null);
   const [solicitingId, setSolicitingId] = useState(null);
 
+  const [slice, setSlice] = useState("orchestra");
+  const [sinSolistas, setSinSolistas] = useState(false);
   const [qTitle, setQTitle] = useState("");
   const [qComposer, setQComposer] = useState("");
   const [qPais, setQPais] = useState("");
@@ -77,16 +109,22 @@ export default function ImslpCatalogView({ supabase, onBack }) {
     load();
   }, [load]);
 
+  const sliceRows = useMemo(
+    () => rows.filter((r) => rowMatchesSlice(r, slice)),
+    [rows, slice],
+  );
+
   const buckets = useMemo(() => {
     const set = new Set();
-    rows.forEach((r) => {
+    sliceRows.forEach((r) => {
       if (r.genre_bucket) set.add(r.genre_bucket);
     });
     return [...set].sort((a, b) => a.localeCompare(b, "es"));
-  }, [rows]);
+  }, [sliceRows]);
 
   const filtered = useMemo(() => {
-    return rows.filter((row) => {
+    return sliceRows.filter((row) => {
+      if (sinSolistas && hasSoloistPrefix(row.instrumentacion)) return false;
       if (
         qTitle &&
         !matchesMultiTokenSearch(
@@ -128,7 +166,8 @@ export default function ImslpCatalogView({ supabase, onBack }) {
       return true;
     });
   }, [
-    rows,
+    sliceRows,
+    sinSolistas,
     qTitle,
     qComposer,
     qPais,
@@ -140,7 +179,21 @@ export default function ImslpCatalogView({ supabase, onBack }) {
 
   useEffect(() => {
     setPage(1);
-  }, [qTitle, qComposer, qPais, qBucket, instrFilters, stringsFilter, strictMode]);
+    setQBucket("");
+  }, [slice]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [
+    sinSolistas,
+    qTitle,
+    qComposer,
+    qPais,
+    qBucket,
+    instrFilters,
+    stringsFilter,
+    strictMode,
+  ]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const pageRows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -185,16 +238,55 @@ export default function ImslpCatalogView({ supabase, onBack }) {
             ← Archivo
           </button>
           <h2 className="text-lg font-bold text-slate-700 truncate">
-            IMSLP · orquesta + partes
+            IMSLP · catálogo
           </h2>
           <span className="text-xs text-slate-500 bg-slate-100 px-2 py-1 rounded-full shrink-0">
-            {filtered.length} / {rows.length}
+            {filtered.length} / {sliceRows.length}
           </span>
         </div>
         <p className="text-[11px] text-slate-500 w-full md:w-auto md:max-w-md">
-          Catálogo para estudiar orgánicos y pedir obras. NON-PD US también
-          figuran; derechos se deciden caso a caso.
+          Orgánicos y solicitudes. NON-PD US también figuran; derechos caso a
+          caso.
         </p>
+      </div>
+
+      <div className="shrink-0 flex flex-wrap items-center gap-2">
+        <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 shadow-sm">
+          {SLICE_TABS.map((tab) => {
+            const n = rows.filter((r) => rowMatchesSlice(r, tab.id)).length;
+            const active = slice === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setSlice(tab.id)}
+                className={`text-xs font-bold px-2.5 md:px-3 py-1.5 rounded-md transition-colors ${
+                  active
+                    ? "bg-indigo-600 text-white"
+                    : "text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                {tab.label}
+                <span
+                  className={`ml-1 font-semibold ${
+                    active ? "text-indigo-100" : "text-slate-400"
+                  }`}
+                >
+                  {n}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 shadow-sm cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={sinSolistas}
+            onChange={(e) => setSinSolistas(e.target.checked)}
+            className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+          />
+          Sin solistas
+        </label>
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-3 shrink-0 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
@@ -231,21 +323,27 @@ export default function ImslpCatalogView({ supabase, onBack }) {
             placeholder="País…"
           />
         </label>
-        <label className="flex flex-col gap-1 text-[10px] font-bold uppercase text-slate-500">
-          Lista
-          <select
-            value={qBucket}
-            onChange={(e) => setQBucket(e.target.value)}
-            className="w-full text-xs font-normal normal-case px-2 py-1.5 border border-slate-300 rounded focus:border-indigo-500 outline-none bg-white"
-          >
-            <option value="">Todas</option>
-            {buckets.map((b) => (
-              <option key={b} value={b}>
-                {b}
-              </option>
-            ))}
-          </select>
-        </label>
+        {slice === "orchestra" ? (
+          <label className="flex flex-col gap-1 text-[10px] font-bold uppercase text-slate-500">
+            Lista
+            <select
+              value={qBucket}
+              onChange={(e) => setQBucket(e.target.value)}
+              className="w-full text-xs font-normal normal-case px-2 py-1.5 border border-slate-300 rounded focus:border-indigo-500 outline-none bg-white"
+            >
+              <option value="">Todas</option>
+              {buckets.map((b) => (
+                <option key={b} value={b}>
+                  {b}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <div className="flex flex-col gap-1 text-[10px] font-bold uppercase text-slate-400 justify-end pb-1">
+            {slice === "strings" ? "Orquesta de cuerdas" : "Fl · Ob · Cl · Fg · Cor"}
+          </div>
+        )}
         <div className="flex flex-col gap-1 text-[10px] font-bold uppercase text-slate-500 relative">
           Orgánico
           <button
@@ -290,13 +388,21 @@ export default function ImslpCatalogView({ supabase, onBack }) {
           </div>
         ) : error ? (
           <div className="p-6 text-center text-rose-600 text-sm">{error}</div>
-        ) : rows.length === 0 ? (
+        ) : sliceRows.length === 0 ? (
           <div className="p-8 text-center text-slate-500 text-sm space-y-2">
-            <p>El catálogo aún está vacío.</p>
-            <p className="text-xs text-slate-400">
-              Cuando corra la pasada A (`sync-imslp-orchestra-catalog.mjs`) van a
-              aparecer ~5.000 obras con score+partes.
+            <p>
+              {slice === "wind_quintet"
+                ? "Aún no hay obras de quinteto de maderas en el catálogo."
+                : slice === "strings"
+                  ? "No hay obras de orquesta de cuerdas en este catálogo."
+                  : "El catálogo orquestal está vacío."}
             </p>
+            {slice === "wind_quintet" && (
+              <p className="text-xs text-slate-400">
+                Corre `sync-imslp-wind-quintet-catalog.mjs` (pasada A) y luego
+                enrich B/C.
+              </p>
+            )}
           </div>
         ) : filtered.length === 0 ? (
           <div className="p-8 text-center text-slate-400 text-sm">
