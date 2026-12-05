@@ -209,8 +209,8 @@ function mergeById(rows) {
 
 /**
  * Busca obras por título, compositor/arreglador o id numérico.
- * Usa el cache diario compartido (`repertoireDailyCache`) — sync delta al
- * reentrar, sin otra carga completa por tecla ni por apertura de la paleta.
+ * Usa el cache compartido (`repertoireDailyCache`) — sync delta por
+ * updated_at al reentrar, sin full diario ni carga completa por tecla.
  */
 export async function searchPaletteObras(supabase, query) {
   const trimmed = String(query || "").trim();

@@ -263,7 +263,7 @@ export default function RepertoireWorkPickerModal({
       const from = page * LIBRARY_PAGE_SIZE;
 
       try {
-        // Mismo cache diario que Archivo / IMSLP / CommandPalette.
+        // Mismo cache (delta) que Archivo / IMSLP / CommandPalette.
         const { rows } = await ensureObrasCache(supabase);
         const mappedAll = (rows || []).map((w) => ({
           ...w,

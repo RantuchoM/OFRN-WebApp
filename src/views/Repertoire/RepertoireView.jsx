@@ -492,7 +492,7 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
   const [availableTags, setAvailableTags] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  /** Obras con created_at > último acceso (cache diario). */
+  /** Obras con created_at > último acceso (cache local). */
   const [newObraIdsSinceAccess, setNewObraIdsSinceAccess] = useState([]);
 
   // --- NUEVOS ESTADOS PARA PAGINACIÓN LOCAL ---
@@ -1458,7 +1458,7 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
           {newObraIdsSinceAccess.length > 0 ? (
             <div
               className="text-[10px] font-bold uppercase tracking-wide text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0"
-              title="Obras con created_at posterior a tu último acceso (cache diario)"
+              title="Obras con created_at posterior a tu último acceso (cache local)"
             >
               +{newObraIdsSinceAccess.length} nuevas
             </div>

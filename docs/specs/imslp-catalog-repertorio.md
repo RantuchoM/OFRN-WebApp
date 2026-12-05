@@ -30,7 +30,7 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 - [x] Pass E accuracy + multi-score: Complete Score bajo `| *****FILES***** =` sin `===Full Scores===`; `score_refs` (migración `20261205122150_imslp_catalog_score_refs.sql`); UI **Score (N)** + modal; tag **Sin Score**; Kindersinfonie → 4 Scores. Backfill `--null-url` 2026-12-05: **4050** → **+2445** con URL (**1102** multi); **1605** Sin Score.
 - [x] UI botón **YouTube** aparte (no solo dentro de Audio).
 - [x] YouTube search (fallback sin audio IMSLP): `youtube_searched_at` (migración `20261205120246_imslp_catalog_youtube_search.sql`); script `enrich-imslp-catalog-youtube.mjs` + `lib/imslpYoutubePick.mjs` vía edge `youtube-search`. Preferir Score/Score-Video; si no, versión válida. **Sin aumento de cuota**: job diario `imslp-youtube-daily-cron` + pg_cron `ofrn-imslp-youtube-daily` (12:00 UTC / 09:00 ART, `limit=90`) consume la cuota free (~100 `search.list`/día) y reanuda hasta cubrir pendientes. Quota/API fail **no** marca `youtube_searched_at`.
-- [x] Cache diario + delta (2026-12-05): `obras.updated_at` + triggers (`20261205132502_obras_updated_at.sql`); IndexedDB `repertoireDailyCache` compartido por Archivo, IMSLP, Agregar obra y CommandPalette. Reentrada = `updated_at > last_sync`; chip `+N nuevas` desde último acceso.
+- [x] Cache + delta (2026-12-05): `obras.updated_at` + triggers (`20261205132502_obras_updated_at.sql`); IndexedDB `repertoireDailyCache` compartido por Archivo, IMSLP, Agregar obra y CommandPalette. Reentrada = solo `updated_at > last_sync` (**sin** full por día calendario). Full solo vacío / `CACHE_SCHEMA` distinto / `forceFull` / caducidad larga opcional (`CACHE_MAX_AGE_MS`, 30d). Invalidación en logout (`clearRepertoireCaches`). Chip `+N nuevas` desde último acceso.
 
 ### Conteos pasada A (por `genre_bucket`, post-dedupe)
 
@@ -59,7 +59,7 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 | Orgánico en UI | Desktop (`lg+`): columna propia. Mobile/tablet (`<lg`): texto mono compacto bajo título/compositor (misma celda Obra) |
 | Pestañas slice | `Orquesta` = buckets orquestales (excl. cámara/vientos dedicados); `Cuerdas` = `String Orchestra`; `Vientos` = `Winds` **o** residual orquestal sin `Str` con vientos (perc/Key/Hp OK); `Quinteto maderas` = `Wind Quintet`; `Bronces 1.2.1.1` = `Brass 1.2.1.1`; `Percusión` = `Percussion` (dúos+tríos) |
 | Sin solistas | Oculta filas cuyo `instrumentacion` tiene prefijo Pass C (`Vn - …`, `Key - …`, `2xFl - …`) |
-| Carga catálogo | `fetchImslpCatalog` → cache local diario IndexedDB (`repertoireDailyCache`) compartido con Archivo / Agregar obra / CommandPalette. Primer acceso del día: full; reentrada: delta `updated_at > last_sync`. Contador = total en cache. Chip `+N nuevas` si `scraped_at`/`created_at` > último acceso. |
+| Carga catálogo | `fetchImslpCatalog` → IndexedDB (`repertoireDailyCache`) compartido con Archivo / Agregar obra / CommandPalette. Reentrada: solo delta `updated_at > last_sync` (no full diario). Full si vacío / schema / TTL largo / force. Contador = total en cache. Chip `+N nuevas` si `scraped_at`/`created_at` > último acceso. |
 | Header búsqueda UI | Chrome compacto (back + título + contador + búsqueda rápida + botón Filtros). La búsqueda rápida (placeholder **Buscar…**) filtra como `mobileQuickSearch` de Archivo: título, compositor, país, orgánico, lista ES, copyright y tags. Panel avanzado (compositor/país/lista/**duración min–max**/**tags**/orgánico) **colapsado por defecto**; se abre con Filtros; **se colapsa al scrollear**. Tabs + Sin solistas en una sola fila. |
 | Listas / tags ES | `genre_bucket` se muestra en español (Sinfonías, Oberturas / Suites, …). Tags sugeridos en español (`Sinfonía`, `Coral`, `Vientos`, `Percusión`, `Quinteto de maderas`, `Bronces`, …); `IMSLP` se mantiene. |
 | Filtro duración | Min/max en **minutos** sobre `duration_seconds` (Pass B). Sin duración → no pasa el filtro si hay min o max. |
@@ -97,7 +97,7 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 
 - `src/views/Repertoire/ImslpCatalogView.jsx`
 - `src/services/imslpCatalogService.js`
-- `src/utils/repertoireDailyCache.js` (cache IndexedDB diario obras + imslp_catalog)
+- `src/utils/repertoireDailyCache.js` (cache IndexedDB obras + imslp_catalog; delta + invalidación)
 - `src/views/Repertoire/RepertoireView.jsx` (entrada)
 - `src/components/repertoire/RepertoireWorkPickerModal.jsx` (Agregar obra)
 - `src/utils/commandPaletteEntitySearch.js` (paleta → mismo cache)
