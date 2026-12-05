@@ -12,7 +12,27 @@ function buildSolicitudTitulo(row) {
   return main;
 }
 
-function buildObservaciones(row) {
+function formatEditionLine(ed, index) {
+  if (!ed || typeof ed !== "object") return null;
+  const bits = [
+    ed.label || `Edición ${index + 1}`,
+    ed.hasScore && ed.hasParts
+      ? "score+partes"
+      : ed.hasParts
+        ? "partes"
+        : ed.hasScore
+          ? "score"
+          : null,
+    ed.copyright || null,
+  ].filter(Boolean);
+  return bits.join(" · ");
+}
+
+function buildObservaciones(row, { selectedEdition = null, selectedEditionIndex = 0 } = {}) {
+  const editions = Array.isArray(row?.editions) ? row.editions : [];
+  const picked =
+    selectedEdition ||
+    (editions.length ? editions[selectedEditionIndex] || editions[0] : null);
   const lines = [
     `IMSLP: ${row.imslp_url || ""}`,
     row.imslp_page_title ? `Página: ${row.imslp_page_title}` : null,
@@ -21,6 +41,11 @@ function buildObservaciones(row) {
       ? `InstrDetail IMSLP: ${row.instrumentation_raw}`
       : null,
     row.copyright_status ? `Copyright: ${row.copyright_status}` : null,
+    picked
+      ? `Edición preferida: ${formatEditionLine(picked, selectedEditionIndex)}`
+      : editions.length
+        ? `Ediciones IMSLP (sin preferida): ${editions.length}`
+        : "Ediciones IMSLP: (ninguna parseada)",
   ].filter(Boolean);
   return lines.join("\n");
 }
@@ -104,13 +129,22 @@ export async function fetchImslpCatalog(
 
 /**
  * Crea obra estado Solicitud (fecha_esperada null), tags sugeridos, mail archivista.
+ * @param {{ selectedEditionIndex?: number, selectedEdition?: object }} [opts]
  */
-export async function solicitarImslpCatalogRow(supabase, row, user) {
+export async function solicitarImslpCatalogRow(supabase, row, user, opts = {}) {
   if (!row?.id) throw new Error("Fila IMSLP inválida");
   if (!user?.id) throw new Error("Sesión inválida");
   if (row.id_obra_solicitada) {
     return { obraId: row.id_obra_solicitada, already: true };
   }
+
+  const selectedEditionIndex = Number.isFinite(opts.selectedEditionIndex)
+    ? opts.selectedEditionIndex
+    : 0;
+  const editions = Array.isArray(row.editions) ? row.editions : [];
+  const selectedEdition =
+    opts.selectedEdition ||
+    (editions.length ? editions[selectedEditionIndex] || editions[0] : null);
 
   const titulo = buildSolicitudTitulo(row);
   const payload = {
@@ -119,7 +153,10 @@ export async function solicitarImslpCatalogRow(supabase, row, user) {
     fecha_esperada: null,
     instrumentacion: row.instrumentacion || null,
     duracion_segundos: row.duration_seconds || null,
-    observaciones: buildObservaciones(row),
+    observaciones: buildObservaciones(row, {
+      selectedEdition,
+      selectedEditionIndex,
+    }),
     comentarios: "Solicitada desde catálogo IMSLP (Repertorio).",
     id_usuario_carga: user.id,
     link_drive: null,

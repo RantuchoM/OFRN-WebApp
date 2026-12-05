@@ -39,6 +39,8 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 | Tema | Decisión |
 |------|----------|
 | Roles Solicitar | `isEditor` \|\| `isArchivista` |
+| Confirmación Solicitar | Modal portal `z-[100]`: resumen obra + **elegir edición preferida** (radio sobre `editions` de Pass B/C) → solo entonces crea Solicitud + mail. Cancelar no envía. |
+| Edición preferida | Queda en `obras.observaciones` (`Edición preferida: …`). Si no hay ediciones parseadas, se puede confirmar igual con link IMSLP. |
 | Fecha esperada | siempre `null` al crear desde IMSLP |
 | Mail | `mails_produccion` / `nueva_obra` → `ofrn.archivo@gmail.com` |
 | Ya en OFRN | badge con `id_obra_ofrn` |
