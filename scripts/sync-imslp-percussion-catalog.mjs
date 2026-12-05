@@ -229,7 +229,7 @@ async function main() {
 
   const { data: tags } = await supabase.from("palabras_clave").select("id, tag");
   const tagByName = new Map((tags || []).map((t) => [t.tag, t.id]));
-  for (const name of ["IMSLP", "Cámara"]) {
+  for (const name of ["IMSLP", "Percusión", "Cámara"]) {
     if (!tagByName.has(name)) {
       const { data: created, error } = await supabase
         .from("palabras_clave")
@@ -240,9 +240,11 @@ async function main() {
       tagByName.set(created.tag, created.id);
     }
   }
-  const suggested_tag_ids = [tagByName.get("IMSLP"), tagByName.get("Cámara")].filter(
-    Boolean,
-  );
+  const suggested_tag_ids = [
+    tagByName.get("IMSLP"),
+    tagByName.get("Percusión"),
+    tagByName.get("Cámara"),
+  ].filter(Boolean);
 
   let { data: composers } = await supabase
     .from("compositores")

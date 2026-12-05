@@ -55,7 +55,7 @@ const BUCKET_TAG_NAMES = {
   Miscellaneous: ["Instrumental", "IMSLP"],
   Concertante: ["Concierto", "IMSLP"],
   "String Orchestra": ["Cámara", "IMSLP"],
-  "Vocal/Choral": ["IMSLP"],
+  "Vocal/Choral": ["Coral", "IMSLP"],
 };
 
 function loadEnvFile(filePath) {
@@ -256,10 +256,14 @@ async function main() {
     .select("id, tag");
   if (tagErr) throw tagErr;
   const tagByName = new Map((tags || []).map((t) => [t.tag, t.id]));
-  if (!tagByName.has("IMSLP")) {
+  const ensureTags = [
+    ...new Set(["IMSLP", ...Object.values(BUCKET_TAG_NAMES).flat()]),
+  ];
+  for (const name of ensureTags) {
+    if (tagByName.has(name)) continue;
     const { data: created, error } = await supabase
       .from("palabras_clave")
-      .insert({ tag: "IMSLP" })
+      .insert({ tag: name })
       .select("id, tag")
       .single();
     if (error) throw error;

@@ -134,6 +134,25 @@ function formatDuration(sec) {
   return `${m}'`;
 }
 
+/** Etiquetas de lista IMSLP (genre_bucket) en español para UI/búsqueda. */
+const GENRE_BUCKET_ES = {
+  Symphonies: "Sinfonías",
+  "Overtures/Suites": "Oberturas / Suites",
+  Miscellaneous: "Miscelánea",
+  Concertante: "Concertante",
+  "String Orchestra": "Orquesta de cuerdas",
+  "Vocal/Choral": "Vocal / Coral",
+  Winds: "Vientos",
+  "Wind Quintet": "Quinteto de maderas",
+  "Brass 1.2.1.1": "Bronces 1.2.1.1",
+  Percussion: "Percusión",
+};
+
+function genreBucketLabel(bucket) {
+  if (!bucket) return "—";
+  return GENRE_BUCKET_ES[bucket] || bucket;
+}
+
 function displayTitle(row) {
   const main = row.work_title || "—";
   if (row.work_title_alt) return `${main} [${row.work_title_alt}]`;
@@ -251,10 +270,33 @@ export default function ImslpCatalogView({ supabase, onBack }) {
 
     return sliceRows.filter((row) => {
       if (sinSolistas && hasSoloistPrefix(row.instrumentacion)) return false;
+      const paisNombre =
+        row.paises?.nombre ||
+        row.compositores?.paises?.nombre ||
+        row.nationality_raw ||
+        "";
+      const tagLabels = (row.suggested_tag_ids || [])
+        .map((id) => tagsById.get(id))
+        .filter(Boolean);
+      // Buscador visible (como mobileQuickSearch de RepertoireView): varios campos.
       if (
-        qTitle &&
+        qTitle.trim() &&
         !matchesMultiTokenSearch(
-          [row.work_title, row.work_title_alt, row.titulo_programa],
+          [
+            row.work_title,
+            row.work_title_alt,
+            row.titulo_programa,
+            row.composer_label,
+            row.composer_apellido,
+            row.composer_nombre,
+            paisNombre,
+            row.instrumentacion,
+            row.instrumentation_raw,
+            row.genre_bucket,
+            genreBucketLabel(row.genre_bucket),
+            row.copyright_status,
+            ...tagLabels,
+          ],
           qTitle,
         )
       ) {
@@ -269,11 +311,6 @@ export default function ImslpCatalogView({ supabase, onBack }) {
       ) {
         return false;
       }
-      const paisNombre =
-        row.paises?.nombre ||
-        row.compositores?.paises?.nombre ||
-        row.nationality_raw ||
-        "";
       if (qPais && !matchesMultiTokenSearch([paisNombre], qPais)) return false;
       if (qBucket && row.genre_bucket !== qBucket) return false;
 
@@ -313,6 +350,7 @@ export default function ImslpCatalogView({ supabase, onBack }) {
     duracionMin,
     duracionMax,
     selectedTagIds,
+    tagsById,
     instrFilters,
     stringsFilter,
     strictMode,
@@ -486,8 +524,8 @@ export default function ImslpCatalogView({ supabase, onBack }) {
               value={qTitle}
               onChange={(e) => setQTitle(e.target.value)}
               className="w-full h-8 text-xs pl-7 pr-2 border border-slate-300 rounded-lg focus:border-indigo-500 outline-none"
-              placeholder="Título…"
-              aria-label="Buscar por título"
+              placeholder="Buscar…"
+              aria-label="Buscar título, compositor, país, orgánico o tags"
             />
           </div>
 
@@ -597,7 +635,7 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                   <option value="">Todas</option>
                   {buckets.map((b) => (
                     <option key={b} value={b}>
-                      {b}
+                      {genreBucketLabel(b)}
                     </option>
                   ))}
                 </select>
@@ -757,7 +795,7 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                         </span>
                         {row.genre_bucket ? (
                           <span className="truncate max-w-[12rem]">
-                            {row.genre_bucket}
+                            {genreBucketLabel(row.genre_bucket)}
                           </span>
                         ) : null}
                       </div>
@@ -916,7 +954,7 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                         )}
                       </td>
                       <td className="px-3 py-2 text-xs text-slate-500">
-                        {row.genre_bucket || "—"}
+                        {genreBucketLabel(row.genre_bucket)}
                         <div className="text-[10px] font-bold text-slate-600">
                           {formatDuration(row.duration_seconds)}
                         </div>
