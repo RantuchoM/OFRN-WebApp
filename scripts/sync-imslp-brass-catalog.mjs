@@ -367,7 +367,7 @@ async function main() {
     ? BRASS_FORMATIONS.filter((f) => f.id === only)
     : BRASS_FORMATIONS;
   if (!formations.length) {
-    console.error(`Formación desconocida: ${only}. Use 1.2.1.1 o 2.1.1.0`);
+    console.error(`Formación desconocida: ${only}. Use 1.2.1.1`);
     process.exit(1);
   }
 
@@ -448,7 +448,7 @@ async function main() {
       (r) =>
         `${r.formation} (${r.bucket}): cat ${r.candidates} → new ${r.upserted}; already ${r.skippedAlready}; noParts ${r.skippedNoParts}; fail ${r.skippedFail}; composers+${r.createdComposers}`,
     ),
-    `Siguiente: enrich Pass B --genre-bucket="Brass 1.2.1.1" / "Brass 2.1.1.0"`,
+    `Siguiente: enrich Pass B --genre-bucket="Brass 1.2.1.1"`,
     `UTC: ${new Date().toISOString()}`,
   ].join("\n");
   console.log("OK Bronces Pasada A\n" + summary);
