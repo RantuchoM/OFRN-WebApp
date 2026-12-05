@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import {
   IconExternalLink,
   IconFilter,
   IconLoader,
   IconSearch,
+  IconX,
 } from "../../components/ui/Icons";
 import { useAuth } from "../../context/AuthContext";
 import InstrumentationFilterModal from "../../components/repertoire/InstrumentationFilterModal";
@@ -76,6 +78,21 @@ function displayTitle(row) {
   return main;
 }
 
+function editionSummary(ed, index) {
+  if (!ed || typeof ed !== "object") return `Edición ${index + 1}`;
+  const kind =
+    ed.hasScore && ed.hasParts
+      ? "score+partes"
+      : ed.hasParts
+        ? "partes"
+        : ed.hasScore
+          ? "score"
+          : null;
+  return [ed.label || `Edición ${index + 1}`, kind, ed.copyright]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 export default function ImslpCatalogView({ supabase, onBack }) {
   const { user, isEditor, isArchivista } = useAuth();
   const canSolicitar = Boolean(isEditor || isArchivista);
@@ -97,6 +114,8 @@ export default function ImslpCatalogView({ supabase, onBack }) {
   const [strictMode, setStrictMode] = useState(false);
   const [showInstrFilter, setShowInstrFilter] = useState(false);
   const [page, setPage] = useState(1);
+  const [confirmRow, setConfirmRow] = useState(null);
+  const [selectedEditionIndex, setSelectedEditionIndex] = useState(0);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -212,18 +231,38 @@ export default function ImslpCatalogView({ supabase, onBack }) {
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const pageRows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  const handleSolicitar = async (row) => {
+  const openSolicitarConfirm = (row) => {
     if (!canSolicitar) {
       toast.error("Solo archivista o editor pueden solicitar.");
       return;
     }
+    if (row.id_obra_solicitada) {
+      toast.message(`Ya estaba solicitada (obra #${row.id_obra_solicitada})`);
+      return;
+    }
+    setSelectedEditionIndex(0);
+    setConfirmRow(row);
+  };
+
+  const closeSolicitarConfirm = () => {
+    if (solicitingId) return;
+    setConfirmRow(null);
+  };
+
+  const confirmSolicitar = async () => {
+    const row = confirmRow;
+    if (!row) return;
     setSolicitingId(row.id);
     try {
-      const result = await solicitarImslpCatalogRow(supabase, row, user);
+      const result = await solicitarImslpCatalogRow(supabase, row, user, {
+        selectedEditionIndex,
+      });
       if (result.already) {
         toast.message(`Ya estaba solicitada (obra #${result.obraId})`);
       } else {
-        toast.success(`Solicitud creada (#${result.obraId}). Mail al Archivo enviado.`);
+        toast.success(
+          `Solicitud creada (#${result.obraId}). Mail al Archivo enviado.`,
+        );
       }
       setRows((prev) =>
         prev.map((r) =>
@@ -232,6 +271,7 @@ export default function ImslpCatalogView({ supabase, onBack }) {
             : r,
         ),
       );
+      setConfirmRow(null);
     } catch (e) {
       console.error(e);
       toast.error(e.message || "No se pudo crear la solicitud");
@@ -239,6 +279,10 @@ export default function ImslpCatalogView({ supabase, onBack }) {
       setSolicitingId(null);
     }
   };
+
+  const confirmEditions = Array.isArray(confirmRow?.editions)
+    ? confirmRow.editions
+    : [];
 
   return (
     <div className="space-y-3 md:space-y-4 h-full flex flex-col overflow-hidden animate-in fade-in">
@@ -563,7 +607,7 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                               Boolean(row.id_obra_solicitada) ||
                               solicitingId === row.id
                             }
-                            onClick={() => handleSolicitar(row)}
+                            onClick={() => openSolicitarConfirm(row)}
                             className="text-xs font-bold px-2.5 py-1 rounded border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 disabled:opacity-40 disabled:cursor-not-allowed"
                           >
                             {solicitingId === row.id ? (
@@ -584,6 +628,161 @@ export default function ImslpCatalogView({ supabase, onBack }) {
           </table>
         )}
       </div>
+
+      {confirmRow &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) closeSolicitarConfirm();
+            }}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="imslp-solicitar-title"
+          >
+            <div
+              className="bg-white w-full max-w-lg rounded-xl shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col"
+              onMouseDown={(e) => e.stopPropagation()}
+            >
+              <div className="px-4 py-3 border-b bg-amber-50 flex items-start justify-between gap-2 shrink-0">
+                <div className="min-w-0">
+                  <h3
+                    id="imslp-solicitar-title"
+                    className="text-sm font-bold text-amber-950"
+                  >
+                    Confirmar solicitud
+                  </h3>
+                  <p className="text-[11px] text-amber-900/80 mt-0.5">
+                    Se crea una obra en estado Solicitud y se avisa al Archivo.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeSolicitarConfirm}
+                  disabled={Boolean(solicitingId)}
+                  className="text-slate-400 hover:text-slate-600 shrink-0 disabled:opacity-40"
+                  aria-label="Cerrar"
+                >
+                  <IconX size={18} />
+                </button>
+              </div>
+
+              <div className="p-4 space-y-3 overflow-y-auto flex-1 min-h-0 text-sm">
+                <div>
+                  <div className="text-[10px] font-bold uppercase text-slate-500">
+                    Obra
+                  </div>
+                  <div
+                    className="font-semibold text-slate-800 [&_em]:italic"
+                    dangerouslySetInnerHTML={{
+                      __html:
+                        confirmRow.titulo_programa ||
+                        displayTitle(confirmRow),
+                    }}
+                  />
+                  <div className="text-xs text-slate-600 mt-0.5">
+                    {confirmRow.composer_label || "—"}
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="rounded border border-slate-100 bg-slate-50 px-2 py-1.5">
+                    <div className="text-[10px] font-bold uppercase text-slate-400">
+                      Orgánico
+                    </div>
+                    <div className="font-mono text-slate-700 break-all">
+                      {confirmRow.instrumentacion || "(pendiente)"}
+                    </div>
+                  </div>
+                  <div className="rounded border border-slate-100 bg-slate-50 px-2 py-1.5">
+                    <div className="text-[10px] font-bold uppercase text-slate-400">
+                      Copyright
+                    </div>
+                    <div className="text-slate-700">
+                      {confirmRow.copyright_status || "—"}
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-[10px] font-bold uppercase text-slate-500 mb-1.5">
+                    Edición preferida
+                  </div>
+                  {confirmEditions.length === 0 ? (
+                    <p className="text-xs text-slate-500 bg-slate-50 border border-slate-100 rounded px-2 py-2">
+                      No hay ediciones parseadas en el catálogo. Podés confirmar
+                      igual; el Archivo verá el link IMSLP.
+                    </p>
+                  ) : (
+                    <ul className="space-y-1.5">
+                      {confirmEditions.map((ed, idx) => {
+                        const checked = selectedEditionIndex === idx;
+                        return (
+                          <li key={`${ed.label || "ed"}-${idx}`}>
+                            <label
+                              className={`flex items-start gap-2 rounded-lg border px-2.5 py-2 cursor-pointer text-xs ${
+                                checked
+                                  ? "border-amber-400 bg-amber-50"
+                                  : "border-slate-200 hover:border-slate-300"
+                              }`}
+                            >
+                              <input
+                                type="radio"
+                                name="imslp-edition"
+                                className="mt-0.5"
+                                checked={checked}
+                                onChange={() => setSelectedEditionIndex(idx)}
+                              />
+                              <span className="min-w-0 text-slate-700">
+                                {editionSummary(ed, idx)}
+                              </span>
+                            </label>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+
+                <a
+                  href={confirmRow.imslp_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-800"
+                >
+                  <IconExternalLink size={13} />
+                  Abrir ficha IMSLP
+                </a>
+              </div>
+
+              <div className="px-4 py-3 border-t bg-slate-50 flex justify-end gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={closeSolicitarConfirm}
+                  disabled={Boolean(solicitingId)}
+                  className="text-xs font-bold px-3 py-1.5 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={confirmSolicitar}
+                  disabled={Boolean(solicitingId)}
+                  className="text-xs font-bold px-3 py-1.5 rounded border border-amber-400 bg-amber-500 text-white hover:bg-amber-600 disabled:opacity-40 inline-flex items-center gap-1.5"
+                >
+                  {solicitingId === confirmRow.id ? (
+                    <>
+                      <IconLoader size={14} className="animate-spin" />
+                      Enviando…
+                    </>
+                  ) : (
+                    "Confirmar y solicitar"
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
 
       {filtered.length > PAGE_SIZE && (
         <div className="shrink-0 flex items-center justify-center gap-3 text-xs text-slate-600">
