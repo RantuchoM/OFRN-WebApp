@@ -234,17 +234,15 @@ async function main() {
       }
     } catch (e) {
       const msg = e?.message || String(e);
-      if (/quota|429|rate/i.test(msg)) {
+      // No marcar youtube_searched_at en fallos de API/edge/quota:
+      // si no, se pierden reintentos (p.ej. "Edge Function returned a non-2xx").
+      if (/quota|429|rate|non-2xx|403|RESOURCE_EXHAUSTED/i.test(msg)) {
         quotaHit = true;
-        console.warn(`[quota] ${msg} — paro`);
+        console.warn(`[quota/api] ${msg} — paro sin marcar searched`);
         break;
       }
       failed += 1;
-      console.warn(`[fail] ${row.id}: ${msg}`);
-      await supabase
-        .from("imslp_catalog")
-        .update({ youtube_searched_at: now(), updated_at: now() })
-        .eq("id", row.id);
+      console.warn(`[fail] ${row.id}: ${msg} (sin marcar searched)`);
     }
     await sleep(delayMs);
   }

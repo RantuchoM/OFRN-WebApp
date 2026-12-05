@@ -377,12 +377,25 @@ function parseFileBlock(block) {
     (notes.includes("OrchPartsProj") ? "Orchestra Parts Project" : "") ||
     fileNames[0] ||
     "Edición";
-  const isScore = descs.some((d) => /complete score|full score|score/i.test(d)) ||
+  const isScore =
+    descs.some((d) => /complete score|full score|conductor'?s?\s*score|partitura\s*completa|score/i.test(d)) ||
     fileNames.some((n) => /score/i.test(n));
   const isParts =
     descs.some((d) => /parts?/i.test(d)) ||
     fileNames.some((n) => /flute|violin|horn|part/i.test(n)) ||
     (!isScore && fileNames.length >= 3);
+  const scoreFiles = [];
+  for (let i = 1; i <= 40; i++) {
+    const n = fields[`File Name ${i}`];
+    if (!n) continue;
+    const d = fields[`File Description ${i}`] || "";
+    if (
+      /score|partitura/i.test(n) ||
+      /complete score|full score|conductor'?s?\s*score|partitura\s*completa/i.test(d)
+    ) {
+      scoreFiles.push(n);
+    }
+  }
   return {
     label: label.slice(0, 120),
     editor,
@@ -392,8 +405,8 @@ function parseFileBlock(block) {
     fileNames: fileNames.slice(0, 12),
     hasScore: Boolean(isScore),
     hasParts: Boolean(isParts),
-    scoreFiles: fileNames.filter((n) => /score/i.test(n)).slice(0, 3),
-    partsFiles: fileNames.filter((n) => !/score/i.test(n)).slice(0, 8),
+    scoreFiles: scoreFiles.slice(0, 3),
+    partsFiles: fileNames.filter((n) => !scoreFiles.includes(n)).slice(0, 8),
   };
 }
 
@@ -418,6 +431,23 @@ export function extractEditions(wikitext, limit = 3) {
     if (isFull) scores.push(...blocks);
     if (isParts) parts.push(...blocks);
     if (isPackaged) packaged.push(...blocks);
+  }
+
+  // Scores huérfanos bajo | *****FILES***** = sin ===Full Scores=== (antes de Parts)
+  if (scores.length === 0) {
+    const beforeParts = text
+      .split(/\n===+\s*Arrangements/i)[0]
+      .split(/\n===Parts===/i)[0];
+    const filesIdx = beforeParts.search(/\|\s*\*{5}FILES\*{5}\s*=/i);
+    const region = filesIdx >= 0 ? beforeParts.slice(filesIdx) : "";
+    if (region) {
+      const orphanBlocks = [
+        ...region.matchAll(/\{\{#fte:imslpfile([\s\S]*?)\n\}\}/g),
+      ].map((m) => parseFileBlock(m[1]));
+      for (const b of orphanBlocks) {
+        if (b.hasScore || (b.scoreFiles && b.scoreFiles.length)) scores.push(b);
+      }
+    }
   }
 
   const scored = [];
@@ -573,8 +603,12 @@ export function enrichFromWikitext(wikitext, categories, row) {
 
   const has_full_score =
     /===Full Scores===/i.test(wikitext) ||
-    /===Scores===/i.test(wikitext) ||
-    /===Scores and Parts===/i.test(wikitext);
+    /===Scores and Parts===/i.test(wikitext) ||
+    /\|File Description\s*\d+\s*=\s*Complete Score\b/i.test(wikitext) ||
+    /\|File Description\s*\d+\s*=\s*Full Score\b/i.test(wikitext) ||
+    /\|File Description\s*\d+\s*=\s*Partitura Completa\b/i.test(wikitext) ||
+    (/===Scores===/i.test(wikitext) &&
+      !/===Scores and Parts===/i.test(wikitext));
   const has_parts =
     /===Parts===/i.test(wikitext) ||
     /===Scores and Parts===/i.test(wikitext) ||

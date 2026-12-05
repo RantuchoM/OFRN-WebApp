@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 /**
- * Pasada E — link directo al PDF del Full Score (abrir en pestaña).
- * Ágil: resuelve File: → /images/…pdf vía imageinfo, preferiendo
- * editions[].scoreFiles (sin re-fetch wikitext). Opcional --refetch.
+ * Pasada E — links directos a PDF(s) del Full Score (abrir en pestaña).
+ * Resuelve File: → /images/…pdf vía imageinfo. Varias ediciones → score_refs[].
+ * Sin candidato en editions → parse wikitext (Complete Score también fuera de
+ * ===Full Scores===). Tag "Sin Score" cuando no hay URL.
  *
  *   node scripts/enrich-imslp-catalog-pass-e.mjs --no-mail
+ *   node scripts/enrich-imslp-catalog-pass-e.mjs --null-url --force --no-mail
  *   node scripts/enrich-imslp-catalog-pass-e.mjs --limit=100 --force
- *   node scripts/enrich-imslp-catalog-pass-e.mjs --refetch --genre-bucket=Winds
+ *   node scripts/enrich-imslp-catalog-pass-e.mjs --genre-bucket=Symphonies --null-url --force
  *
  * Spec: docs/specs/imslp-catalog-repertorio.md
  */
@@ -17,11 +19,15 @@ import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
 import { resolveImslpFileUrls } from "./lib/imslpPassD.mjs";
 import {
-  pickScoreCandidateFromEditions,
-  extractScoreFileNamesFromWikitext,
-  buildPassEFromResolved,
-  editionsWithScoreUrl,
+  collectScoreCandidatesFromEditions,
+  extractScoreCandidatesFromWikitext,
+  mergeScoreCandidates,
+  buildPassEScoreRefs,
+  editionsWithScoreRefs,
+  applySinScoreTag,
 } from "./lib/imslpPassE.mjs";
+
+const SIN_SCORE_TAG = "Sin Score";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -112,9 +118,30 @@ async function sendMail(supabase, extras) {
   else console.log("[mail] enviado");
 }
 
+async function ensureSinScoreTagId(supabase) {
+  const { data: existing, error } = await supabase
+    .from("palabras_clave")
+    .select("id, tag")
+    .eq("tag", SIN_SCORE_TAG)
+    .maybeSingle();
+  if (error) throw error;
+  if (existing?.id) return existing.id;
+  const { data: created, error: insErr } = await supabase
+    .from("palabras_clave")
+    .insert({ tag: SIN_SCORE_TAG })
+    .select("id, tag")
+    .single();
+  if (insErr) throw insErr;
+  console.log(`[pass-e] tag creado: ${SIN_SCORE_TAG} id=${created.id}`);
+  return created.id;
+}
+
 async function main() {
   const noMail = argFlag("--no-mail");
   const force = argFlag("--force");
+  const nullUrl = argFlag("--null-url");
+  // --refetch: forzar parse aunque haya candidato en editions (raro);
+  // sin candidato siempre se parsea wikitext.
   const refetch = argFlag("--refetch");
   const delayMs = Math.max(
     50,
@@ -144,17 +171,20 @@ async function main() {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
+  const sinScoreId = await ensureSinScoreTagId(supabase);
+
   const pageSize = 1000;
   const rows = [];
   for (let from = 0; ; from += pageSize) {
     let q = supabase
       .from("imslp_catalog")
       .select(
-        "id, imslp_page_title, work_title, editions, has_full_score, score_enriched_at",
+        "id, imslp_page_title, work_title, editions, has_full_score, score_enriched_at, suggested_tag_ids, score_url",
       )
       .order("id", { ascending: true })
       .range(from, from + pageSize - 1);
-    if (!force) q = q.is("score_enriched_at", null);
+    if (nullUrl) q = q.is("score_url", null);
+    else if (!force) q = q.is("score_enriched_at", null);
     if (genreBucket) q = q.eq("genre_bucket", genreBucket);
     if (titles.length) q = q.in("imslp_page_title", titles);
     const { data, error } = await q;
@@ -165,21 +195,17 @@ async function main() {
   }
   const targets = limit ? rows.slice(0, limit) : rows;
   console.log(
-    `[pass-e] pendientes: ${targets.length}; refetch=${refetch}; delay=${delayMs}ms`,
+    `[pass-e] pendientes: ${targets.length}; null-url=${nullUrl}; force-parse=${refetch}; delay=${delayMs}ms`,
   );
 
-  // Fase 1: candidatos desde editions (offline)
+  // Fase 1: todos los scores de editions; sin ninguno → parse wikitext
   const pending = [];
   for (const row of targets) {
-    let candidate = pickScoreCandidateFromEditions(row.editions);
-    if (!candidate && refetch) {
-      pending.push({ row, candidate: null, needParse: true });
-    } else {
-      pending.push({ row, candidate, needParse: false });
-    }
+    const fromEditions = collectScoreCandidatesFromEditions(row.editions);
+    const needParse = refetch || fromEditions.length === 0;
+    pending.push({ row, candidates: fromEditions, needParse });
   }
 
-  // Fase 1b: parse solo los que piden --refetch y no tenían scoreFiles
   let parsed = 0;
   for (const item of pending) {
     if (!item.needParse) continue;
@@ -199,14 +225,8 @@ async function main() {
           throw e;
         }
       }
-      const names = extractScoreFileNamesFromWikitext(wt);
-      if (names[0]) {
-        item.candidate = {
-          fileName: names[0],
-          label: names[0],
-          editionIndex: 0,
-        };
-      }
+      const fromWt = extractScoreCandidatesFromWikitext(wt);
+      item.candidates = mergeScoreCandidates(item.candidates, fromWt);
       parsed += 1;
       if (parsed % 25 === 0) {
         console.log(`[pass-e] refetch parse ${parsed}`);
@@ -219,9 +239,7 @@ async function main() {
 
   const fileNames = [
     ...new Set(
-      pending
-        .map((p) => p.candidate?.fileName)
-        .filter(Boolean),
+      pending.flatMap((p) => (p.candidates || []).map((c) => c.fileName)).filter(Boolean),
     ),
   ];
   console.log(`[pass-e] resolviendo ${fileNames.length} File: únicos…`);
@@ -243,27 +261,34 @@ async function main() {
 
   let withUrl = 0;
   let without = 0;
+  let multi = 0;
   let failed = 0;
+  let taggedSin = 0;
   const now = new Date().toISOString();
 
   for (let i = 0; i < pending.length; i++) {
-    const { row, candidate } = pending[i];
+    const { row, candidates } = pending[i];
     try {
-      const built = buildPassEFromResolved(candidate, resolved);
+      const built = buildPassEScoreRefs(candidates, resolved);
       const editions = built.found
-        ? editionsWithScoreUrl(
-            row.editions,
-            candidate?.editionIndex,
-            built.score_url,
-            built.score_file_name,
-          )
+        ? editionsWithScoreRefs(row.editions, built.score_refs)
         : row.editions;
+      const suggested_tag_ids = applySinScoreTag(
+        row.suggested_tag_ids,
+        sinScoreId,
+        built.found,
+      );
+      if (!built.found) taggedSin += 1;
+      if (built.score_refs.length > 1) multi += 1;
       const { error } = await supabase
         .from("imslp_catalog")
         .update({
           score_url: built.score_url,
           score_file_name: built.score_file_name,
+          score_refs: built.score_refs,
           editions,
+          has_full_score: built.found,
+          suggested_tag_ids,
           score_enriched_at: now,
           updated_at: now,
         })
@@ -273,7 +298,7 @@ async function main() {
       else without += 1;
       if ((i + 1) % 100 === 0 || i + 1 === pending.length) {
         console.log(
-          `[pass-e] ${i + 1}/${pending.length} withUrl=${withUrl} without=${without} fail=${failed}`,
+          `[pass-e] ${i + 1}/${pending.length} withUrl=${withUrl} multi=${multi} without=${without} sinScoreTag=${taggedSin} fail=${failed}`,
         );
       }
     } catch (e) {
@@ -285,10 +310,11 @@ async function main() {
   const summary = [
     `Procesados: ${pending.length}`,
     `Con score_url: ${withUrl}`,
-    `Sin score (marcado enrich): ${without}`,
+    `Con varios Scores (score_refs>1): ${multi}`,
+    `Sin score (tag "${SIN_SCORE_TAG}"): ${without}`,
     `Fallos update: ${failed}`,
     `Files únicos resueltos: ${resolved.size}/${fileNames.length}`,
-    `Refetch parse: ${parsed}`,
+    `Wikitext parse: ${parsed}`,
   ].join("\n");
 
   if (!noMail) await sendMail(supabase, summary);

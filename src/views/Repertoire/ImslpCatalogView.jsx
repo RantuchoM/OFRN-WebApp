@@ -12,6 +12,7 @@ import {
   IconPlay,
   IconSearch,
   IconX,
+  IconYoutube,
 } from "../../components/ui/Icons";
 import { useAuth } from "../../context/AuthContext";
 import InstrumentationFilterModal from "../../components/repertoire/InstrumentationFilterModal";
@@ -23,8 +24,8 @@ import { getInstrumentationFilterLabel } from "../../utils/instrumentationFilter
 import { matchesMultiTokenSearch } from "../../utils/sanitize";
 import {
   fetchImslpCatalog,
+  listImslpScoreRefs,
   pickImslpPlayableAudio,
-  pickImslpScoreUrl,
   pickImslpYoutubeUrl,
   solicitarImslpCatalogRow,
 } from "../../services/imslpCatalogService";
@@ -206,6 +207,7 @@ export default function ImslpCatalogView({ supabase, onBack }) {
   const [selectedEditionIndex, setSelectedEditionIndex] = useState(0);
   /** Fila con modal de audio abierto (Pass D). */
   const [audioRow, setAudioRow] = useState(null);
+  const [scoreRow, setScoreRow] = useState(null);
   const resultsScrollRef = useRef(null);
   const lastScrollTopRef = useRef(0);
 
@@ -781,8 +783,7 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                   .filter(Boolean);
                 const playable = pickImslpPlayableAudio(row);
                 const yt = pickImslpYoutubeUrl(row);
-                const hasAudio = playable.length > 0 || Boolean(yt);
-                const scoreUrl = pickImslpScoreUrl(row);
+                const scores = listImslpScoreRefs(row);
                 return (
                   <li key={row.id} className="px-3 py-3 space-y-2">
                     <div className="min-w-0">
@@ -841,7 +842,7 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      {hasAudio && (
+                      {playable.length > 0 && (
                         <button
                           type="button"
                           onClick={() => setAudioRow(row)}
@@ -853,9 +854,21 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                           {playable.length > 1 ? ` (${playable.length})` : ""}
                         </button>
                       )}
-                      {scoreUrl ? (
+                      {yt ? (
                         <a
-                          href={scoreUrl}
+                          href={yt}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-lg border bg-red-50 border-red-200 text-red-800"
+                          title="Abrir YouTube en pestaña nueva"
+                        >
+                          <IconYoutube size={14} />
+                          YouTube
+                        </a>
+                      ) : null}
+                      {scores.length === 1 ? (
+                        <a
+                          href={scores[0].url}
                           target="_blank"
                           rel="noreferrer"
                           className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-lg border bg-sky-50 border-sky-200 text-sky-900"
@@ -864,6 +877,16 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                           <IconFileText size={14} />
                           Score
                         </a>
+                      ) : scores.length > 1 ? (
+                        <button
+                          type="button"
+                          onClick={() => setScoreRow(row)}
+                          className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-lg border bg-sky-50 border-sky-200 text-sky-900"
+                          title="Ver Scores PDF por edición"
+                        >
+                          <IconFileText size={14} />
+                          Score ({scores.length})
+                        </button>
                       ) : null}
                       <a
                         href={row.imslp_url}
@@ -927,8 +950,7 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                     .filter(Boolean);
                   const playable = pickImslpPlayableAudio(row);
                   const yt = pickImslpYoutubeUrl(row);
-                  const hasAudio = playable.length > 0 || Boolean(yt);
-                  const scoreUrl = pickImslpScoreUrl(row);
+                  const scores = listImslpScoreRefs(row);
                   return (
                     <tr
                       key={row.id}
@@ -1003,7 +1025,7 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                       </td>
                       <td className="px-3 py-2 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
-                          {hasAudio && (
+                          {playable.length > 0 && (
                             <button
                               type="button"
                               onClick={() => setAudioRow(row)}
@@ -1017,9 +1039,21 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                                 : ""}
                             </button>
                           )}
-                          {scoreUrl ? (
+                          {yt ? (
                             <a
-                              href={scoreUrl}
+                              href={yt}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded border bg-red-50 border-red-200 text-red-800 hover:bg-red-100"
+                              title="Abrir YouTube en pestaña nueva"
+                            >
+                              <IconYoutube size={14} />
+                              YouTube
+                            </a>
+                          ) : null}
+                          {scores.length === 1 ? (
+                            <a
+                              href={scores[0].url}
                               target="_blank"
                               rel="noreferrer"
                               className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded border bg-sky-50 border-sky-200 text-sky-900 hover:bg-sky-100"
@@ -1028,6 +1062,16 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                               <IconFileText size={14} />
                               Score
                             </a>
+                          ) : scores.length > 1 ? (
+                            <button
+                              type="button"
+                              onClick={() => setScoreRow(row)}
+                              className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded border bg-sky-50 border-sky-200 text-sky-900 hover:bg-sky-100"
+                              title="Ver Scores PDF por edición"
+                            >
+                              <IconFileText size={14} />
+                              Score ({scores.length})
+                            </button>
                           ) : null}
                           <a
                             href={row.imslp_url}
@@ -1071,6 +1115,86 @@ export default function ImslpCatalogView({ supabase, onBack }) {
           </>
         )}
       </div>
+
+      {scoreRow &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) setScoreRow(null);
+            }}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="imslp-score-title"
+          >
+            <div
+              className="bg-white w-full max-w-md rounded-xl shadow-2xl border border-slate-200 overflow-hidden max-h-[85vh] flex flex-col"
+              onMouseDown={(e) => e.stopPropagation()}
+            >
+              <div className="px-4 py-3 border-b bg-sky-50 flex items-start justify-between gap-2 shrink-0">
+                <div className="min-w-0">
+                  <h3
+                    id="imslp-score-title"
+                    className="font-bold text-sky-950 text-sm"
+                  >
+                    Scores PDF
+                  </h3>
+                  <p className="text-xs text-sky-900/80 mt-0.5 truncate">
+                    {displayTitle(scoreRow)}
+                    {scoreRow.composer_label
+                      ? ` · ${scoreRow.composer_label}`
+                      : ""}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setScoreRow(null)}
+                  className="text-slate-400 hover:text-slate-600 shrink-0"
+                  aria-label="Cerrar"
+                >
+                  <IconX size={18} />
+                </button>
+              </div>
+              <div className="p-4 space-y-2 overflow-y-auto flex-1 min-h-0">
+                <p className="text-[11px] text-slate-600 leading-snug">
+                  Cada Score abre el PDF directo en una pestaña nueva.
+                </p>
+                <ul className="space-y-1.5">
+                  {listImslpScoreRefs(scoreRow).map((s, idx) => (
+                    <li key={`${s.url}-${idx}`}>
+                      <a
+                        href={s.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center gap-2 rounded-lg border border-sky-200 bg-sky-50/80 px-3 py-2 text-sm text-sky-950 hover:bg-sky-100"
+                        title={s.url}
+                      >
+                        <IconFileText size={16} className="shrink-0" />
+                        <span className="min-w-0 flex-1 truncate font-medium">
+                          {s.label || s.fileName || `Score ${idx + 1}`}
+                        </span>
+                        <IconExternalLink
+                          size={14}
+                          className="shrink-0 text-sky-700"
+                        />
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+                <a
+                  href={scoreRow.imslp_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-indigo-700 underline"
+                >
+                  <IconExternalLink size={12} />
+                  Abrir ficha IMSLP
+                </a>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
 
       {audioRow &&
         createPortal(
@@ -1287,15 +1411,60 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                     </div>
                   </div>
                 )}
-                {pickImslpScoreUrl(confirmRow) ? (
+                {(() => {
+                  const scores = listImslpScoreRefs(confirmRow);
+                  if (!scores.length) return null;
+                  if (scores.length === 1) {
+                    return (
+                      <a
+                        href={scores[0].url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-sky-900 bg-sky-50 border border-sky-200 rounded-lg px-2.5 py-1.5"
+                      >
+                        <IconFileText size={13} />
+                        Abrir Score PDF
+                      </a>
+                    );
+                  }
+                  return (
+                    <div className="space-y-1.5">
+                      <div className="text-[10px] font-bold uppercase text-sky-800">
+                        Scores PDF ({scores.length})
+                      </div>
+                      <ul className="space-y-1">
+                        {scores.map((s, idx) => (
+                          <li key={`${s.url}-${idx}`}>
+                            <a
+                              href={s.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="flex items-center gap-2 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs text-sky-950 hover:bg-sky-100"
+                            >
+                              <IconFileText size={13} className="shrink-0" />
+                              <span className="min-w-0 flex-1 truncate font-medium">
+                                {s.label || `Score ${idx + 1}`}
+                              </span>
+                              <IconExternalLink
+                                size={12}
+                                className="shrink-0 text-sky-700"
+                              />
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  );
+                })()}
+                {pickImslpYoutubeUrl(confirmRow) ? (
                   <a
-                    href={pickImslpScoreUrl(confirmRow)}
+                    href={pickImslpYoutubeUrl(confirmRow)}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-sky-900 bg-sky-50 border border-sky-200 rounded-lg px-2.5 py-1.5"
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-red-900 bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5"
                   >
-                    <IconFileText size={13} />
-                    Abrir Score PDF
+                    <IconYoutube size={13} />
+                    Abrir YouTube
                   </a>
                 ) : null}
 
