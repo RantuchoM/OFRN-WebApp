@@ -177,11 +177,9 @@ Proveer una interfaz centralizada para comparar la instrumentación técnica req
   - Fila `"Conv"`:
     - Fondo neutro (`bg-white`) y uso de `font-mono` para facilitar la lectura rápida.
   - Las celdas con discrepancias en naranja sirven como **semáforo visual** inmediato.
-- **Export Excel (2026-12-05):** botón `Excel` en el header de Auditoría. Genera `Instrumentacion_<tipo>_<fecha>.xlsx` vía `src/utils/instrumentationAuditExport.js` (ExcelJS + file-saver) con hojas:
-  - `Resumen` — por programa: Conv / Req / Sug / Vac por instrumento.
-  - `Brechas` — solo celdas con Req ≠ Conv (Falta / Exceso).
-  - `Obras` — Req efectivo por obra del desglose.
-  - `Filtros` — tipo / fechas / conteo al momento de exportar.
+- **Export Excel / PDF (2026-12-05):** botones `Excel` y `PDF` en el header de Auditoría vía `src/utils/instrumentationAuditExport.js`.
+  - Excel (`Instrumentacion_<tipo>_<fecha>.xlsx`, ExcelJS + file-saver): hojas `Resumen`, `Brechas`, `Obras`, `Filtros`.
+  - PDF apaisado A4 (`Instrumentacion_<tipo>_<fecha>.pdf`, jsPDF + autoTable): cabecera con filtros, tabla de **Brechas**, luego por programa la matriz Conv/Req/Sug/Vacantes (con resaltado déficit/exceso) y desglose de obras.
 
 ## Estado Actual de Implementación
 - Panel implementado en:

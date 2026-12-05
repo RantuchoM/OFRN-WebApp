@@ -11,7 +11,7 @@ Optimizar la interfaz de Auditoría de Instrumentación para mejorar la densidad
 - **DateInput**: etiquetas cortas "Desde" / "Hasta" y ancho controlado para mantener compacidad.
 - **Toggle obras (2026-11-24):** botón `IconMusic` (mismo que Repertorio en `GirasView`) en el header de Auditoría. Expande o colapsa **todas** las tarjetas filtradas a la vez (`expandedIds` = todos los `programas.id` o vacío). Equivale a hacer clic en cada tarjeta. `aria-pressed` refleja el estado; activo = violeta.
 - **Conformación Str (2026-11-24):** cabecera Str y texto orgánico muestran `(Vn1.Vn2.Va.Vc.Cb)`; violines sin contenedores → mitad estimada en itálica (`StringsCompositionMark`).
-- **Móvil + Excel (2026-12-05):** el header vuelve a `flex-wrap` (antes quedó `nowrap` y comprimía todo). Botón **Excel** descarga el informe filtrado (`instrumentationAuditExport.js`). En cards < `lg`, layout apilado + chips de brechas legibles sin scroll.
+- **Móvil + Excel/PDF (2026-12-05):** el header vuelve a `flex-wrap` (antes quedó `nowrap` y comprimía todo). Botones **Excel** y **PDF** descargan el informe filtrado (`instrumentationAuditExport.js`). En cards < `lg`, layout apilado + chips de brechas legibles sin scroll.
 
 ### 2. Cards de gira tematizadas
 - **Estilos por tipo de programa**: Se usa `getProgramStyle(gira.tipo)` de `src/utils/giraUtils.js` para aplicar el esquema de colores OFRN (Sinfónico, Camerata Filarmónica, Ensamble, Jazz Band, Comisión, default) a cada card.

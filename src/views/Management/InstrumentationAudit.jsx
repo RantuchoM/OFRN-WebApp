@@ -16,6 +16,7 @@ import {
   IconRefresh,
   IconMusic,
   IconDownload,
+  IconFileText,
 } from "../../components/ui/Icons";
 import {
   countsTowardInstrumentationConvoked,
@@ -60,7 +61,10 @@ import {
 import {
   normalizeStringsComposition,
 } from "../../utils/organicoConvocado";
-import { exportInstrumentationAuditExcel } from "../../utils/instrumentationAuditExport";
+import {
+  exportInstrumentationAuditExcel,
+  exportInstrumentationAuditPdf,
+} from "../../utils/instrumentationAuditExport";
 
 const InstrumentationSandbox = lazy(
   () => import("./InstrumentationSandbox"),
@@ -675,6 +679,7 @@ export default function InstrumentationAudit({ supabase }) {
   /** Misma baja que Nómina: `{ program, musician, action: 'ausente' }`. */
   const [pendingBaja, setPendingBaja] = useState(null);
   const [exportingExcel, setExportingExcel] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
   const notificationQueueRef = useRef(null);
 
   const navigateToRoster = (giraId) => {
@@ -1578,21 +1583,37 @@ export default function InstrumentationAudit({ supabase }) {
     [filteredPrograms],
   );
 
+  const exportMeta = () => ({
+    tipo: selectedType,
+    dateFrom,
+    dateTo,
+  });
+
   const handleExportExcel = async () => {
-    if (filteredPrograms.length === 0 || exportingExcel) return;
+    if (filteredPrograms.length === 0 || exportingExcel || exportingPdf) return;
     setExportingExcel(true);
     try {
-      await exportInstrumentationAuditExcel(filteredPrograms, {
-        tipo: selectedType,
-        dateFrom,
-        dateTo,
-      });
+      await exportInstrumentationAuditExcel(filteredPrograms, exportMeta());
       toast.success("Excel de instrumentación descargado");
     } catch (err) {
       console.error("Error exportando instrumentación:", err);
       toast.error("No se pudo generar el Excel de instrumentación");
     } finally {
       setExportingExcel(false);
+    }
+  };
+
+  const handleExportPdf = async () => {
+    if (filteredPrograms.length === 0 || exportingPdf || exportingExcel) return;
+    setExportingPdf(true);
+    try {
+      await exportInstrumentationAuditPdf(filteredPrograms, exportMeta());
+      toast.success("PDF de instrumentación descargado");
+    } catch (err) {
+      console.error("Error exportando PDF de instrumentación:", err);
+      toast.error("No se pudo generar el PDF de instrumentación");
+    } finally {
+      setExportingPdf(false);
     }
   };
 
@@ -1696,7 +1717,10 @@ export default function InstrumentationAudit({ supabase }) {
               <button
                 type="button"
                 disabled={
-                  filteredPrograms.length === 0 || loading || exportingExcel
+                  filteredPrograms.length === 0 ||
+                  loading ||
+                  exportingExcel ||
+                  exportingPdf
                 }
                 onClick={handleExportExcel}
                 className="inline-flex items-center gap-1 shrink-0 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
@@ -1708,6 +1732,25 @@ export default function InstrumentationAudit({ supabase }) {
                   <IconDownload size={12} className="shrink-0" />
                 )}
                 <span>Excel</span>
+              </button>
+              <button
+                type="button"
+                disabled={
+                  filteredPrograms.length === 0 ||
+                  loading ||
+                  exportingExcel ||
+                  exportingPdf
+                }
+                onClick={handleExportPdf}
+                className="inline-flex items-center gap-1 shrink-0 rounded-lg border border-violet-300 bg-violet-50 px-2.5 py-1.5 text-[11px] font-bold text-violet-800 hover:bg-violet-100 disabled:opacity-50"
+                title="Descargar PDF del informe filtrado (brechas, matriz por programa y obras)"
+              >
+                {exportingPdf ? (
+                  <IconLoader size={12} className="animate-spin shrink-0" />
+                ) : (
+                  <IconFileText size={12} className="shrink-0" />
+                )}
+                <span>PDF</span>
               </button>
               <button
                 type="button"
@@ -1743,7 +1786,7 @@ export default function InstrumentationAudit({ supabase }) {
         </div>
         {viewMode === "audit" && (
           <p className="mt-2 text-[10px] text-slate-500 lg:hidden">
-            En móvil: las brechas salen en chips; deslizá la matriz o descargá el Excel.
+            En móvil: las brechas salen en chips; deslizá la matriz o descargá Excel/PDF.
           </p>
         )}
       </div>
