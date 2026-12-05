@@ -25,6 +25,7 @@ import { matchesMultiTokenSearch } from "../../utils/sanitize";
 import {
   fetchImslpCatalog,
   listImslpScoreRefs,
+  openImslpExternalUrl,
   pickImslpPlayableAudio,
   pickImslpYoutubeUrl,
   solicitarImslpCatalogRow,
@@ -860,7 +861,8 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                         <a
                           href={yt}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
+                          onClick={(e) => openImslpExternalUrl(yt, e)}
                           className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-lg border bg-red-50 border-red-200 text-red-800"
                           title="Abrir YouTube en pestaña nueva"
                         >
@@ -872,9 +874,12 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                         <a
                           href={scores[0].url}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
+                          onClick={(e) =>
+                            openImslpExternalUrl(scores[0].url, e)
+                          }
                           className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-lg border bg-sky-50 border-sky-200 text-sky-900"
-                          title="Abrir Score PDF en pestaña nueva"
+                          title="Abrir Score PDF en el navegador (pestaña nueva)"
                         >
                           <IconFileText size={14} />
                           Score
@@ -884,7 +889,7 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                           type="button"
                           onClick={() => setScoreRow(row)}
                           className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-lg border bg-sky-50 border-sky-200 text-sky-900"
-                          title="Ver Scores PDF por edición"
+                          title="Elegir Score; cada PDF abre en el navegador"
                         >
                           <IconFileText size={14} />
                           Score ({scores.length})
@@ -1056,7 +1061,8 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                             <a
                               href={yt}
                               target="_blank"
-                              rel="noreferrer"
+                              rel="noopener noreferrer"
+                              onClick={(e) => openImslpExternalUrl(yt, e)}
                               className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded border bg-red-50 border-red-200 text-red-800 hover:bg-red-100"
                               title="Abrir YouTube en pestaña nueva"
                             >
@@ -1068,9 +1074,12 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                             <a
                               href={scores[0].url}
                               target="_blank"
-                              rel="noreferrer"
+                              rel="noopener noreferrer"
+                              onClick={(e) =>
+                                openImslpExternalUrl(scores[0].url, e)
+                              }
                               className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded border bg-sky-50 border-sky-200 text-sky-900 hover:bg-sky-100"
-                              title="Abrir Score PDF en pestaña nueva"
+                              title="Abrir Score PDF en el navegador (pestaña nueva)"
                             >
                               <IconFileText size={14} />
                               Score
@@ -1080,7 +1089,7 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                               type="button"
                               onClick={() => setScoreRow(row)}
                               className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded border bg-sky-50 border-sky-200 text-sky-900 hover:bg-sky-100"
-                              title="Ver Scores PDF por edición"
+                              title="Elegir Score; cada PDF abre en el navegador"
                             >
                               <IconFileText size={14} />
                               Score ({scores.length})
@@ -1178,7 +1187,8 @@ export default function ImslpCatalogView({ supabase, onBack }) {
               </div>
               <div className="p-4 space-y-2 overflow-y-auto flex-1 min-h-0">
                 <p className="text-[11px] text-slate-600 leading-snug">
-                  Cada Score abre el PDF directo en una pestaña nueva.
+                  Cada Score abre el PDF en el navegador (pestaña nueva), fuera
+                  de la app.
                 </p>
                 <ul className="space-y-1.5">
                   {listImslpScoreRefs(scoreRow).map((s, idx) => (
@@ -1186,7 +1196,8 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                       <a
                         href={s.url}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
+                        onClick={(e) => openImslpExternalUrl(s.url, e)}
                         className="flex items-center gap-2 rounded-lg border border-sky-200 bg-sky-50/80 px-3 py-2 text-sm text-sky-950 hover:bg-sky-100"
                         title={s.url}
                       >
@@ -1300,7 +1311,10 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                                 <a
                                   href={a.url}
                                   target="_blank"
-                                  rel="noreferrer"
+                                  rel="noopener noreferrer"
+                                  onClick={(e) =>
+                                    openImslpExternalUrl(a.url, e)
+                                  }
                                   className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-sm text-emerald-950 hover:bg-emerald-100"
                                   title={a.url}
                                 >
@@ -1450,7 +1464,10 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                       <a
                         href={scores[0].url}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
+                        onClick={(e) =>
+                          openImslpExternalUrl(scores[0].url, e)
+                        }
                         className="inline-flex items-center gap-1.5 text-xs font-medium text-sky-900 bg-sky-50 border border-sky-200 rounded-lg px-2.5 py-1.5"
                       >
                         <IconFileText size={13} />
@@ -1469,7 +1486,8 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                             <a
                               href={s.url}
                               target="_blank"
-                              rel="noreferrer"
+                              rel="noopener noreferrer"
+                              onClick={(e) => openImslpExternalUrl(s.url, e)}
                               className="flex items-center gap-2 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs text-sky-950 hover:bg-sky-100"
                             >
                               <IconFileText size={13} className="shrink-0" />
@@ -1491,7 +1509,13 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                   <a
                     href={pickImslpYoutubeUrl(confirmRow)}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
+                    onClick={(e) =>
+                      openImslpExternalUrl(
+                        pickImslpYoutubeUrl(confirmRow),
+                        e,
+                      )
+                    }
                     className="inline-flex items-center gap-1.5 text-xs font-medium text-red-900 bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5"
                   >
                     <IconYoutube size={13} />
