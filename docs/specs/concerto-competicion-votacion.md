@@ -168,6 +168,7 @@ Migración: `supabase/migrations/20260924220000_concerto_participantes_observaci
   - Rodriguez (part. 14) → Música para el Encuentro (`ro` 785)
 - [x] Al asociar, también se setea `ids_solistas` con el integrante del participante.
 - [x] **Difusión** (`GiraDifusion`): en Sección Programa, debajo de la obra ganadora aparecen el solista y el badge «Ganador de Concerto Competition (año)»; en Sección Artistas el mismo badge bajo el solista. Helpers: `formatConcertoWinnerBadge`, `concertoWinnerFromRepertorioObra`, embed `REPERTORIO_OBRA_CONCERTO_GANADOR_EMBED`.
+- [x] **GirasView (tarjetas + tabla, 2026-12-05):** `useGirasList` enriquece con `concerto_ganadores` (`fetchConcertoWinnersByProgramaIds`). Trofeo ámbar junto al solista; en móvil (slide título y fila de tabla) también un chip con el badge completo.
 - Migración: `supabase/migrations/20261205024850_repertorio_obras_concerto_ganador.sql` (aplicada al linked).
 
 ## Archivos

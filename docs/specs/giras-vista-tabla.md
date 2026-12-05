@@ -67,3 +67,4 @@ Aparecen debajo de la fila solo cuando el botón de agenda está activo, en tipo
 - [x] Filtro por ensamble convocado (directo / familia / CF) en el listado.
 - [x] Menú de tres puntos por encima del repertorio expandido (`z-40` en acciones abiertas; repertorio `z-0`).
 - [x] **Nacionalidad + nombre completo en directores/solistas (2026-12-05):** en tarjetas y tabla, `seatingApellidoNombre` + `withGiraGuestNationality` (solo si `condicion !== Estable`). En tabla: columna Directores/Solistas más ancha (`minmax(12rem,1.25fr)`), un nombre por renglón, `break-words` sin truncar. El select (`GIRAS_LIST_SELECT`) trae `condicion` y `nacionalidad`.
+- [x] **Trofeo Concerto Competition (2026-12-05):** si la gira tiene `repertorio_obras.id_concerto_participante`, el listado marca al solista ganador con `IconTrophy` y, en móvil, un chip «Ganador de Concerto Competition (año)» bajo el título.
