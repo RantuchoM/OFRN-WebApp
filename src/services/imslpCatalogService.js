@@ -56,27 +56,71 @@ function buildObservaciones(row, { selectedEdition = null, selectedEditionIndex 
         .join(" · ")}`;
     })(),
     (() => {
-      const scoreUrl =
-        picked?.scoreUrl ||
-        row?.score_url ||
-        null;
-      return scoreUrl ? `Score PDF: ${scoreUrl}` : null;
+      const scores = listImslpScoreRefs(row);
+      if (!scores.length) return null;
+      if (scores.length === 1) return `Score PDF: ${scores[0].url}`;
+      return `Scores PDF (${scores.length}):\n${scores
+        .map((s, i) => `  ${i + 1}. ${s.label || "Score"} — ${s.url}`)
+        .join("\n")}`;
     })(),
     row?.link_youtube ? `YouTube: ${row.link_youtube}` : null,
   ].filter(Boolean);
   return lines.join("\n");
 }
 
-/** URL directa al PDF del Full Score (Pass E). Preferir score_url; fallback editions. */
-export function pickImslpScoreUrl(row) {
-  const direct = String(row?.score_url || "").trim();
-  if (direct && /^https?:\/\//i.test(direct)) return direct;
-  const editions = Array.isArray(row?.editions) ? row.editions : [];
-  for (const ed of editions) {
-    const u = String(ed?.scoreUrl || "").trim();
-    if (u && /^https?:\/\//i.test(u)) return u;
+/**
+ * Lista de Scores PDF (Pass E). Preferir score_refs[]; fallback score_url / editions.
+ * @returns {{ url: string, fileName?: string, label?: string, editionIndex?: number|null }[]}
+ */
+export function listImslpScoreRefs(row) {
+  const refs = Array.isArray(row?.score_refs) ? row.score_refs : [];
+  const fromRefs = [];
+  const seen = new Set();
+  for (const r of refs) {
+    const url = String(r?.url || "").trim();
+    if (!url || !/^https?:\/\//i.test(url) || seen.has(url)) continue;
+    seen.add(url);
+    fromRefs.push({
+      url,
+      fileName: r.fileName || null,
+      label: r.label || r.fileName || "Score",
+      editionIndex: r.editionIndex ?? null,
+    });
   }
-  return null;
+  if (fromRefs.length) return fromRefs;
+
+  const editions = Array.isArray(row?.editions) ? row.editions : [];
+  for (let i = 0; i < editions.length; i++) {
+    const ed = editions[i] || {};
+    const url = String(ed?.scoreUrl || "").trim();
+    if (!url || !/^https?:\/\//i.test(url) || seen.has(url)) continue;
+    seen.add(url);
+    fromRefs.push({
+      url,
+      fileName: ed.scoreFileName || null,
+      label: ed.label || ed.scoreFileName || `Edición ${i + 1}`,
+      editionIndex: i,
+    });
+  }
+  if (fromRefs.length) return fromRefs;
+
+  const direct = String(row?.score_url || "").trim();
+  if (direct && /^https?:\/\//i.test(direct)) {
+    return [
+      {
+        url: direct,
+        fileName: row?.score_file_name || null,
+        label: row?.score_file_name || "Score",
+        editionIndex: null,
+      },
+    ];
+  }
+  return [];
+}
+
+/** URL directa al PDF del Full Score preferido (primer ítem de listImslpScoreRefs). */
+export function pickImslpScoreUrl(row) {
+  return listImslpScoreRefs(row)[0]?.url || null;
 }
 
 /** Primer URL YouTube usable desde Pass D (columna o audio_refs). */
@@ -140,6 +184,7 @@ const IMSLP_CATALOG_SELECT = `
   audio_enriched_at,
   score_url,
   score_file_name,
+  score_refs,
   score_enriched_at,
   id_compositor,
   id_pais,
