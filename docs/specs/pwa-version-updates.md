@@ -41,8 +41,13 @@ Dirty detectado vía:
 
 Detección de build: `VITE_APP_BUILD_ID` embebido + poll de `/version.json` (focus / visibility / **15 min solo si la pestaña está visible**) + `registration.update()`. No se usa cache-buster (`?_=Date.now()`) ni `cache: no-store`: el browser respeta `Cache-Control: public, max-age=60` de `/version.json` para no generar un Edge Request en cada navegación. Tras un deploy, el aviso puede tardar hasta ~15 min en idle, o aparecer al foco / al cambiar de ruta (con hasta 60 s de cache del browser).
 
+### Info de versión (sidebar)
+Ícono **i** en la fila de controles del sidebar (junto a cumpleaños / zoom). Abre un modal chico con la build de esta pestaña: fecha (`builtAt`), id corto, rama y mensaje de commit cuando Vercel los inyecta. `/version.json` y `VITE_APP_BUILD_*` llevan `buildId`, `builtAt`, `message` y `ref`. El historial son las builds que **este navegador** ya cargó (`localStorage` `ofrn:app-version-history`, tope 15); no es el changelog del repo. Si al abrir el modal `/version.json` trae otro `buildId`, se muestra aparte como «En el servidor».
+
 ## Archivos clave
 - `src/components/ui/ReloadPrompt.jsx`
+- `src/components/ui/AppVersionSidebarControl.jsx` / `AppVersionModal.jsx`
+- `src/utils/appVersionInfo.js`
 - `src/utils/pwaApplyUpdate.js`
 - `src/utils/unsavedWork.js`
 - `src/utils/chunkLoadRecovery.js` (script inline de `index.html`; no recarga el mismo documento)
@@ -52,6 +57,7 @@ Detección de build: `VITE_APP_BUILD_ID` embebido + poll de `/version.json` (foc
 - `scripts/verify-pwa-apply-update.mjs`
 - `scripts/verify-fresh-start.mjs`
 - `scripts/verify-chunk-recovery.mjs`
+- `scripts/verify-app-version-info.mjs`
 
 ## Nota operativa (deploys)
 - Preferir deploys cuando el staff no esté en picos de edición masiva; igual ya no se fuerza mid-form.
@@ -92,3 +98,4 @@ Detección de build: `VITE_APP_BUILD_ID` embebido + poll de `/version.json` (foc
 - [x] **Escenario no vuelve al inicio (2026-11-06):** un SW viejo servía el shell en `/refrescar.html`. La app montaba el inicio y el aviso armaba el enlace sin `next`, así que quien entraba a Escenario (chunk nuevo) quedaba en un bucle actualizar → inicio. El shell no monta la app en esa URL. Si `next` es otra vez `/refrescar.html?next=…`, se desempaqueta. Si el query viene vacío, se usa el referrer misma-origen. Tras soltar el SW se espera a que deje de controlar antes de recargar.
 - [x] **Query de Escenario en la misma URL (2026-11-06):** Workbox compara la denylist con `pathname + search`. `/^\/refrescar\.html$/` no excluía `/refrescar.html?next=` ni `/refrescar.html?tab=giras&view=REPERTOIRE&giraId=14&subTab=seating&seatingView=escenario`, y el SW volvía a servir el shell. Esa query sin `next` (el path cambió y los params de la gira quedaron) hacía que el rescate abriera `/`. Ahora la denylist acepta el `?`, esos params son el destino, y si `next` se parte en el primer `&` se rearman. El destino se guarda dos minutos para la recarga intermedia.
 - [x] **Reintentar en stuck/error (2026-12-05):** si `/refrescar.html` no pudo soltar la versión vieja (o cortó en error), muestra **Reintentar**: limpia `ofrn:cache-reset` + `ofrn:cache-reset-log`, conserva `ofrn:fresh-dest` y recarga para correr el rescate de nuevo.
+- [x] **Info de versión en sidebar (2026-12-05):** ícono **i** → modal con fecha/datos de la build actual; historial local de builds vistas en el dispositivo; aviso si el servidor tiene otra.

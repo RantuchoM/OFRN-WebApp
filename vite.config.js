@@ -31,6 +31,16 @@ export default defineConfig(({ command }) => {
     (command === "serve"
       ? "local-dev"
       : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
+  const APP_BUILD_AT = new Date().toISOString();
+  const APP_BUILD_MESSAGE = String(process.env.VERCEL_GIT_COMMIT_MESSAGE || "")
+    .split("\n")[0]
+    .trim()
+    .slice(0, 160);
+  const APP_BUILD_REF = String(
+    process.env.VERCEL_GIT_COMMIT_REF ||
+      process.env.VERCEL_GIT_COMMIT_BRANCH ||
+      "",
+  ).trim();
 
   /**
    * Sirve @ffmpeg/core ST (dist/esm) + worker estático en /ffmpeg.
@@ -116,7 +126,12 @@ export default defineConfig(({ command }) => {
   }
 
   function appVersionPlugin(buildId) {
-    const versionPayload = JSON.stringify({ buildId });
+    const versionPayload = JSON.stringify({
+      buildId,
+      builtAt: APP_BUILD_AT,
+      ...(APP_BUILD_MESSAGE ? { message: APP_BUILD_MESSAGE } : {}),
+      ...(APP_BUILD_REF ? { ref: APP_BUILD_REF } : {}),
+    });
     const mainChunkRecoveryScript = renderChunkRescueInlineScript();
     return {
       name: "app-version",
@@ -218,6 +233,9 @@ export default defineConfig(({ command }) => {
   define: {
     global: "window",
     "import.meta.env.VITE_APP_BUILD_ID": JSON.stringify(APP_BUILD_ID),
+    "import.meta.env.VITE_APP_BUILD_AT": JSON.stringify(APP_BUILD_AT),
+    "import.meta.env.VITE_APP_BUILD_MESSAGE": JSON.stringify(APP_BUILD_MESSAGE),
+    "import.meta.env.VITE_APP_BUILD_REF": JSON.stringify(APP_BUILD_REF),
   },
   worker: {
     format: "es",

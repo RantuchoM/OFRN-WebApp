@@ -40,6 +40,7 @@ import BirthdayBanner from "./components/ui/BirthdayBanner";
 import GlobalRehearsalAttendanceBanner from "./components/agenda/GlobalRehearsalAttendanceBanner";
 import EnsayoLocalRemindersSync from "./components/agenda/EnsayoLocalRemindersSync";
 import BirthdaySidebarControl from "./components/ui/BirthdaySidebarControl";
+import AppVersionSidebarControl from "./components/ui/AppVersionSidebarControl";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import NewsModal from "./components/news/NewsModal";
 import FeedbackWidget from "./components/ui/FeedbackWidget";
@@ -1267,6 +1268,10 @@ const ProtectedApp = ({ initialTab }) => {
             <div className="w-px h-4 bg-slate-200 mx-2"></div>
 
             <BirthdaySidebarControl />
+
+            <div className="w-px h-4 bg-slate-200 mx-2"></div>
+
+            <AppVersionSidebarControl />
 
             <div className="w-px h-4 bg-slate-200 mx-2"></div>
 
