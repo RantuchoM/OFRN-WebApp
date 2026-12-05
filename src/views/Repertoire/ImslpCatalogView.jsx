@@ -22,7 +22,6 @@ import { getInstrumentationFilterLabel } from "../../utils/instrumentationFilter
 import { matchesMultiTokenSearch } from "../../utils/sanitize";
 import {
   fetchImslpCatalog,
-  imslpFileWikiUrl,
   pickImslpPlayableAudio,
   pickImslpYoutubeUrl,
   solicitarImslpCatalogRow,
@@ -1080,34 +1079,33 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                             Pistas IMSLP
                           </div>
                           <p className="text-[11px] text-slate-600 leading-snug">
-                            IMSLP bloquea la reproducción embebida (anti-bot).
-                            Abrí cada pista en IMSLP para escucharla ahí.
+                            IMSLP bloquea la reproducción embebida. Cada pista
+                            abre el archivo directo (mp3/ogg) en una pestaña
+                            nueva.
                           </p>
                           <ul className="space-y-1.5">
-                            {playable.slice(0, 8).map((a, idx) => {
-                              const href = imslpFileWikiUrl(a);
-                              return (
-                                <li key={`${a.url}-${idx}`}>
-                                  <a
-                                    href={href || a.url}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-sm text-emerald-950 hover:bg-emerald-100"
-                                  >
-                                    <IconPlay size={16} className="shrink-0" />
-                                    <span className="min-w-0 flex-1 truncate font-medium">
-                                      {a.label ||
-                                        a.fileName ||
-                                        `Pista ${idx + 1}`}
-                                    </span>
-                                    <IconExternalLink
-                                      size={14}
-                                      className="shrink-0 text-emerald-700"
-                                    />
-                                  </a>
-                                </li>
-                              );
-                            })}
+                            {playable.slice(0, 8).map((a, idx) => (
+                              <li key={`${a.url}-${idx}`}>
+                                <a
+                                  href={a.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-sm text-emerald-950 hover:bg-emerald-100"
+                                  title={a.url}
+                                >
+                                  <IconPlay size={16} className="shrink-0" />
+                                  <span className="min-w-0 flex-1 truncate font-medium">
+                                    {a.label ||
+                                      a.fileName ||
+                                      `Pista ${idx + 1}`}
+                                  </span>
+                                  <IconExternalLink
+                                    size={14}
+                                    className="shrink-0 text-emerald-700"
+                                  />
+                                </a>
+                              </li>
+                            ))}
                           </ul>
                         </div>
                       )}
