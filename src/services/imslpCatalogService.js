@@ -2,6 +2,11 @@
  * Catálogo IMSLP (pasada A): lectura + Solicitar → obra Solicitud.
  */
 
+import {
+  ensureImslpCatalogCache,
+  upsertImslpRowInCache,
+} from "../utils/repertoireDailyCache";
+
 function buildSolicitudTitulo(row) {
   if (row?.titulo_programa && String(row.titulo_programa).trim()) {
     return row.titulo_programa.trim();
@@ -244,10 +249,26 @@ export async function countImslpCatalog(supabase) {
 }
 
 /**
- * Baja todo el catálogo paginando por `range` (evita el tope ~1000 del API).
+ * Catálogo IMSLP vía cache diario + sync delta (`updated_at > last_sync`).
+ * Primer acceso del día: full; reentrada: solo deltas.
+ * @returns {{ rows: object[], total: number, mode?: string, newSinceLastAccess?: number[] }}
+ */
+export async function fetchImslpCatalog(supabase, opts = {}) {
+  const result = await ensureImslpCatalogCache(supabase, opts);
+  return {
+    rows: result.rows || [],
+    total: result.total ?? (result.rows || []).length,
+    mode: result.mode,
+    newSinceLastAccess: result.newSinceLastAccess || [],
+    lastSyncAt: result.lastSyncAt,
+  };
+}
+
+/**
+ * Baja el catálogo sin cache (paginado). Uso excepcional / scripts.
  * @returns {{ rows: object[], total: number }}
  */
-export async function fetchImslpCatalog(
+export async function fetchImslpCatalogFresh(
   supabase,
   { pageSize = IMSLP_FETCH_PAGE } = {},
 ) {
@@ -344,14 +365,20 @@ export async function solicitarImslpCatalogRow(supabase, row, user, opts = {}) {
     if (tagErr) throw tagErr;
   }
 
-  const { error: upErr } = await supabase
+  const { data: updatedRow, error: upErr } = await supabase
     .from("imslp_catalog")
     .update({
       id_obra_solicitada: obraId,
-      updated_at: new Date().toISOString(),
     })
-    .eq("id", row.id);
+    .eq("id", row.id)
+    .select("id, id_obra_solicitada, updated_at")
+    .maybeSingle();
   if (upErr) throw upErr;
+  await upsertImslpRowInCache({
+    ...row,
+    id_obra_solicitada: obraId,
+    updated_at: updatedRow?.updated_at || new Date().toISOString(),
+  });
 
   const composerLabel =
     row.composer_label ||

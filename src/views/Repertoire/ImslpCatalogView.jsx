@@ -186,6 +186,7 @@ export default function ImslpCatalogView({ supabase, onBack }) {
   const [tagsById, setTagsById] = useState(() => new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [newImslpIdsSinceAccess, setNewImslpIdsSinceAccess] = useState([]);
   const [solicitingId, setSolicitingId] = useState(null);
 
   const [slice, setSlice] = useState("orchestra");
@@ -221,8 +222,9 @@ export default function ImslpCatalogView({ supabase, onBack }) {
         supabase.from("palabras_clave").select("id, tag"),
       ]);
       if (tagsRes.error) throw tagsRes.error;
-      // PostgREST capea ~1000; fetch pagina hasta el total real.
+      // Cache diario + delta; full solo el primer acceso del día / vacío.
       setRows(catalog.rows || catalog);
+      setNewImslpIdsSinceAccess(catalog.newSinceLastAccess || []);
       setTagsById(new Map((tagsRes.data || []).map((t) => [t.id, t.tag])));
     } catch (e) {
       console.error(e);
@@ -518,6 +520,9 @@ export default function ImslpCatalogView({ supabase, onBack }) {
           </h2>
           <span className="text-[11px] text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full shrink-0">
             {filtered.length} / {sliceRows.length}
+            {newImslpIdsSinceAccess.length > 0
+              ? ` · +${newImslpIdsSinceAccess.length} nuevas`
+              : ""}
           </span>
 
           <div className="relative min-w-[9rem] flex-1 max-w-xs">

@@ -44,6 +44,11 @@ import InstrumentationFilterModal from "../../components/repertoire/Instrumentat
 import { calculateInstrumentation, workMatchesInstrumentationFilter } from "../../utils/instrumentation";
 import { getInstrumentationFilterLabel } from "../../utils/instrumentationFilterPresets";
 import { matchesMultiTokenSearch } from "../../utils/sanitize";
+import {
+  ensureObrasCache,
+  removeObraFromCache,
+  upsertObraInCache,
+} from "../../utils/repertoireDailyCache";
 import { getFixedMenuPosition } from "../../utils/fixedMenuPosition";
 import {
   loadRepertoireSelection,
@@ -487,6 +492,8 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
   const [availableTags, setAvailableTags] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  /** Obras con created_at > último acceso (cache diario). */
+  const [newObraIdsSinceAccess, setNewObraIdsSinceAccess] = useState([]);
 
   // --- NUEVOS ESTADOS PARA PAGINACIÓN LOCAL ---
   const [pageSize, setPageSize] = useState(50);
@@ -907,6 +914,7 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
   const upsertWorkLocally = (rawWork) => {
     const processedWork = processWork(rawWork);
     invalidateProgramPresence(processedWork.id);
+    upsertObraInCache(rawWork);
     setWorks((prev) => {
       const existingIndex = prev.findIndex((w) => w.id === processedWork.id);
       const next =
@@ -942,27 +950,11 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
     setLoading(true);
     setError(null);
     try {
-      const CHUNK = 1000;
-      let offset = 0;
-      const allData = [];
-
-      for (;;) {
-        const { data, error: dbError } = await supabase
-          .from("obras")
-          .select(WORK_SELECT)
-          .order("titulo")
-          .range(offset, offset + CHUNK - 1);
-
-        if (dbError) throw dbError;
-        if (!data?.length) break;
-        allData.push(...data);
-        if (data.length < CHUNK) break;
-        offset += CHUNK;
-      }
-
+      const { rows, newSinceLastAccess } = await ensureObrasCache(supabase);
       presenceRequestedRef.current = new Set();
       setProgramPresenceById(new Map());
-      setWorks(allData.map(processWork));
+      setWorks((rows || []).map(processWork));
+      setNewObraIdsSinceAccess(newSinceLastAccess || []);
     } catch (err) {
       console.error("Error fetching works:", err);
       setError("Error al cargar los datos.");
@@ -1239,7 +1231,9 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
         alert("Error: " + deleteError.message);
         throw deleteError;
       }
+      await removeObraFromCache(id);
       setWorks((prev) => prev.filter((w) => w.id !== id));
+      setNewObraIdsSinceAccess((prev) => prev.filter((nid) => Number(nid) !== Number(id)));
       if (editingId === id) {
         setEditingId(null);
         setFormData({});
@@ -1461,6 +1455,14 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
             </span>
           )}
           <div className="text-xs text-slate-500 bg-slate-100 px-2 md:px-3 py-1 rounded-full shrink-0">{allFilteredWorks.length} resultados</div>
+          {newObraIdsSinceAccess.length > 0 ? (
+            <div
+              className="text-[10px] font-bold uppercase tracking-wide text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0"
+              title="Obras con created_at posterior a tu último acceso (cache diario)"
+            >
+              +{newObraIdsSinceAccess.length} nuevas
+            </div>
+          ) : null}
         </div>
         <div className="flex shrink-0 flex-nowrap md:flex-wrap gap-1.5 md:gap-3 items-center overflow-x-auto no-scrollbar md:overflow-visible">
           <button
