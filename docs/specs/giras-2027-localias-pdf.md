@@ -6,23 +6,26 @@ Alinear `giras_localidades` (y notas de concierto que nombraban la ciudad) de lo
 
 ## Alcance
 
-- Solo localías de gira (`giras_localidades`) y observaciones de conciertos desactualizadas.
+- Localías de gira (`giras_localidades`), tramos (`giras_tramo_cortes` / `giras_tramo_segmentos` / `giras_tramo_localidades`) y observaciones de conciertos desactualizadas.
 - `programas.zona` no se toca: Andina / Atlántica / Valle ya coincidían con el PDF.
 - Fuera de alcance: ciclos de cámara, Jazz Band, fechas/horas de ensayos, convocatorias, repertorio, split de P14/14b (#312).
 
 ## Correcciones aplicadas
 
-| PDF | id | Nomenclador | Localías finales |
+| PDF | id | Nomenclador | Localías / tramos finales |
 |---|---|---|---|
-| 2 | 202 | Sinf 02/27 | Viedma |
-| 3 | 203 | Sinf 03/27 | Villa Regina, General Roca |
-| 5 | 206 | Sinf 05/27 | Bariloche, El Bolsón |
-| 6 | 207 | Sinf 06/27 | Viedma |
-| 7 | 205 | Sinf 07/27 | Cipolletti, Villa Regina |
-| 12 | 212 | CF 05/27 | General Roca, Cipolletti |
-| 13 | 213 | Sinf 13/27 | Viedma |
+| 2 | 202 | Sinf 02/27 | 1 tramo: Viedma |
+| 3 | 203 | Sinf 03/27 | 2 tramos: Villa Regina → General Roca (último día Roca) |
+| 5 | 206 | Sinf 05/27 | 2 tramos: Bariloche → El Bolsón (último día Bolson) |
+| 6 | 207 | Sinf 06/27 | 1 tramo: Viedma (se quitó el Cipo→Regina heredado) |
+| 7 | 205 | Sinf 07/27 | 2 tramos: Cipolletti → Villa Regina (último día Regina) |
+| 12 | 212 | CF 05/27 | 2 tramos: General Roca → Cipolletti (último día Cipolletti) |
+| 13 | 213 | Sinf 13/27 | 1 tramo: Viedma (se quitó el Cipo→Regina heredado) |
 
-Migración: `supabase/migrations/20261205133756_fix_localias_giras_2027_pdf.sql`.
+Migraciones:
+- `supabase/migrations/20261205133756_fix_localias_giras_2027_pdf.sql`
+
+Convención: multi-ciudad con conciertos en días distintos → un corte en `fecha_hasta` (10:00), tramo 0 = primera ciudad, tramo 1 = segunda (último día).
 
 ## Checklist
 
@@ -30,3 +33,4 @@ Migración: `supabase/migrations/20261205133756_fix_localias_giras_2027_pdf.sql`
 - [x] Migración data-only con guard por `id` + `nomenclador`
 - [x] Deploy a proyecto linked
 - [x] Verificación post-apply de las 7 giras
+- [x] Tramos Cipolletti→Regina en P7; limpieza en P6/P13
