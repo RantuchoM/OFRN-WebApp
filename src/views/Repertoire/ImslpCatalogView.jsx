@@ -27,18 +27,21 @@ const PAGE_SIZE = 50;
 const SLICE_TABS = [
   { id: "orchestra", label: "Orquesta" },
   { id: "strings", label: "Cuerdas" },
+  { id: "winds", label: "Vientos" },
   { id: "wind_quintet", label: "Quinteto maderas" },
   { id: "brass_1211", label: "Bronces 1.2.1.1" },
   { id: "percussion", label: "Percusión" },
 ];
 
 const STRING_BUCKET = "String Orchestra";
+const WINDS_BUCKET = "Winds";
 const WIND_QUINTET_BUCKET = "Wind Quintet";
 const BRASS_1211_BUCKET = "Brass 1.2.1.1";
 const PERCUSSION_BUCKET = "Percussion";
 
 const CHAMBER_BUCKETS = new Set([
   STRING_BUCKET,
+  WINDS_BUCKET,
   WIND_QUINTET_BUCKET,
   BRASS_1211_BUCKET,
   PERCUSSION_BUCKET,
@@ -46,6 +49,8 @@ const CHAMBER_BUCKETS = new Set([
 
 const SOLO_ABBREV =
   "(?:Key|Vn|Va|Vc|Cb|Fl|Ob|Cl|Fg|Cor|Tpt|Tbn|Tba|Hp|Timp)";
+
+const WIND_COUNT_KEYS = ["fl", "ob", "cl", "bn", "hn", "tpt", "tbn", "tba"];
 
 /** Prefijo de solistas OFRN (Pass C): `Vn - …`, `2xFl, Key - …`. */
 export function hasSoloistPrefix(instrumentacion) {
@@ -57,13 +62,62 @@ export function hasSoloistPrefix(instrumentacion) {
   ).test(head);
 }
 
+/** Cuenta simple Fl/Ob/Cl/Fg/Hn/Tpt/Tbn/Tba desde shorthand OFRN (sin Str). */
+function windFamilyCount(instrumentacion, key) {
+  if (!instrumentacion) return 0;
+  let s = String(instrumentacion);
+  const dash = s.split(/\s+-\s+/);
+  if (dash.length > 1 && !/^\d/.test(dash[0].trim())) {
+    s = dash.slice(1).join(" - ");
+  }
+  const parts = s
+    .replace(/\([^)]*\)/g, "")
+    .replace(/-/g, ".")
+    .split(".")
+    .map((p) => p.trim())
+    .filter((p) => p !== "" && !Number.isNaN(Number(p)));
+  const indexMap = {
+    fl: 0,
+    ob: 1,
+    cl: 2,
+    bn: 3,
+    fg: 3,
+    hn: 4,
+    tpt: 5,
+    tp: 5,
+    tbn: 6,
+    tb: 6,
+    tba: 7,
+    tu: 7,
+  };
+  const index = indexMap[key];
+  if (index === undefined || index >= parts.length) return 0;
+  return parseInt(parts[index], 10) || 0;
+}
+
+/**
+ * Residual orquestal “solo vientos”: sin Str, con algún viento.
+ * Percusión / Key / Hp están bien (no descalifican).
+ */
+export function isOrchestralWindsOnly(row) {
+  const bucket = row?.genre_bucket || "";
+  if (CHAMBER_BUCKETS.has(bucket)) return false;
+  const instr = String(row?.instrumentacion || "").trim();
+  if (!instr) return false;
+  if (/\bStr\b/i.test(instr)) return false;
+  return WIND_COUNT_KEYS.some((k) => windFamilyCount(instr, k) > 0);
+}
+
 function rowMatchesSlice(row, slice) {
   const bucket = row.genre_bucket || "";
   if (slice === "strings") return bucket === STRING_BUCKET;
+  if (slice === "winds") {
+    return bucket === WINDS_BUCKET || isOrchestralWindsOnly(row);
+  }
   if (slice === "wind_quintet") return bucket === WIND_QUINTET_BUCKET;
   if (slice === "brass_1211") return bucket === BRASS_1211_BUCKET;
   if (slice === "percussion") return bucket === PERCUSSION_BUCKET;
-  // Orquesta: excluye slices de cámara (cuerdas, WW5, bronces, perc)
+  // Orquesta: excluye slices de cámara/vientos dedicados
   return !CHAMBER_BUCKETS.has(bucket);
 }
 
@@ -480,11 +534,13 @@ export default function ImslpCatalogView({ supabase, onBack }) {
               <div className="flex flex-col gap-1 text-[10px] font-bold uppercase text-slate-400 justify-end pb-1">
                 {slice === "strings"
                   ? "Orquesta de cuerdas"
-                  : slice === "wind_quintet"
-                    ? "Fl · Ob · Cl · Fg · Cor"
-                    : slice === "brass_1211"
-                      ? "Hn · 2 Tpt · Tbn · Tba"
-                      : "Percusión dúo/trío"}
+                  : slice === "winds"
+                    ? "Banda / ensemble · perc OK"
+                    : slice === "wind_quintet"
+                      ? "Fl · Ob · Cl · Fg · Cor"
+                      : slice === "brass_1211"
+                        ? "Hn · 2 Tpt · Tbn · Tba"
+                        : "Percusión dúo/trío"}
               </div>
             )}
             <div className="flex flex-col gap-1 text-[10px] font-bold uppercase text-slate-500 relative">
@@ -540,25 +596,30 @@ export default function ImslpCatalogView({ supabase, onBack }) {
         ) : sliceRows.length === 0 ? (
           <div className="p-8 text-center text-slate-500 text-sm space-y-2">
             <p>
-              {slice === "wind_quintet"
-                ? "Aún no hay obras de quinteto de maderas en el catálogo."
-                : slice === "brass_1211"
-                  ? "Aún no hay obras de bronces 1.2.1.1 (quinteto) en el catálogo."
-                  : slice === "percussion"
-                    ? "Aún no hay dúos/tríos de percusión en el catálogo."
-                    : slice === "strings"
-                      ? "No hay obras de orquesta de cuerdas en este catálogo."
-                      : "El catálogo orquestal está vacío."}
+              {slice === "winds"
+                ? "Aún no hay obras de vientos (banda/ensemble) en el catálogo."
+                : slice === "wind_quintet"
+                  ? "Aún no hay obras de quinteto de maderas en el catálogo."
+                  : slice === "brass_1211"
+                    ? "Aún no hay obras de bronces 1.2.1.1 (quinteto) en el catálogo."
+                    : slice === "percussion"
+                      ? "Aún no hay dúos/tríos de percusión en el catálogo."
+                      : slice === "strings"
+                        ? "No hay obras de orquesta de cuerdas en este catálogo."
+                        : "El catálogo orquestal está vacío."}
             </p>
-            {(slice === "wind_quintet" ||
+            {(slice === "winds" ||
+              slice === "wind_quintet" ||
               slice === "brass_1211" ||
               slice === "percussion") && (
               <p className="text-xs text-slate-400">
-                {slice === "wind_quintet"
-                  ? "Corre `sync-imslp-wind-quintet-catalog.mjs` (pasada A) y luego enrich B/C."
-                  : slice === "percussion"
-                    ? "Corre `sync-imslp-percussion-catalog.mjs` (pasada A) y luego enrich B."
-                    : "Corre `sync-imslp-brass-catalog.mjs` (pasada A) y luego enrich B."}
+                {slice === "winds"
+                  ? "Corre `sync-imslp-winds-catalog.mjs` (pasada A) y luego enrich B."
+                  : slice === "wind_quintet"
+                    ? "Corre `sync-imslp-wind-quintet-catalog.mjs` (pasada A) y luego enrich B/C."
+                    : slice === "percussion"
+                      ? "Corre `sync-imslp-percussion-catalog.mjs` (pasada A) y luego enrich B."
+                      : "Corre `sync-imslp-brass-catalog.mjs` (pasada A) y luego enrich B."}
               </p>
             )}
           </div>

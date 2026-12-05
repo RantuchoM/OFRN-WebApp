@@ -16,12 +16,13 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 - [x] Script refine pasada C (`scripts/refine-imslp-catalog-pass-c.mjs` + `scripts/lib/imslpPassC.mjs`) — offline sobre raw/editions de B
 - [x] Pasada C ejecutada (2026-12-05): **5132** filas vistas; **3536** updates; **776** orgánicos con solista (prefijo OFRN); **767** con solista detectado; **3401** editions re-rankeadas; mail final a Archivo; **0** fallos
 - [ ] Pasada D (opcional): YouTube de referencia solo si vínculo fácil/seguro
-- [x] UI IMSLP: pestañas **Orquesta** / **Cuerdas** / **Quinteto maderas** / **Bronces 1.2.1.1** / **Percusión** + filtro **Sin solistas**
+- [x] UI IMSLP: pestañas **Orquesta** / **Cuerdas** / **Vientos** / **Quinteto maderas** / **Bronces 1.2.1.1** / **Percusión** + filtro **Sin solistas**
 - [x] Slice WW5 (Quinteto maderas): sync A (`sync-imslp-wind-quintet-catalog.mjs`) — categoría `For flute, oboe, clarinet, bassoon, horn`; filtro **`===Parts===` o `===Scores and Parts===`** (partes sueltas + empaquetados). Re-sync no pisa filas ya enrichadas. **214** filas (`70` Parts + `144` Scores and Parts); ~63 omitidas (MIDI / sin paquete útil).
 - [x] WW5 Pass B (`--genre-bucket=Wind Quintet`): **214/214** `enriched_at`; lote empaquetado **144/144** OK (ediciones **141**, duración **93**, `instrumentacion` aún débil ~**6**+3 previas); NON-PD **9** en el lote nuevo.
 - [x] WW5 Pass C offline: sin cambios de solista en cámara (esperado).
 - [x] Slice bronces (`sync-imslp-brass-catalog.mjs`): solo **1.2.1.1** (`Brass 1.2.1.1`, cat `For horn, 2 trumpets, trombone, tuba`) — **68** filas, Pass B OK. **2.1.1.0 retirado** (categoría IMSLP casi vacía).
 - [x] Slice percusión (`sync-imslp-percussion-catalog.mjs`): pestaña única **Percusión** = dúos (`For 2 percussion`) + tríos (`For 3 percussion`); **29** únicas (17+13 − solapes); Pass B **29/29** (instr **20**, dur **22**, ed **3**).
+- [x] Slice **Vientos** (`sync-imslp-winds-catalog.mjs`): `genre_bucket=Winds` desde `For wind band` + `For wind ensemble`; filtro Parts / Scores and Parts; percusión permitida. Pestaña UI también incluye residuales orquestales enrichados **sin `Str`** con algún viento (no se quitan de Orquesta).
 
 ### Conteos pasada A (por `genre_bucket`, post-dedupe)
 
@@ -48,7 +49,7 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 | NON-PD US | se muestran; decisión de derechos fuera del filtro |
 | Orgánico vacío | filtro de instrumentación no oculta filas sin enrich (misma heurística que Archivo); UI muestra `(pendiente enrich)` |
 | Orgánico en UI | Desktop (`lg+`): columna propia. Mobile/tablet (`<lg`): texto mono compacto bajo título/compositor (misma celda Obra) |
-| Pestañas slice | `Orquesta` = buckets orquestales (excl. cámara); `Cuerdas` = `String Orchestra`; `Quinteto maderas` = `Wind Quintet`; `Bronces 1.2.1.1` = `Brass 1.2.1.1`; `Percusión` = `Percussion` (dúos+tríos) |
+| Pestañas slice | `Orquesta` = buckets orquestales (excl. cámara/vientos dedicados); `Cuerdas` = `String Orchestra`; `Vientos` = `Winds` **o** residual orquestal sin `Str` con vientos (perc/Key/Hp OK); `Quinteto maderas` = `Wind Quintet`; `Bronces 1.2.1.1` = `Brass 1.2.1.1`; `Percusión` = `Percussion` (dúos+tríos) |
 | Sin solistas | Oculta filas cuyo `instrumentacion` tiene prefijo Pass C (`Vn - …`, `Key - …`, `2xFl - …`) |
 | Carga catálogo | `fetchImslpCatalog` pagina por `range` (PostgREST capea ~1000). El contador sin filtrar (`sliceRows.length` / tabs) es el total real bajado, no un tope artificial. |
 | Header búsqueda UI | Chrome compacto (back + título + contador + búsqueda título + botón Filtros). Panel avanzado (compositor/país/lista/orgánico) **colapsado por defecto**; se abre con Filtros; **se colapsa al scrollear** la tabla hacia abajo. Tabs + Sin solistas en una sola fila. Resultados ocupan el `flex-1` restante. |
@@ -86,4 +87,5 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 - `scripts/sync-imslp-wind-quintet-catalog.mjs` (WW5 Pass A)
 - `scripts/sync-imslp-brass-catalog.mjs` (bronces 1.2.1.1 Pass A)
 - `scripts/sync-imslp-percussion-catalog.mjs` (percusión dúo+trío Pass A)
+- `scripts/sync-imslp-winds-catalog.mjs` (vientos banda/ensemble Pass A)
 - `supabase/migrations/20261205022920_imslp_catalog.sql`
