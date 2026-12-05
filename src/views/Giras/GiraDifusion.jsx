@@ -11,6 +11,7 @@ import {
   IconPhoto,
   IconFileText, // Icono para el reporte
   IconUsers,
+  IconTrophy,
 } from "../../components/ui/Icons";
 import { useAuth } from "../../context/AuthContext";
 // --- IMPORTACIONES PARA PDF ---
@@ -22,7 +23,11 @@ import { generateSeatingPdf } from "../../utils/seatingPdfExporter"; // <--- IMP
 import ConciertosDifusionPanel from "../../components/difusion/ConciertosDifusionPanel";
 import MusiciansListModal from "../../components/difusion/MusiciansListModal";
 import { repertorioObraTitleForDifusion } from "../../utils/repertorioRowDisplay";
-import { CONCERTO_BLOCK_NAME } from "../../utils/concertoCompeticion";
+import {
+  CONCERTO_BLOCK_NAME,
+  REPERTORIO_OBRA_CONCERTO_GANADOR_EMBED,
+  concertoWinnerFromRepertorioObra,
+} from "../../utils/concertoCompeticion";
 import { integranteKey } from "../../utils/integranteIds";
 import { giraGuestArtistNationality } from "../../utils/integranteDisplayName";
 
@@ -542,7 +547,7 @@ export default function GiraDifusion({ supabase, gira, onBack }) {
         const { data: repData } = await supabase
           .from("programas_repertorios")
           .select(
-            `id, nombre, orden, repertorio_obras (id, orden, excluir, titulo_concierto, obras (id, titulo, obras_compositores (rol, compositores (nombre, apellido))))`,
+            `id, nombre, orden, repertorio_obras (id, orden, excluir, titulo_concierto, ids_solistas, ${REPERTORIO_OBRA_CONCERTO_GANADOR_EMBED}, obras (id, titulo, obras_compositores (rol, compositores (nombre, apellido))))`,
           )
           .eq("id_programa", gira.id)
           .order("orden");
@@ -676,6 +681,23 @@ export default function GiraDifusion({ supabase, gira, onBack }) {
     }
     return map;
   }, [fullRoster]);
+
+  /** Ganadores del Concerto Competition vinculados a obras de este programa. */
+  const winnersByIntegranteId = useMemo(() => {
+    const map = new Map();
+    for (const bloque of localRepertorio || []) {
+      if (String(bloque?.nombre || "").trim() === CONCERTO_BLOCK_NAME) continue;
+      for (const obraItem of bloque.repertorio_obras || []) {
+        if (obraItem?.excluir) continue;
+        const winner = concertoWinnerFromRepertorioObra(obraItem);
+        if (!winner) continue;
+        for (const id of winner.integranteIds) {
+          map.set(String(id), winner);
+        }
+      }
+    }
+    return map;
+  }, [localRepertorio]);
 
   const instrumentoEfectivoSolista = (person, details) => {
     if (person?.rol !== "solista") return "";
@@ -857,24 +879,43 @@ export default function GiraDifusion({ supabase, gira, onBack }) {
                 <React.Fragment key={rep.id}>
                   {rep.repertorio_obras
                     ?.filter((o) => !o.excluir)
-                    .map((obraItem) => (
+                    .map((obraItem) => {
+                      const winner =
+                        concertoWinnerFromRepertorioObra(obraItem);
+                      return (
                       <li
                         key={obraItem.id}
-                        className="text-sm border-b border-slate-200 last:border-0 pb-1 flex flex-wrap gap-x-2"
+                        className="text-sm border-b border-slate-200 last:border-0 pb-2 flex flex-col gap-1"
                       >
-                        <span className="font-bold text-slate-700">
-                          {getComposerName(obraItem.obras)}
-                        </span>
-                        <span className="text-slate-300 hidden sm:inline">
-                          |
-                        </span>
-                        <div className="text-slate-600 inline-block flex-1 min-w-[200px] [&_b]:font-bold [&_strong]:font-bold [&_em]:italic [&_i]:italic">
-                          <RichTextPreview
-                            content={repertorioObraTitleForDifusion(obraItem)}
-                          />
+                        <div className="flex flex-wrap gap-x-2 items-baseline">
+                          <span className="font-bold text-slate-700">
+                            {getComposerName(obraItem.obras)}
+                          </span>
+                          <span className="text-slate-300 hidden sm:inline">
+                            |
+                          </span>
+                          <div className="text-slate-600 inline-block flex-1 min-w-[200px] [&_b]:font-bold [&_strong]:font-bold [&_em]:italic [&_i]:italic">
+                            <RichTextPreview
+                              content={repertorioObraTitleForDifusion(obraItem)}
+                            />
+                          </div>
                         </div>
+                        {winner ? (
+                          <div className="flex flex-wrap items-center gap-2 pl-0 sm:pl-1">
+                            {winner.solistasLabel ? (
+                              <span className="text-xs font-semibold text-fuchsia-700">
+                                Solista: {winner.solistasLabel}
+                              </span>
+                            ) : null}
+                            <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">
+                              <IconTrophy size={11} className="shrink-0" />
+                              {winner.badge}
+                            </span>
+                          </div>
+                        ) : null}
                       </li>
-                    ))}
+                      );
+                    })}
                 </React.Fragment>
               ))}
             </ul>
@@ -923,6 +964,9 @@ export default function GiraDifusion({ supabase, gira, onBack }) {
               };
               const nacionalidadArtista =
                 giraGuestArtistNationality(nationalitySource);
+              const winnerBadge = winnersByIntegranteId.get(
+                String(person.id_integrante),
+              );
               return (
                 <div
                   key={person.id_integrante}
@@ -943,6 +987,12 @@ export default function GiraDifusion({ supabase, gira, onBack }) {
                         <p className="text-sm font-medium text-slate-500 mt-0.5">
                           {instrumentoSolista}
                         </p>
+                      ) : null}
+                      {winnerBadge ? (
+                        <span className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">
+                          <IconTrophy size={11} className="shrink-0" />
+                          {winnerBadge.badge}
+                        </span>
                       ) : null}
                     </div>
                     <div className="text-[10px] font-bold bg-indigo-100 text-indigo-700 px-2 py-1 rounded uppercase shrink-0">

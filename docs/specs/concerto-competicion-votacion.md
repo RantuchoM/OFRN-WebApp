@@ -22,6 +22,7 @@ Tablas:
 - `concerto_participantes` (`id`, `id_instancia`, `observaciones` legacy, `fragmento_solista`, `fragmento_orquesta`, `orden`, `id_repertorio_obra`)
 - `concerto_participante_integrantes` (`id_participante`, `id_integrante`)
 - `concerto_instancia_votantes` (`id_instancia`, `id_integrante`, `created_at`). Una fila por persona y fase. No admite estable ni vacante (`es_simulacion`). Si la persona pasa a estable o a vacante, la fila se borra.
+- `repertorio_obras.id_concerto_participante` (nullable FK → `concerto_participantes.id`, `ON DELETE SET NULL`): vincula la **ejecución** de concierto (fila del programa de gira) con el participante ganador. Distinto de `concerto_participantes.id_repertorio_obra`, que apunta a la fila del bloque «Concerto Competition» de la gira de audición. Unique parcial: un ganador → a lo sumo una ejecución.
 
 RPCs:
 
@@ -155,6 +156,19 @@ Cada instancia usa `concerto_instancias.id_gira` → `programas.id`. Al vincular
 - Sin gira en la instancia no se puede vincular. La semilla no trae obras de catálogo: el bloque se llena cuando el editor vincula.
 
 Migración: `supabase/migrations/20260924220000_concerto_participantes_observaciones_repertorio.sql` (después de `20260924210000`, que todavía lee `obra`). `supabase/migrations/20260929142915_concerto_participantes_fragmentos.sql` agrega los dos fragmentos y copia `observaciones` con texto a `fragmento_orquesta` si ese campo estaba vacío. Aplicadas al proyecto linked.
+
+## Ganadores → ejecución 2027 (2026-12-05)
+
+- [x] Columna `repertorio_obras.id_concerto_participante` + índice único parcial.
+- [x] Semilla top 5 Concerto Competition 2026 → giras 2027:
+  - Montoya (part. 1) → Horizontes del romanticismo ruso (`ro` 754)
+  - Diaz (part. 8) → Ecos del alma (`ro` 762)
+  - Saltrón (part. 3) → El fuego del romanticismo (`ro` 764)
+  - Ibañez (part. 4) → Donde habita el sonido (`ro` 768)
+  - Rodriguez (part. 14) → Música para el Encuentro (`ro` 785)
+- [x] Al asociar, también se setea `ids_solistas` con el integrante del participante.
+- [x] **Difusión** (`GiraDifusion`): en Sección Programa, debajo de la obra ganadora aparecen el solista y el badge «Ganador de Concerto Competition (año)»; en Sección Artistas el mismo badge bajo el solista. Helpers: `formatConcertoWinnerBadge`, `concertoWinnerFromRepertorioObra`, embed `REPERTORIO_OBRA_CONCERTO_GANADOR_EMBED`.
+- Migración: `supabase/migrations/20261205024850_repertorio_obras_concerto_ganador.sql` (aplicada al linked).
 
 ## Archivos
 
