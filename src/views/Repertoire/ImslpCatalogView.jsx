@@ -345,6 +345,20 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                       <div className="md:hidden text-xs text-slate-500 mt-0.5">
                         {row.composer_label}
                       </div>
+                      <div
+                        className="lg:hidden text-[10px] text-slate-600 font-mono mt-0.5 leading-snug break-words"
+                        title={
+                          row.instrumentacion ||
+                          row.instrumentation_raw ||
+                          ""
+                        }
+                      >
+                        {row.instrumentacion || (
+                          <span className="text-slate-300 font-sans">
+                            (pendiente enrich)
+                          </span>
+                        )}
+                      </div>
                       {tagLabels.length > 0 && (
                         <div className="flex flex-wrap gap-1 mt-1">
                           {tagLabels.map((t) => (
