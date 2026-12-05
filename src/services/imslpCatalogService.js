@@ -123,6 +123,38 @@ export function pickImslpScoreUrl(row) {
   return listImslpScoreRefs(row)[0]?.url || null;
 }
 
+/**
+ * Abre un PDF/URL IMSLP fuera de la app (pestaña nueva del navegador).
+ * Evita que la PWA / WebView embele o navegue dentro del shell.
+ * @param {string} url
+ * @param {Event} [event]
+ * @returns {boolean}
+ */
+export function openImslpExternalUrl(url, event) {
+  if (event?.preventDefault) event.preventDefault();
+  if (event?.stopPropagation) event.stopPropagation();
+  const u = String(url || "").trim();
+  if (!u || !/^https?:\/\//i.test(u)) return false;
+  const win = window.open(u, "_blank", "noopener,noreferrer");
+  if (win) {
+    try {
+      win.opener = null;
+    } catch {
+      // ignore
+    }
+    return true;
+  }
+  // Popup bloqueado (o PWA): forzar <a target=_blank>
+  const a = document.createElement("a");
+  a.href = u;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  return true;
+}
+
 /** Primer URL YouTube usable desde Pass D (columna o audio_refs). */
 export function pickImslpYoutubeUrl(row) {
   if (row?.link_youtube && String(row.link_youtube).trim()) {
