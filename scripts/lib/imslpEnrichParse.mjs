@@ -271,7 +271,12 @@ export function imslpProseInstrToOfrn(raw) {
 
   let hp = countNamed(lower, /harps?/);
   const hasKey = /\bpiano\b|\bcelesta\b|\borgan\b|\bkeyboard/.test(lower);
-  const hasStr = /\bstrings?\b|\bstr\b/.test(lower);
+  // "Violin I / Viola / Cello / Double Bass" cuentan como cuerdas aunque
+  // no diga "strings" (p.ej. Bakalian Symphony I/II).
+  const hasStr =
+    /\bstrings?\b|\bstrs?\b|\bcuerdas\b|\bviolins?\b|\bviolas?\b|\bvioloncellos?\b|\bcellos?\b|\bdouble\s+basses?\b|\bcontrabasses?\b|\bcontrabbass[oi]\b/.test(
+      lower,
+    ) || /(?:,|;|\band\b)\s*bass(?:es)?\s*(?:,|;|\.|$)/i.test(lower);
 
   const flTotal = fl + picc + altoFl;
   const flLabel =
