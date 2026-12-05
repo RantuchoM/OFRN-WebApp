@@ -157,16 +157,19 @@ Proveer una interfaz centralizada para comparar la instrumentación técnica req
 - Filtros:
   - Selector compacto de tipo de programa (`<select>` o componente custom equivalente) alineado con el resto de filtros del módulo de Gestión.
   - Etiquetas con tipografía pequeña (`text-xs`) y mayúsculas (`uppercase`) para consistencia.
+  - Barra de filtros con `flex-wrap` (no `nowrap`) para que en móvil no se comprima el informe.
 - Acordeones:
   - Cabecera con `flex flex-col` para apilar:
     - Nombre del programa (bold).
     - Rango de fechas.
     - Zona.
+  - **Móvil / < lg (2026-12-05):** la cabecera de cada card apila verticalmente meta → matriz con scroll horizontal → acciones. En desktop (`lg+`) se mantiene el layout horizontal (meta fija + matriz + acciones).
+  - **Chips de brechas (móvil):** bajo la meta, chips `Fl +2` / `Cl -1` (naranja déficit, azul exceso) para leer el semáforo sin depender del scroll de la matriz.
   - Un icono de despliegue (`chevron`) a la derecha ayuda a indicar el estado expandido/colapsado.
   - El cuerpo se anima sutilmente en la apertura/cierre (`transition` de altura/margen).
 - Matriz:
   - Tabla responsive con:
-    - `overflow-x-auto`.
+    - `overflow-x-auto` + `touch-pan-x` / `overscroll-x-contain`.
     - `text-xs`.
     - Encabezados de columna con abreviaturas (`Fl`, `Ob`, `Cl`, etc.).
   - Fila `"Req Max"`:
@@ -174,6 +177,9 @@ Proveer una interfaz centralizada para comparar la instrumentación técnica req
   - Fila `"Conv"`:
     - Fondo neutro (`bg-white`) y uso de `font-mono` para facilitar la lectura rápida.
   - Las celdas con discrepancias en naranja sirven como **semáforo visual** inmediato.
+- **Export Excel / PDF (2026-12-05):** botones `Excel` y `PDF` en el header de Auditoría vía `src/utils/instrumentationAuditExport.js`.
+  - Excel (`Instrumentacion_<tipo>_<fecha>.xlsx`, ExcelJS + file-saver): hojas `Resumen`, `Brechas`, `Obras`, `Filtros`.
+  - PDF apaisado A4 (`Instrumentacion_<tipo>_<fecha>.pdf`, jsPDF + autoTable): cabecera con filtros, tabla de **Brechas**, luego por programa la matriz Conv/Req/Sug/Vacantes (con resaltado déficit/exceso) y desglose de obras.
 
 ## Estado Actual de Implementación
 - Panel implementado en:
@@ -187,5 +193,6 @@ Proveer una interfaz centralizada para comparar la instrumentación técnica req
     - Nueva pestaña `"Instrumentación"` en el selector de tabs del módulo de Gestión.
     - Render condicionado de `InstrumentationAudit` cuando la pestaña está activa.
 - **Modo Sandbox** (toggle Auditoría / Sandbox en el header): ver `docs/specs/instrumentacion-sandbox.md`. Vista lazy `InstrumentationSandbox.jsx` con layout 40/20/40, borrador en `instrumentacion_sandbox` + `instrumentacion_sandbox_gira`.
-- El panel respeta la línea visual existente del módulo de Gestión (uso de `Icons`, `Loader`, tarjetas blancas, tipografía compacta) y está optimizado para uso en escritorio con soporte responsive básico vía scroll horizontal en la matriz.
+- El panel respeta la línea visual existente del módulo de Gestión (uso de `Icons`, `Loader`, tarjetas blancas, tipografía compacta).
+- **Responsive (2026-12-05):** layout apilado en móvil + chips de brechas + descarga Excel; en desktop se conserva la matriz densa alineada.
 
