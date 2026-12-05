@@ -98,6 +98,24 @@ export function renderFreshStartHtml() {
       }
       #spin[hidden] { display: none; }
       #msg { margin: 0; font-size: 1.02rem; font-weight: 600; line-height: 1.45; }
+      #retry {
+        display: none;
+        margin: 1.15rem 0 0;
+        width: 100%;
+        box-sizing: border-box;
+        border: 0;
+        border-radius: 0.75rem;
+        padding: 0.7rem 1rem;
+        background: #4f46e5;
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      #retry:focus-visible {
+        outline: 2px solid #312e81;
+        outline-offset: 2px;
+      }
       main[data-busy="false"] .bar i {
         width: 100%;
         animation: none;
@@ -105,6 +123,8 @@ export function renderFreshStartHtml() {
       }
       main[data-phase="stuck"] .bar,
       main[data-phase="error"] .bar { display: none; }
+      main[data-phase="stuck"] #retry,
+      main[data-phase="error"] #retry { display: block; }
       @keyframes sweep {
         0% { transform: translateX(-130%); }
         100% { transform: translateX(340%); }
@@ -128,6 +148,7 @@ export function renderFreshStartHtml() {
         <span id="spin" aria-hidden="true"></span>
         <p id="msg" role="status" aria-live="polite">${opening}</p>
       </div>
+      <button type="button" id="retry">Reintentar</button>
     </main>
     <script>${js}</script>
   </body>

@@ -2,6 +2,7 @@ import {
   freshStartStatusBusy,
   freshStartStatusLabel,
   readFreshStartLog,
+  resetFreshStartForRetry,
   runFreshStart,
 } from "./freshStart.js";
 
@@ -9,6 +10,7 @@ const main = document.querySelector("main");
 const doneEl = document.getElementById("done");
 const msgEl = document.getElementById("msg");
 const spinEl = document.getElementById("spin");
+const retryEl = document.getElementById("retry");
 
 function paint(log) {
   const history = log.slice(0, -1);
@@ -40,6 +42,11 @@ function paint(log) {
 
 const prior = readFreshStartLog(sessionStorage);
 if (prior.length) paint(prior);
+
+retryEl?.addEventListener("click", () => {
+  resetFreshStartForRetry(sessionStorage);
+  location.reload();
+});
 
 runFreshStart({
   serviceWorker: navigator.serviceWorker,

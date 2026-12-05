@@ -3,6 +3,7 @@
  * Run: node scripts/verify-fresh-start.mjs
  */
 import {
+  FRESH_DEST_KEY,
   FRESH_OPEN_KEY,
   FRESH_START_LOG_KEY,
   FRESH_START_MAX_ATTEMPTS,
@@ -19,6 +20,7 @@ import {
   freshStartStatusLabel,
   planFreshStart,
   readFreshStartLog,
+  resetFreshStartForRetry,
   runFreshStart,
 } from "../src/utils/freshStart.js";
 import { renderFreshStartHtml } from "../src/utils/freshStartPage.js";
@@ -403,6 +405,24 @@ assert(freshStartHref("/refrescar.html") === "/refrescar.html", "el botón no se
 }
 
 {
+  const dest = JSON.stringify({ dest: "/giras", at: Date.now() });
+  const storage = memoryStorage({
+    [FRESH_START_STORAGE_KEY]: String(FRESH_START_MAX_ATTEMPTS),
+    [FRESH_START_LOG_KEY]: JSON.stringify(["check", "stuck"]),
+    [FRESH_DEST_KEY]: dest,
+  });
+  resetFreshStartForRetry(storage);
+  assert(!storage.dump()[FRESH_START_STORAGE_KEY], "reintentar limpia el tope de intentos");
+  assert(!storage.dump()[FRESH_START_LOG_KEY], "reintentar limpia el historial de pasos");
+  assert(storage.dump()[FRESH_DEST_KEY] === dest, "reintentar conserva el destino");
+  assert(
+    planFreshStart({ controlled: true, step: Number(storage.dump()[FRESH_START_STORAGE_KEY] || 0) }) ===
+      "unregister-then-reload",
+    "después de reintentar vuelve a intentar soltar el SW",
+  );
+}
+
+{
   let replaced = false;
   const status = watchStatus();
   const plan = await runFreshStart({
@@ -509,6 +529,13 @@ const html = renderFreshStartHtml();
 assert(html.includes('id="msg"'), "la página muestra el estado");
 assert(html.includes('id="done"'), "la página lista los pasos ya hechos");
 assert(html.includes('id="spin"'), "hay un giro mientras trabaja");
+assert(html.includes('id="retry"'), "hay botón de reintentar");
+assert(html.includes(">Reintentar<"), "el botón dice Reintentar");
+assert(
+  html.includes('main[data-phase="stuck"] #retry') && html.includes('main[data-phase="error"] #retry'),
+  "el botón aparece en stuck y en error",
+);
+assert(html.includes("resetFreshStartForRetry") || html.includes("ofrn:cache-reset-log"), "el reintento limpia el estado");
 assert(freshStartStatusBusy("release") === true, "soltar la versión se muestra en curso");
 assert(freshStartStatusBusy("open") === false, "abrir la app ya no gira");
 assert(

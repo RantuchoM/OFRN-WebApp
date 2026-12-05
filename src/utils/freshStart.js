@@ -405,6 +405,19 @@ function removeStep(storage) {
   }
 }
 
+/**
+ * Deja el intento y el historial en cero para volver a correr el rescate.
+ * Conserva el destino (`ofrn:fresh-dest`) si ya estaba resuelto.
+ */
+export function resetFreshStartForRetry(storage) {
+  try {
+    storage?.removeItem(FRESH_START_STORAGE_KEY);
+    storage?.removeItem(FRESH_START_LOG_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 export function readFreshStartLog(storage) {
   try {
     const raw = storage?.getItem(FRESH_START_LOG_KEY);
