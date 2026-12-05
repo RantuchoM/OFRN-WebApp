@@ -271,12 +271,10 @@ export function imslpProseInstrToOfrn(raw) {
 
   let hp = countNamed(lower, /harps?/);
   const hasKey = /\bpiano\b|\bcelesta\b|\borgan\b|\bkeyboard/.test(lower);
-  // "Violin I / Viola / Cello / Double Bass" cuentan como cuerdas aunque
-  // no diga "strings" (p.ej. Bakalian Symphony I/II).
+  // Violin/Viola o "strings" = sección de cuerdas (p.ej. Bakalian Symphony).
+  // Cello/double bass solos son frecuentes en banda → no bastan para Str.
   const hasStr =
-    /\bstrings?\b|\bstrs?\b|\bcuerdas\b|\bviolins?\b|\bviolas?\b|\bvioloncellos?\b|\bcellos?\b|\bdouble\s+basses?\b|\bcontrabasses?\b|\bcontrabbass[oi]\b/.test(
-      lower,
-    ) || /(?:,|;|\band\b)\s*bass(?:es)?\s*(?:,|;|\.|$)/i.test(lower);
+    /\bstrings?\b|\bstrs?\b|\bcuerdas\b|\bviolins?\b|\bviolas?\b/.test(lower);
 
   const flTotal = fl + picc + altoFl;
   const flLabel =
