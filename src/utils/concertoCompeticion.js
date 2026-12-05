@@ -1576,3 +1576,75 @@ async function deleteUnlinkedBlockRows(supabase, idGira, blockId, { reportDrive 
   const extras = rows.filter((row) => !owned.has(String(row.id)));
   return deleteRepertoireRows(supabase, idGira, extras, { reportDrive });
 }
+
+/** Año de la edición (nombre «… 2026» o visible_desde). */
+export function concertoEditionYear(edicion) {
+  const fromName = String(edicion?.nombre || "").match(/\b(20\d{2})\b/);
+  if (fromName) return fromName[1];
+  const raw = edicion?.visible_desde || edicion?.visible_hasta || "";
+  const fromDate = String(raw).match(/\b(20\d{2})\b/);
+  return fromDate ? fromDate[1] : "";
+}
+
+/** Texto del badge de prensa: «Ganador de Concerto Competition (2026)». */
+export function formatConcertoWinnerBadge(edicion) {
+  const year = concertoEditionYear(edicion);
+  return year
+    ? `Ganador de Concerto Competition (${year})`
+    : "Ganador de Concerto Competition";
+}
+
+/**
+ * Select anidado para leer el vínculo de ganador desde `repertorio_obras`.
+ * Requiere FK `repertorio_obras.id_concerto_participante`.
+ */
+export const REPERTORIO_OBRA_CONCERTO_GANADOR_EMBED = `
+  id_concerto_participante,
+  concerto_participantes!repertorio_obras_id_concerto_participante_fkey (
+    id,
+    concerto_instancias (
+      id,
+      concerto_ediciones ( id, nombre, visible_desde )
+    ),
+    concerto_participante_integrantes (
+      id_integrante,
+      integrantes ( id, nombre, apellido, nombre_preferencia, apellido_preferencia )
+    )
+  )
+`.replace(/\s+/g, " ").trim();
+
+/**
+ * Normaliza el embed de ganador en una fila de `repertorio_obras`.
+ * @returns {{ badge: string, solistasLabel: string, integranteIds: number[] } | null}
+ */
+export function concertoWinnerFromRepertorioObra(obraItem) {
+  const participante = obraItem?.concerto_participantes;
+  if (!participante?.id && obraItem?.id_concerto_participante == null) {
+    return null;
+  }
+  const instancia = Array.isArray(participante?.concerto_instancias)
+    ? participante.concerto_instancias[0]
+    : participante?.concerto_instancias;
+  const edicion = Array.isArray(instancia?.concerto_ediciones)
+    ? instancia.concerto_ediciones[0]
+    : instancia?.concerto_ediciones;
+  const links = Array.isArray(participante?.concerto_participante_integrantes)
+    ? participante.concerto_participante_integrantes
+    : [];
+  const integrantes = links
+    .map((link) => link?.integrantes)
+    .filter(Boolean);
+  const integranteIds = links
+    .map((link) => Number(link?.id_integrante ?? link?.integrantes?.id))
+    .filter(Number.isFinite);
+  const solistasLabel =
+    formatParticipanteNombres(integrantes) ||
+    (integranteIds.length ? "Solista" : "");
+  return {
+    badge: formatConcertoWinnerBadge(edicion),
+    solistasLabel,
+    integranteIds,
+    participanteId: participante?.id ?? obraItem?.id_concerto_participante,
+    editionYear: concertoEditionYear(edicion),
+  };
+}

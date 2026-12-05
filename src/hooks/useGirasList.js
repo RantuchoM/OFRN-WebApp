@@ -19,6 +19,7 @@ export const GIRAS_LIST_SELECT = `
     es_cobertura, cobertura_id_integrante, cobertura_nombre,
     integrantes!giras_integrantes_id_integrante_fkey(
       id, nombre, apellido, nombre_preferencia, apellido_preferencia, id_localidad,
+      condicion, nacionalidad,
       instrumentos(familia, instrumento),
       integrantes_ensambles(id_ensamble, fecha_desde, fecha_hasta)
     )

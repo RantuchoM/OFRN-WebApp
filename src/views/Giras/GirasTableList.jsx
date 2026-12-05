@@ -22,9 +22,13 @@ import GiraActionMenu from "./GiraActionMenu";
 import MyRoomingModal from "./MyRoomingModal";
 import StagePlotViewerModal from "./StagePlotViewerModal";
 import { getMyRoomingStatus } from "../../services/giraService";
+import {
+  seatingApellidoNombre,
+  withGiraGuestNationality,
+} from "../../utils/integranteDisplayName";
 
 const GRID_COLS =
-  "grid-cols-[5.25rem_6.75rem_7.25rem_minmax(7rem,11rem)_minmax(11rem,2fr)_minmax(7rem,0.7fr)_minmax(11rem,13rem)_7.5rem] items-start gap-x-3";
+  "grid-cols-[5.25rem_6.75rem_7.25rem_minmax(7rem,10rem)_minmax(10rem,1.6fr)_minmax(12rem,1.25fr)_minmax(9rem,11rem)_7.5rem] items-start gap-x-3";
 
 const iconBtnClass =
   "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-black/5 bg-white/80 shadow-sm transition-colors";
@@ -93,10 +97,8 @@ function programConcerts(gira) {
 }
 
 function personLabel(row) {
-  const apellido = row.integrantes?.apellido || "";
-  const inicial = row.integrantes?.nombre?.[0] || "";
-  const label = `${apellido}${inicial ? ` ${inicial}.` : ""}`.trim();
-  return label;
+  const label = seatingApellidoNombre(row.integrantes || row);
+  return withGiraGuestNationality(label, row);
 }
 
 function confirmedByRole(gira, rol) {
@@ -104,6 +106,22 @@ function confirmedByRole(gira, rol) {
     .filter((r) => r.rol === rol && r.estado === "confirmado")
     .map(personLabel)
     .filter(Boolean);
+}
+
+function ArtistNames({ names, emptyClassName, nameClassName }) {
+  if (!names.length) {
+    return <span className={emptyClassName}>—</span>;
+  }
+  const tip = names.join(" · ");
+  return (
+    <div className="min-w-0 space-y-0.5" title={tip}>
+      {names.map((name, index) => (
+        <div key={`${index}-${name}`} className={nameClassName}>
+          {name}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function sourceEntries(gira, ensemblesList) {
@@ -279,8 +297,14 @@ function GiraTableRow({
           : styleToken(programStyle.color, /bg-[\w-]+/, "bg-white");
 
   const concerts = useMemo(() => programConcerts(gira), [gira]);
-  const directors = confirmedByRole(gira, "director").join(" · ");
-  const soloists = confirmedByRole(gira, "solista").join(" · ");
+  const directors = useMemo(
+    () => confirmedByRole(gira, "director"),
+    [gira],
+  );
+  const soloists = useMemo(
+    () => confirmedByRole(gira, "solista"),
+    [gira],
+  );
   const sources = sourceEntries(gira, ensemblesList);
   const localities = (gira.giras_localidades || [])
     .map((row) => row.localidades?.localidad)
@@ -471,21 +495,19 @@ function GiraTableRow({
           </Line>
         </AppNavLink>
 
-        <div className="w-full min-w-0 leading-tight text-center md:text-left">
-          <Line
-            className={`text-center text-xs font-semibold md:text-left ${
-              directors ? "text-indigo-700" : "hidden text-slate-300 md:block"
-            }`}
-          >
-            {directors}
-          </Line>
-          <Line
-            className={`mt-0.5 text-center text-[11px] md:text-left ${
-              soloists ? "text-fuchsia-700" : "hidden text-slate-300 md:block"
-            }`}
-          >
-            {soloists}
-          </Line>
+        <div className="w-full min-w-0 leading-snug text-center md:text-left">
+          <ArtistNames
+            names={directors}
+            emptyClassName="hidden text-slate-300 md:block"
+            nameClassName="break-words whitespace-normal text-center text-xs font-semibold text-indigo-700 md:text-left"
+          />
+          <div className={directors.length && soloists.length ? "mt-1" : ""}>
+            <ArtistNames
+              names={soloists}
+              emptyClassName="hidden text-slate-300 md:block"
+              nameClassName="break-words whitespace-normal text-center text-[11px] font-medium text-fuchsia-700 md:text-left"
+            />
+          </div>
         </div>
         </div>
 
@@ -683,7 +705,7 @@ export default function GirasTableList({
   afterIndexContent = null,
 }) {
   return (
-    <div className="w-full min-w-0 overflow-visible rounded-xl border border-slate-200 bg-white shadow-sm md:min-w-[920px]">
+    <div className="w-full min-w-0 overflow-visible rounded-xl border border-slate-200 bg-white shadow-sm md:min-w-[1020px]">
       <div
         className={`sticky top-0 z-20 hidden border-b border-l-4 border-slate-200 border-l-transparent bg-slate-50 px-2 py-1.5 md:grid ${GRID_COLS}`}
       >
