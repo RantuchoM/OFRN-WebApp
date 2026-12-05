@@ -263,7 +263,18 @@ async function main() {
       const msg = e?.message || String(e);
       errors.push(`${row.id} ${row.imslp_page_title}: ${msg}`);
       console.warn(`[fail] ${row.imslp_page_title}: ${msg}`);
-      // Marca intento fallido para no bloquear reanudación eterna si --force no; dejamos enriched_at null
+      // Páginas inexistentes / irrecuperables: marcar enriched_at para no reintentar en cada resume
+      if (/doesn't exist|missing|wikitext vacío/i.test(msg)) {
+        const now = new Date().toISOString();
+        await supabase
+          .from("imslp_catalog")
+          .update({
+            enriched_at: now,
+            updated_at: now,
+            instrumentation_raw: `ENRICH_FAIL: ${msg}`.slice(0, 500),
+          })
+          .eq("id", row.id);
+      }
     }
 
     if (progressMail && n % reportEvery === 0) {
