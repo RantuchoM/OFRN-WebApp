@@ -15,6 +15,7 @@ import {
   IconInfo,
   IconRefresh,
   IconMusic,
+  IconDownload,
 } from "../../components/ui/Icons";
 import {
   countsTowardInstrumentationConvoked,
@@ -59,6 +60,7 @@ import {
 import {
   normalizeStringsComposition,
 } from "../../utils/organicoConvocado";
+import { exportInstrumentationAuditExcel } from "../../utils/instrumentationAuditExport";
 
 const InstrumentationSandbox = lazy(
   () => import("./InstrumentationSandbox"),
@@ -85,19 +87,20 @@ const AUDIT_GRID_COLUMNS = INSTRUMENT_COLUMNS.filter((c) => c.id !== "Tim");
 const AUDIT_SUMMARY_COLUMNS = [...AUDIT_GRID_COLUMNS, { id: "Str", label: "Str" }];
 const STRING_INSTR_IDS = new Set(["01", "02", "03", "04"]);
 
-/** Ancho fijo de la columna de etiquetas del resumen (Conv / Req Max / …). */
+/** Ancho fijo de la columna de etiquetas del resumen (Conv / Req Max / …). Sticky en scroll horizontal móvil. */
 const AUDIT_SUMMARY_ROW_LABEL_TH =
-  "w-[4.75rem] min-w-[4.75rem] max-w-[4.75rem] px-1.5 py-1 box-border text-left font-semibold align-middle";
+  "sticky left-0 z-10 bg-inherit w-[4.75rem] min-w-[4.75rem] max-w-[4.75rem] px-1.5 py-1 box-border text-left font-semibold align-middle shadow-[2px_0_0_0_rgba(226,232,240,1)]";
 /** Celdas de instrumento: ancho uniforme en toda la vista. */
 const AUDIT_SUMMARY_INST_TH_TD =
   "w-9 min-w-[2.25rem] max-w-[2.25rem] px-0.5 py-1 box-border text-center align-middle";
 
 const AUDIT_CARD_LEFT_META_CLASS =
-  "flex flex-col items-start gap-0.5 w-56 flex-none shrink-0 min-w-0";
+  "flex flex-col items-start gap-0.5 w-full min-w-0 lg:w-56 lg:flex-none lg:shrink-0";
 const AUDIT_CARD_ACTIONS_CLASS =
-  "flex flex-col items-end gap-1.5 shrink-0 w-[7.5rem] flex-none min-w-[7.5rem]";
+  "flex flex-row flex-wrap items-center justify-end gap-2 shrink-0 w-full lg:w-[7.5rem] lg:min-w-[7.5rem] lg:flex-none lg:flex-col lg:items-end lg:gap-1.5";
 
-const AUDIT_WORKS_OBRA_COL = "w-64 min-w-[16rem] max-w-[16rem]";
+const AUDIT_WORKS_OBRA_COL =
+  "w-40 min-w-[10rem] max-w-[10rem] sm:w-64 sm:min-w-[16rem] sm:max-w-[16rem]";
 const AUDIT_WORKS_INST_TH_TD =
   "w-9 min-w-[2.25rem] max-w-[2.25rem] px-0.5 py-1.5 box-border text-center align-middle";
 
@@ -106,7 +109,52 @@ const AUDIT_SUMMARY_INST_PX = 36;
 const AUDIT_SUMMARY_TABLE_MIN_PX =
   AUDIT_SUMMARY_LABEL_PX + AUDIT_SUMMARY_COLUMNS.length * AUDIT_SUMMARY_INST_PX;
 
-const AUDIT_WORKS_TABLE_MIN_PX = 256 + AUDIT_GRID_COLUMNS.length * 36;
+const AUDIT_WORKS_TABLE_MIN_PX = 160 + AUDIT_GRID_COLUMNS.length * 36;
+
+/** Chips legibles en móvil: faltantes (naranja) y excesos (azul) sin depender del scroll de la matriz. */
+function InstrumentationGapChips({ required, convoked }) {
+  const chips = [];
+  AUDIT_GRID_COLUMNS.forEach((col) => {
+    const req =
+      col.id === "Perc"
+        ? getPercComparableTotal(required || {})
+        : required?.[col.id] || 0;
+    const conv =
+      col.id === "Perc"
+        ? getPercComparableTotal(convoked || {})
+        : convoked?.[col.id] || 0;
+    const delta = req - conv;
+    if (delta === 0) return;
+    chips.push({
+      id: col.id,
+      label: delta > 0 ? `${col.label} +${delta}` : `${col.label} ${delta}`,
+      kind: delta > 0 ? "deficit" : "excess",
+    });
+  });
+  if (chips.length === 0) {
+    return (
+      <div className="lg:hidden mt-1 text-[10px] font-medium text-emerald-700">
+        Sin brechas Req/Conv
+      </div>
+    );
+  }
+  return (
+    <div className="lg:hidden mt-1.5 flex flex-wrap gap-1">
+      {chips.map((c) => (
+        <span
+          key={c.id}
+          className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+            c.kind === "deficit"
+              ? "bg-orange-500 text-white"
+              : "bg-blue-100 text-blue-800 border border-blue-300"
+          }`}
+        >
+          {c.label}
+        </span>
+      ))}
+    </div>
+  );
+}
 
 const RichTextPreview = ({ content, className = "" }) => {
   if (!content) return null;
@@ -472,8 +520,8 @@ function ProgramWorksTable({
   const works = program._worksAudit || [];
 
   return (
-    <div className="px-4 pb-4 pt-1 border-t border-slate-100">
-      <div className="border border-slate-200 rounded-lg overflow-x-auto bg-white">
+    <div className="px-3 sm:px-4 pb-4 pt-1 border-t border-slate-100">
+      <div className="border border-slate-200 rounded-lg overflow-x-auto overscroll-x-contain touch-pan-x bg-white">
         <table
           className="w-full table-fixed border-collapse text-xs"
           style={{ minWidth: AUDIT_WORKS_TABLE_MIN_PX }}
@@ -626,6 +674,7 @@ export default function InstrumentationAudit({ supabase }) {
   const [excessModal, setExcessModal] = useState(null);
   /** Misma baja que Nómina: `{ program, musician, action: 'ausente' }`. */
   const [pendingBaja, setPendingBaja] = useState(null);
+  const [exportingExcel, setExportingExcel] = useState(false);
   const notificationQueueRef = useRef(null);
 
   const navigateToRoster = (giraId) => {
@@ -1529,10 +1578,28 @@ export default function InstrumentationAudit({ supabase }) {
     [filteredPrograms],
   );
 
+  const handleExportExcel = async () => {
+    if (filteredPrograms.length === 0 || exportingExcel) return;
+    setExportingExcel(true);
+    try {
+      await exportInstrumentationAuditExcel(filteredPrograms, {
+        tipo: selectedType,
+        dateFrom,
+        dateTo,
+      });
+      toast.success("Excel de instrumentación descargado");
+    } catch (err) {
+      console.error("Error exportando instrumentación:", err);
+      toast.error("No se pudo generar el Excel de instrumentación");
+    } finally {
+      setExportingExcel(false);
+    }
+  };
+
   return (
-    <div className="flex flex-col gap-4 h-full">
-      <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-4">
-        <div className="flex flex-nowrap items-center gap-3 overflow-x-auto min-w-0">
+    <div className="flex flex-col gap-4 h-full min-w-0">
+      <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-3 sm:p-4">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
           <h3 className="text-sm font-bold text-slate-800 shrink-0">
             {viewMode === "sandbox"
               ? "Sandbox de Instrumentación"
@@ -1628,6 +1695,22 @@ export default function InstrumentationAudit({ supabase }) {
               </button>
               <button
                 type="button"
+                disabled={
+                  filteredPrograms.length === 0 || loading || exportingExcel
+                }
+                onClick={handleExportExcel}
+                className="inline-flex items-center gap-1 shrink-0 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                title="Descargar Excel del informe filtrado (Resumen, Brechas y Obras)"
+              >
+                {exportingExcel ? (
+                  <IconLoader size={12} className="animate-spin shrink-0" />
+                ) : (
+                  <IconDownload size={12} className="shrink-0" />
+                )}
+                <span>Excel</span>
+              </button>
+              <button
+                type="button"
                 disabled={!!organicoBatch || loading}
                 onClick={handleRefreshOrganicoVigentes}
                 className="inline-flex items-center gap-1 shrink-0 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
@@ -1638,19 +1721,31 @@ export default function InstrumentationAudit({ supabase }) {
                 ) : (
                   <IconRefresh size={12} className="shrink-0" />
                 )}
-                {organicoBatch && organicoBatch.total > 0
-                  ? `Recalculando ${organicoBatch.done}/${organicoBatch.total}`
-                  : "Recalcular vigentes"}
+                <span className="hidden sm:inline">
+                  {organicoBatch && organicoBatch.total > 0
+                    ? `Recalculando ${organicoBatch.done}/${organicoBatch.total}`
+                    : "Recalcular vigentes"}
+                </span>
+                <span className="sm:hidden">
+                  {organicoBatch && organicoBatch.total > 0
+                    ? `${organicoBatch.done}/${organicoBatch.total}`
+                    : "Recalc."}
+                </span>
               </button>
             </>
           )}
           {loading && (
-            <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 shrink-0 ml-auto">
+            <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 shrink-0 sm:ml-auto">
               <IconLoader className="animate-spin" size={14} />
               Cargando...
             </span>
           )}
         </div>
+        {viewMode === "audit" && (
+          <p className="mt-2 text-[10px] text-slate-500 lg:hidden">
+            En móvil: las brechas salen en chips; deslizá la matriz o descargá el Excel.
+          </p>
+        )}
       </div>
 
       {viewMode === "sandbox" ? (
@@ -1716,15 +1811,15 @@ export default function InstrumentationAudit({ supabase }) {
           return (
             <div
               key={p.id}
-              className={`rounded-xl shadow-sm overflow-hidden border ${cardClasses}`}
+              className={`rounded-xl shadow-sm overflow-hidden border min-w-0 ${cardClasses}`}
             >
               <button
                 type="button"
                 onClick={() => toggleExpanded(p.id)}
-                className="w-full flex items-stretch gap-3 px-4 py-3 hover:opacity-95 transition-opacity text-left"
+                className="w-full flex flex-col gap-3 px-3 py-3 hover:opacity-95 transition-opacity text-left sm:px-4 lg:flex-row lg:items-stretch lg:gap-3"
               >
                 <div className={AUDIT_CARD_LEFT_META_CLASS}>
-                  <span className="text-xs font-bold truncate max-w-full">
+                  <span className="text-xs font-bold break-words max-w-full">
                     {p.mes_letra
                       ? `${p.mes_letra} | ${p.nomenclador || ""}. ${
                           p.nombre_gira || ""
@@ -1753,10 +1848,14 @@ export default function InstrumentationAudit({ supabase }) {
                     sources={p._convocacionSources}
                     ensambleLabels={p._ensambleLabels}
                   />
+                  <InstrumentationGapChips
+                    required={required}
+                    convoked={convokedAll}
+                  />
                 </div>
 
-                <div className="flex-1 flex items-stretch gap-3 min-w-0">
-                  <div className="min-w-0 flex-1 border border-slate-200 rounded-lg overflow-x-auto bg-slate-50/60">
+                <div className="flex w-full min-w-0 flex-col gap-2 lg:flex-1 lg:flex-row lg:items-stretch lg:gap-3">
+                  <div className="w-full min-w-0 border border-slate-200 rounded-lg overflow-x-auto overscroll-x-contain bg-slate-50/60 -mx-0 touch-pan-x">
                     <table
                       className="w-full table-fixed border-collapse text-[10px]"
                       style={{ minWidth: AUDIT_SUMMARY_TABLE_MIN_PX }}
@@ -1764,7 +1863,7 @@ export default function InstrumentationAudit({ supabase }) {
                       <thead>
                         <tr className="bg-slate-100 text-slate-600 border-b border-slate-200">
                           <th
-                            className={`${AUDIT_SUMMARY_ROW_LABEL_TH} text-slate-600 font-semibold`}
+                            className={`${AUDIT_SUMMARY_ROW_LABEL_TH} bg-slate-100 text-slate-600 font-semibold`}
                           >
                             Resumen
                           </th>
@@ -1792,7 +1891,7 @@ export default function InstrumentationAudit({ supabase }) {
                       </thead>
                       <tbody>
                         <tr className="bg-slate-50">
-                          <td className={AUDIT_SUMMARY_ROW_LABEL_TH}>
+                          <td className={`${AUDIT_SUMMARY_ROW_LABEL_TH} bg-slate-50`}>
                             Conv
                           </td>
                           {AUDIT_SUMMARY_COLUMNS.map((col) => {
@@ -1859,7 +1958,7 @@ export default function InstrumentationAudit({ supabase }) {
                           })}
                         </tr>
                         <tr className="bg-white">
-                          <td className={AUDIT_SUMMARY_ROW_LABEL_TH}>
+                          <td className={`${AUDIT_SUMMARY_ROW_LABEL_TH} bg-white`}>
                             Req Max
                           </td>
                           {AUDIT_SUMMARY_COLUMNS.map((col) => {
@@ -1922,7 +2021,7 @@ export default function InstrumentationAudit({ supabase }) {
                           })}
                         </tr>
                         <tr className="bg-slate-50">
-                          <td className={AUDIT_SUMMARY_ROW_LABEL_TH}>
+                          <td className={`${AUDIT_SUMMARY_ROW_LABEL_TH} bg-slate-50`}>
                             Sug.
                           </td>
                           {AUDIT_SUMMARY_COLUMNS.map((col) => {
@@ -1970,7 +2069,7 @@ export default function InstrumentationAudit({ supabase }) {
                           })}
                         </tr>
                         <tr className="bg-white">
-                          <td className={AUDIT_SUMMARY_ROW_LABEL_TH}>
+                          <td className={`${AUDIT_SUMMARY_ROW_LABEL_TH} bg-white`}>
                             Vacantes
                           </td>
                           {AUDIT_SUMMARY_COLUMNS.map((col) => {
