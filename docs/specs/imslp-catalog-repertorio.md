@@ -11,7 +11,8 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 - [x] Service: `fetchImslpCatalog` + `solicitarImslpCatalogRow` (fecha_esperada null, tags sugeridos, mail archivista)
 - [x] Script sync pasada A (`scripts/sync-imslp-orchestra-catalog.mjs`)
 - [x] Pasada A ejecutada (2026-12-05): **5132** filas en `imslp_catalog`; **906** compositores nuevos; mails de progreso a `ofrn.archivo@gmail.com` cada 150; match OFRN inicial ~20; 5131/5132 con `id_compositor`
-- [ ] Pasada B: enrich (orgánico OFRN, duración, copyright fino, título programa)
+- [x] Script enrich pasada B (`scripts/enrich-imslp-catalog-pass-b.mjs`)
+- [x] Pasada B ejecutada (2026-12-05): **5132/5132** con `enriched_at`; lote reanudable `enriched_at IS NULL` (3979 en la corrida final); OK 3951 · fallos API/página 28 (marcados `ENRICH_FAIL` + `enriched_at` para no reintentar); con `instrumentacion` **4759**; con `duration_seconds` **1666**; con ediciones **3401**; NON-PD **61**. Mail **solo final** a `ofrn.archivo@gmail.com` (sin `--progress-mail`); hitos de chat cada ~150 en `/opt/cursor/artifacts/imslp-pass-b-chat-progress.log`
 - [ ] Pasada C: ranking ediciones 1–3
 - [ ] Pasada C: solistas en `instrumentacion` / orgánico — marcados aparte; **no** mezclar con sillas de orquesta (ver regla abajo)
 
@@ -39,6 +40,16 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 | Orgánico vacío | filtro de instrumentación no oculta filas sin enrich (misma heurística que Archivo); UI muestra `(pendiente enrich)` |
 | Orgánico en UI | Desktop (`lg+`): columna propia. Mobile/tablet (`<lg`): texto mono compacto bajo título/compositor (misma celda Obra) |
 
+## Reglas de producto (pasada B — enrich)
+
+| Tema | Decisión |
+|------|----------|
+| Reanudable | Solo filas con `enriched_at IS NULL` (salvo `--force`) |
+| Campos | `instrumentacion` (tutti OFRN), duración, tonalidad/opus, `titulo_programa` / `work_title` ES, copyright fino, hasta 3 ediciones |
+| Páginas rotas | Si IMSLP “doesn't exist” / wikitext vacío → `enriched_at` + `instrumentation_raw` `ENRICH_FAIL:…` (no reintentar en resume) |
+| Mail Archivo | Por defecto **solo mail final** al terminar. Intermedios: `--progress-mail`. Silencio total: `--no-mail` |
+| Chat progreso | Hitos ~cada 150 filas absolutas enriquecidas (fuera del script; log de agente) |
+
 ## Reglas de producto (pasada C — orgánico / solistas)
 
 **No contemplado antes** en esta spec ni en el parser Pass B (`imslpInstrDetailToOfrn` / `resolveInstrumentacion`): solo se traduce el shorthand tutti IMSLP → OFRN.
@@ -56,4 +67,5 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 - `src/views/Repertoire/RepertoireView.jsx` (entrada)
 - `src/utils/imslpInstrDetail.js` + `scripts/lib/imslpInstrDetail.mjs`
 - `scripts/sync-imslp-orchestra-catalog.mjs`
+- `scripts/enrich-imslp-catalog-pass-b.mjs` + `scripts/lib/imslpEnrichParse.mjs`
 - `supabase/migrations/20261205022920_imslp_catalog.sql`

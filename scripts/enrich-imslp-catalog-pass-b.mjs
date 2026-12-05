@@ -7,7 +7,7 @@
  * - copyright fino (WorkNonPD-*)
  * - hasta 3 ediciones (score/partes) candidatas
  * - Reanudable: solo filas con enriched_at IS NULL (o --force)
- * - Mail a ofrn.archivo@gmail.com cada N obras
+ * - Mail a ofrn.archivo@gmail.com: solo al final por defecto; cada N con --progress-mail
  *
  * Pasada C (no implementada aquí): solistas marcados aparte del tutti —
  * ver docs/specs/imslp-catalog-repertorio.md («Reglas de producto (pasada C — orgánico / solistas)»).
