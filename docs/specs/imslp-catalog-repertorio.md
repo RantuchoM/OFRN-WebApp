@@ -9,10 +9,21 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 - [x] Tabla `imslp_catalog` + RLS (migración `20261205022920_imslp_catalog.sql`)
 - [x] UI Repertorio: botón **IMSLP** → `ImslpCatalogView`
 - [x] Service: `fetchImslpCatalog` + `solicitarImslpCatalogRow` (fecha_esperada null, tags sugeridos, mail archivista)
-- [x] Script sync pasada A (`scripts/sync-imslp-orchestra-catalog.mjs`) — pendiente de ejecución completa
-- [ ] Pasada A: poblar catálogo (~5k) + mails de progreso
+- [x] Script sync pasada A (`scripts/sync-imslp-orchestra-catalog.mjs`)
+- [x] Pasada A ejecutada (2026-12-05): **5132** filas en `imslp_catalog`; **906** compositores nuevos; mails de progreso a `ofrn.archivo@gmail.com` cada 150; match OFRN inicial ~20; 5131/5132 con `id_compositor`
 - [ ] Pasada B: enrich (orgánico OFRN, duración, copyright fino, título programa)
 - [ ] Pasada C: ranking ediciones 1–3
+
+### Conteos pasada A (por `genre_bucket`, post-dedupe)
+
+| Bucket | n |
+|--------|---|
+| Concertante | 1722 |
+| Vocal/Choral | 916 |
+| Symphonies | 884 |
+| Miscellaneous | 620 |
+| Overtures/Suites | 591 |
+| String Orchestra | 399 |
 
 ## Reglas de producto (pasada A UI)
 
