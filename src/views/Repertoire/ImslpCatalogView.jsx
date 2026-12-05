@@ -831,7 +831,9 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                             {row.copyright_status}
                           </span>
                         ) : null}
-                        {tagLabels.map((t) => (
+                        {tagLabels
+                          .filter((t) => t !== "Sin Score")
+                          .map((t) => (
                           <span
                             key={t}
                             className="text-[9px] bg-indigo-50 text-indigo-600 px-1 rounded border border-indigo-100"
@@ -887,7 +889,15 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                           <IconFileText size={14} />
                           Score ({scores.length})
                         </button>
-                      ) : null}
+                      ) : (
+                        <span
+                          className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-lg border bg-red-50 border-red-200 text-red-700"
+                          title="Sin partitura completa en IMSLP"
+                        >
+                          <IconFileText size={14} />
+                          Sin Score
+                        </span>
+                      )}
                       <a
                         href={row.imslp_url}
                         target="_blank"
@@ -960,9 +970,12 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                         <div className="font-medium text-slate-800">
                           {displayTitle(row)}
                         </div>
-                        {tagLabels.length > 0 && (
+                        {tagLabels.filter((t) => t !== "Sin Score").length >
+                          0 && (
                           <div className="flex flex-wrap gap-1 mt-1">
-                            {tagLabels.map((t) => (
+                            {tagLabels
+                              .filter((t) => t !== "Sin Score")
+                              .map((t) => (
                               <span
                                 key={t}
                                 className="text-[9px] bg-indigo-50 text-indigo-600 px-1 rounded border border-indigo-100"
@@ -1072,7 +1085,15 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                               <IconFileText size={14} />
                               Score ({scores.length})
                             </button>
-                          ) : null}
+                          ) : (
+                            <span
+                              className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded border bg-red-50 border-red-200 text-red-700"
+                              title="Sin partitura completa en IMSLP"
+                            >
+                              <IconFileText size={14} />
+                              Sin Score
+                            </span>
+                          )}
                           <a
                             href={row.imslp_url}
                             target="_blank"
@@ -1413,7 +1434,17 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                 )}
                 {(() => {
                   const scores = listImslpScoreRefs(confirmRow);
-                  if (!scores.length) return null;
+                  if (!scores.length) {
+                    return (
+                      <span
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-800 bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5"
+                        title="Sin partitura completa en IMSLP"
+                      >
+                        <IconFileText size={13} />
+                        Sin Score
+                      </span>
+                    );
+                  }
                   if (scores.length === 1) {
                     return (
                       <a
