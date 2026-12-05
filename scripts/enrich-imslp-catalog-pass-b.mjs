@@ -13,7 +13,11 @@
  *   SUPABASE_URL=... SUPABASE_ANON_KEY=... node scripts/enrich-imslp-catalog-pass-b.mjs
  *   node scripts/enrich-imslp-catalog-pass-b.mjs --report-every=100 --delay-ms=300
  *   node scripts/enrich-imslp-catalog-pass-b.mjs --limit=20 --no-mail
+ *   node scripts/enrich-imslp-catalog-pass-b.mjs --progress-mail   # mails cada N (off por defecto)
  *   node scripts/enrich-imslp-catalog-pass-b.mjs --force
+ *
+ * Por defecto: sin mails de progreso; solo mail final a ofrn.archivo@gmail.com
+ * (salvo --no-mail).
  */
 
 import fs from "node:fs";
@@ -145,6 +149,7 @@ async function fetchPendingRows(supabase, { force, limit }) {
 
 async function main() {
   const noMail = argFlag("--no-mail");
+  const progressMail = argFlag("--progress-mail");
   const force = argFlag("--force");
   const reportEvery = Math.max(
     25,
@@ -185,7 +190,7 @@ async function main() {
     return;
   }
 
-  if (!noMail) {
+  if (!noMail && progressMail) {
     await sendProgressMail(supabase, {
       processed: 0,
       total: rows.length,
@@ -261,7 +266,7 @@ async function main() {
       // Marca intento fallido para no bloquear reanudación eterna si --force no; dejamos enriched_at null
     }
 
-    if (n % reportEvery === 0 || n === rows.length) {
+    if (progressMail && n % reportEvery === 0) {
       if (!noMail) {
         await sendProgressMail(supabase, {
           processed: n,
