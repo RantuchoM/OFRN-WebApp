@@ -3,7 +3,8 @@
  * Pasada A — Formaciones de bronces → imslp_catalog.
  *
  *   1.2.1.1  Quinteto (Hn.Tpt.Tbn.Tba) — Category:For horn, 2 trumpets, trombone, tuba
- *   2.1.1.0  Cuarteto (2 Hn, Tpt, Tbn) — Category:For 2 horns, trumpet, trombone
+ *
+ * (2.1.1.0 retirado: categoría IMSLP casi vacía / una sola ficha.)
  *
  * Filtro: ===Parts=== | ===Scores and Parts=== (como WW5).
  * No re-upserta títulos ya presentes en imslp_catalog (cualquier bucket).
@@ -11,7 +12,6 @@
  *   SUPABASE_ANON_KEY=... node scripts/sync-imslp-brass-catalog.mjs
  *   node scripts/sync-imslp-brass-catalog.mjs --no-mail --delay-ms=260
  *   node scripts/sync-imslp-brass-catalog.mjs --formation=1.2.1.1
- *   node scripts/sync-imslp-brass-catalog.mjs --formation=2.1.1.0
  */
 
 import fs from "node:fs";
@@ -38,18 +38,6 @@ export const BRASS_FORMATIONS = [
     label: "Quinteto bronces (1.2.1.1)",
     /** Solo Parts / Scores and Parts (estricto como WW5). */
     acceptAnyFile: false,
-  },
-  {
-    id: "2.1.1.0",
-    bucket: "Brass 2.1.1.0",
-    category: "Category:For 2 horns, trumpet, trombone",
-    instrumentacion: "2.1.1.0",
-    label: "Cuarteto bronces (2.1.1.0)",
-    /**
-     * Categoría casi vacía en IMSLP; la ficha existente usa headings viejos
-     * sin ===Parts===. Aceptar cualquier #fte:imslpfile.
-     */
-    acceptAnyFile: true,
   },
 ];
 
@@ -192,7 +180,7 @@ async function sendMail(supabase, extras) {
         instrumentacion: "Hn.Tpt.Tbn.Tba",
         estado: "Informe",
         observaciones: extras,
-        comentarios: "Sync formaciones bronces 1.2.1.1 / 2.1.1.0.",
+        comentarios: "Sync formación bronces 1.2.1.1.",
       },
     },
   });
@@ -379,7 +367,7 @@ async function main() {
     ? BRASS_FORMATIONS.filter((f) => f.id === only)
     : BRASS_FORMATIONS;
   if (!formations.length) {
-    console.error(`Formación desconocida: ${only}. Use 1.2.1.1 o 2.1.1.0`);
+    console.error(`Formación desconocida: ${only}. Use 1.2.1.1`);
     process.exit(1);
   }
 
@@ -460,7 +448,7 @@ async function main() {
       (r) =>
         `${r.formation} (${r.bucket}): cat ${r.candidates} → new ${r.upserted}; already ${r.skippedAlready}; noParts ${r.skippedNoParts}; fail ${r.skippedFail}; composers+${r.createdComposers}`,
     ),
-    `Siguiente: enrich Pass B --genre-bucket="Brass 1.2.1.1" / "Brass 2.1.1.0"`,
+    `Siguiente: enrich Pass B --genre-bucket="Brass 1.2.1.1"`,
     `UTC: ${new Date().toISOString()}`,
   ].join("\n");
   console.log("OK Bronces Pasada A\n" + summary);

@@ -25,19 +25,19 @@ const SLICE_TABS = [
   { id: "strings", label: "Cuerdas" },
   { id: "wind_quintet", label: "Quinteto maderas" },
   { id: "brass_1211", label: "Bronces 1.2.1.1" },
-  { id: "brass_2110", label: "Bronces 2.1.1.0" },
+  { id: "percussion", label: "Percusión" },
 ];
 
 const STRING_BUCKET = "String Orchestra";
 const WIND_QUINTET_BUCKET = "Wind Quintet";
 const BRASS_1211_BUCKET = "Brass 1.2.1.1";
-const BRASS_2110_BUCKET = "Brass 2.1.1.0";
+const PERCUSSION_BUCKET = "Percussion";
 
 const CHAMBER_BUCKETS = new Set([
   STRING_BUCKET,
   WIND_QUINTET_BUCKET,
   BRASS_1211_BUCKET,
-  BRASS_2110_BUCKET,
+  PERCUSSION_BUCKET,
 ]);
 
 const SOLO_ABBREV =
@@ -58,8 +58,8 @@ function rowMatchesSlice(row, slice) {
   if (slice === "strings") return bucket === STRING_BUCKET;
   if (slice === "wind_quintet") return bucket === WIND_QUINTET_BUCKET;
   if (slice === "brass_1211") return bucket === BRASS_1211_BUCKET;
-  if (slice === "brass_2110") return bucket === BRASS_2110_BUCKET;
-  // Orquesta: excluye slices de cámara (cuerdas, WW5, bronces)
+  if (slice === "percussion") return bucket === PERCUSSION_BUCKET;
+  // Orquesta: excluye slices de cámara (cuerdas, WW5, bronces, perc)
   return !CHAMBER_BUCKETS.has(bucket);
 }
 
@@ -409,19 +409,21 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                 ? "Aún no hay obras de quinteto de maderas en el catálogo."
                 : slice === "brass_1211"
                   ? "Aún no hay obras de bronces 1.2.1.1 (quinteto) en el catálogo."
-                  : slice === "brass_2110"
-                    ? "Aún no hay obras de bronces 2.1.1.0 en el catálogo."
+                  : slice === "percussion"
+                    ? "Aún no hay dúos/tríos de percusión en el catálogo."
                     : slice === "strings"
                       ? "No hay obras de orquesta de cuerdas en este catálogo."
                       : "El catálogo orquestal está vacío."}
             </p>
             {(slice === "wind_quintet" ||
               slice === "brass_1211" ||
-              slice === "brass_2110") && (
+              slice === "percussion") && (
               <p className="text-xs text-slate-400">
                 {slice === "wind_quintet"
                   ? "Corre `sync-imslp-wind-quintet-catalog.mjs` (pasada A) y luego enrich B/C."
-                  : "Corre `sync-imslp-brass-catalog.mjs` (pasada A) y luego enrich B."}
+                  : slice === "percussion"
+                    ? "Corre `sync-imslp-percussion-catalog.mjs` (pasada A) y luego enrich B."
+                    : "Corre `sync-imslp-brass-catalog.mjs` (pasada A) y luego enrich B."}
               </p>
             )}
           </div>
