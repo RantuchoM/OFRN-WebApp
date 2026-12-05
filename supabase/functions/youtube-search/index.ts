@@ -75,7 +75,8 @@ Deno.serve(async (req) => {
       }
     }
 
-    const results: SearchItem[] = items.slice(0, 3).map((i: {
+    // Hasta 5 resultados para poder preferir Score y, si no, una versión válida.
+    const results: SearchItem[] = items.slice(0, 5).map((i: {
       id?: { videoId?: string };
       snippet?: { title?: string; thumbnails?: { default?: { url?: string } } };
     }) => {

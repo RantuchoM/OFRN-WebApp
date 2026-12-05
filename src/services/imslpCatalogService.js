@@ -55,9 +55,28 @@ function buildObservaciones(row, { selectedEdition = null, selectedEditionIndex 
         .map((a) => a.label || a.fileName || a.url)
         .join(" · ")}`;
     })(),
+    (() => {
+      const scoreUrl =
+        picked?.scoreUrl ||
+        row?.score_url ||
+        null;
+      return scoreUrl ? `Score PDF: ${scoreUrl}` : null;
+    })(),
     row?.link_youtube ? `YouTube: ${row.link_youtube}` : null,
   ].filter(Boolean);
   return lines.join("\n");
+}
+
+/** URL directa al PDF del Full Score (Pass E). Preferir score_url; fallback editions. */
+export function pickImslpScoreUrl(row) {
+  const direct = String(row?.score_url || "").trim();
+  if (direct && /^https?:\/\//i.test(direct)) return direct;
+  const editions = Array.isArray(row?.editions) ? row.editions : [];
+  for (const ed of editions) {
+    const u = String(ed?.scoreUrl || "").trim();
+    if (u && /^https?:\/\//i.test(u)) return u;
+  }
+  return null;
 }
 
 /** Primer URL YouTube usable desde Pass D (columna o audio_refs). */
@@ -119,6 +138,9 @@ const IMSLP_CATALOG_SELECT = `
   audio_refs,
   link_youtube,
   audio_enriched_at,
+  score_url,
+  score_file_name,
+  score_enriched_at,
   id_compositor,
   id_pais,
   nationality_raw,
