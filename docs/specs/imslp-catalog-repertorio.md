@@ -23,6 +23,9 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 - [x] Slice bronces (`sync-imslp-brass-catalog.mjs`): solo **1.2.1.1** (`Brass 1.2.1.1`, cat `For horn, 2 trumpets, trombone, tuba`) — **68** filas, Pass B OK. **2.1.1.0 retirado** (categoría IMSLP casi vacía).
 - [x] Slice percusión (`sync-imslp-percussion-catalog.mjs`): pestaña única **Percusión** = dúos (`For 2 percussion`) + tríos (`For 3 percussion`); **29** únicas (17+13 − solapes); Pass B **29/29** (instr **20**, dur **22**, ed **3**).
 - [x] Slice **Vientos** (`sync-imslp-winds-catalog.mjs`): `genre_bucket=Winds` desde `For wind band` + `For wind ensemble`; filtro Parts / Scores and Parts; percusión permitida. Pestaña UI también incluye residuales orquestales enrichados **sin `Str`** con algún viento (no se quitan de Orquesta).
+- [x] Vientos Pass A (2026-12-05): band **1234** → **753** new (noParts 468); ensemble **210** → **126** new (noParts 77); total bucket **879**; compositores+254. Paginación IMSLP: `continue.categorymembers.cmcontinue`.
+- [x] Vientos Pass B (`--genre-bucket=Winds`): **879/879** ok; instr **365**; dur **355**; ediciones **851**; NON-PD **29**.
+- [x] Pass C corrida offline post-Vientos (catálogo completo); mail Archivo con cantidades A/B/C (`ofrn.archivo@gmail.com`).
 
 ### Conteos pasada A (por `genre_bucket`, post-dedupe)
 
