@@ -420,6 +420,27 @@ export function giraKindLabel(pesos) {
   return "En casa";
 }
 
+/**
+ * Sufijo del encabezado «Giras convocadas»: `(m locales, n fuera de casa, p mixtas)`.
+ * Solo incluye tramos con valor &gt; 0. `fmt` formatea el número (p. ej. `formatServicioNumber`).
+ */
+export function formatGirasConvocadasExtra(
+  { girasEnCasa = 0, girasFueraDeCasa = 0, girasMixtas = 0 } = {},
+  fmt = (n) => String(n),
+) {
+  const bits = [];
+  if (Number(girasEnCasa) > 0) {
+    bits.push(`${fmt(girasEnCasa)} locales`);
+  }
+  if (Number(girasFueraDeCasa) > 0) {
+    bits.push(`${fmt(girasFueraDeCasa)} fuera de casa`);
+  }
+  if (Number(girasMixtas) > 0) {
+    bits.push(`${fmt(girasMixtas)} mixtas`);
+  }
+  return bits.length ? `(${bits.join(", ")})` : "";
+}
+
 /** True si la gira aporta PCV (fuera plena o mixta con tramos ajenos). */
 export function giraHasAwayPcv(pesos) {
   return (
@@ -808,6 +829,15 @@ export function buildEnsambleServiciosReport({
     storedCfNames,
     storedCfName: storedCfNames.join(", ") || null,
     giras: sortPrograms(giras),
+    girasEnCasa: giras.reduce((acc, row) => {
+      const n =
+        row?.pesoEnCasa == null
+          ? row?.fueraDeCasa
+            ? 0
+            : 1
+          : Number(row.pesoEnCasa) || 0;
+      return acc + n;
+    }, 0),
     girasFueraDeCasa: giras.reduce(
       (acc, row) => acc + (Number(row.pesoFuera) || 0),
       0,

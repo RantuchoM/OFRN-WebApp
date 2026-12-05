@@ -30,6 +30,26 @@ export function shouldSuggestExtendToNextYear(filterDateEnd, d = new Date()) {
 }
 
 /**
+ * ¿Mostrar el resumen anual del año `year`?
+ * El «hasta» del filtro ya alcanzó el 31/12 de ese año y el «desde» no queda
+ * enteramente después (p. ej. preset «Próximo año» no muestra el resumen del año en curso).
+ */
+export function shouldShowYearSummaryForYear(
+  year,
+  filterDateStart,
+  filterDateEnd,
+) {
+  const y = Number(year);
+  if (!Number.isFinite(y)) return false;
+  const yearEnd = `${y}-12-31`;
+  const end = normalizeIsoDate(filterDateEnd);
+  if (!end || end < yearEnd) return false;
+  const start = normalizeIsoDate(filterDateStart);
+  if (start && start > yearEnd) return false;
+  return true;
+}
+
+/**
  * Índice del último programa del año calendario en un listado ya ordenado
  * (por fecha efectiva / próximo concierto). -1 si no hay ninguno.
  */

@@ -11,7 +11,10 @@ import {
   toServiciosPdfText,
 } from "./serviciosPdf";
 import { formatServicioNumber } from "./serviciosCantidad";
-import { summarizeEnsambleServiciosReport } from "./serviciosEnsambleReport";
+import {
+  formatGirasConvocadasExtra,
+  summarizeEnsambleServiciosReport,
+} from "./serviciosEnsambleReport";
 import {
   applySessionResolvedToEnsambleRows,
   partitionConflictoEnsayos,
@@ -197,19 +200,16 @@ export function buildEnsambleServiciosPdfTables(
     giras: {
       title: "Giras convocadas (Sinfónico y Camerata Filarmónica)",
       count: report.giras.length,
-      fueraDeCasaLabel: (() => {
-        if (!report.giras?.length) return "";
-        const bits = [];
-        if (Number(report.girasFueraDeCasa) > 0) {
-          bits.push(
-            `${formatServicioNumber(report.girasFueraDeCasa)} fuera de casa`,
-          );
-        }
-        if (Number(report.girasMixtas) > 0) {
-          bits.push(`${formatServicioNumber(report.girasMixtas)} mixtas`);
-        }
-        return bits.length ? `(${bits.join(", ")})` : "";
-      })(),
+      fueraDeCasaLabel: report.giras?.length
+        ? formatGirasConvocadasExtra(
+            {
+              girasEnCasa: report.girasEnCasa,
+              girasFueraDeCasa: report.girasFueraDeCasa,
+              girasMixtas: report.girasMixtas,
+            },
+            formatServicioNumber,
+          )
+        : "",
       empty: "Ninguna gira Sinfónico/CF lo convoca en este rango.",
       rows: (report.giras || []).map((row) => {
         const name = stripHtml(row.label) || `Programa ${row.id}`;
@@ -264,7 +264,7 @@ export function buildEnsambleServiciosPdfTables(
       title: "Ensayos de ensamble",
       count: report.ensayosNeto ?? report.ensayosTotal ?? 0,
       pendingExtra: pendingRows.length
-        ? `${pendingRows.length} en conflicto`
+        ? `(${pendingRows.length} en conflicto)`
         : "",
       empty: "No hay ensayos de este ensamble en el rango.",
       noneConflict: `${report.ensayosNeto ?? report.ensayosTotal ?? 0} ensayo${

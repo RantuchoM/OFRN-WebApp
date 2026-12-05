@@ -13,6 +13,7 @@ import {
   countProgramsByTypeSplit,
   currentYearBounds,
   isProgramBorrador,
+  yearBounds,
 } from "../utils/girasYearSummary";
 import { fetchVisibleProgramIds } from "./useGirasList";
 
@@ -231,9 +232,20 @@ export function girasYearSummaryQueryKey({
 
 export function useGirasYearSummary(
   supabase,
-  { user, isGuest, isDifusion, allPrograms = false, enabled = true } = {},
+  {
+    user,
+    isGuest,
+    isDifusion,
+    allPrograms = false,
+    enabled = true,
+    year: yearOpt,
+  } = {},
 ) {
-  const { year, desde, hasta } = currentYearBounds();
+  const bounds =
+    yearOpt != null && Number.isFinite(Number(yearOpt))
+      ? yearBounds(yearOpt)
+      : currentYearBounds();
+  const { year, desde, hasta } = bounds;
 
   const query = useQuery({
     queryKey: girasYearSummaryQueryKey({

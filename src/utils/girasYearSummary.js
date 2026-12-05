@@ -14,13 +14,19 @@ export function isProgramExcludedFromReports(program) {
   return programaExcluidoDeReportes(program);
 }
 
-export function currentYearBounds(d = new Date()) {
-  const year = d.getFullYear();
+/** Límites de calendario para un año concreto (zona local, YYYY-MM-DD). */
+export function yearBounds(year) {
+  const y = Number(year);
+  const safe = Number.isFinite(y) ? y : new Date().getFullYear();
   return {
-    year,
-    desde: `${year}-01-01`,
-    hasta: `${year}-12-31`,
+    year: safe,
+    desde: `${safe}-01-01`,
+    hasta: `${safe}-12-31`,
   };
+}
+
+export function currentYearBounds(d = new Date()) {
+  return yearBounds(d.getFullYear());
 }
 
 /**

@@ -56,6 +56,7 @@ import {
   endOfNextYearLocal,
   indexOfLastProgramInCalendarYear,
   programOverlapsDateRange,
+  shouldShowYearSummaryForYear,
   shouldSuggestExtendToNextYear,
   toLocalDateString,
 } from "../../utils/giraDateRange";
@@ -299,7 +300,21 @@ export default function GirasView({ supabase, trigger = 0 }) {
     [coordinatedEnsembles],
   );
 
-  const showYearSummary = filterDateEnd >= endOfCurrentYearLocal();
+  const summaryCalendarYear = Number(today.slice(0, 4));
+  const summaryNextCalendarYear = summaryCalendarYear + 1;
+  const showCurrentYearSummary = shouldShowYearSummaryForYear(
+    summaryCalendarYear,
+    filterDateStart,
+    filterDateEnd,
+  );
+  const showNextYearSummary = shouldShowYearSummaryForYear(
+    summaryNextCalendarYear,
+    filterDateStart,
+    filterDateEnd,
+  );
+  /** Con ambos años visibles, el resumen del año en curso va al separador (fin de año). */
+  const currentYearSummaryAtBoundary =
+    showCurrentYearSummary && showNextYearSummary;
 
   const {
     giras: girasFromQuery,
@@ -337,26 +352,55 @@ export default function GirasView({ supabase, trigger = 0 }) {
     isGuest,
     isDifusion,
     allPrograms: Boolean(isEditor || isAdmin),
-    enabled: Boolean(user) && mode === "LIST" && showYearSummary,
+    year: summaryCalendarYear,
+    enabled: Boolean(user) && mode === "LIST" && showCurrentYearSummary,
   });
 
-  const visibleDraftProgramCounts = useMemo(() => {
-    if (canSeeDraftOrchestral) return yearDraftProgramCounts;
-    const next = { ...yearDraftProgramCounts };
-    const isPureMusician =
-      !isEditor && !isManagement && coordinatedEnsembles.size === 0;
-    for (const tipo of MUSICIAN_EXCLUDED_DRAFT_PROGRAM_TYPES) {
-      if (tipo === "Comisión" && !isPureMusician) continue;
-      delete next[tipo];
-    }
-    return next;
-  }, [
-    yearDraftProgramCounts,
-    canSeeDraftOrchestral,
-    isEditor,
-    isManagement,
-    coordinatedEnsembles.size,
-  ]);
+  const {
+    year: nextSummaryYear,
+    programCounts: nextYearProgramCounts,
+    draftProgramCounts: nextYearDraftProgramCounts,
+    ensayosConvocados: nextYearEnsayosConvocados,
+    ensayosBorrador: nextYearEnsayosBorrador,
+    isLoading: nextYearSummaryLoading,
+  } = useGirasYearSummary(supabase, {
+    user,
+    isGuest,
+    isDifusion,
+    allPrograms: Boolean(isEditor || isAdmin),
+    year: summaryNextCalendarYear,
+    enabled: Boolean(user) && mode === "LIST" && showNextYearSummary,
+  });
+
+  const filterVisibleDraftCounts = useCallback(
+    (draftCounts) => {
+      if (canSeeDraftOrchestral) return draftCounts;
+      const next = { ...draftCounts };
+      const isPureMusician =
+        !isEditor && !isManagement && coordinatedEnsembles.size === 0;
+      for (const tipo of MUSICIAN_EXCLUDED_DRAFT_PROGRAM_TYPES) {
+        if (tipo === "Comisión" && !isPureMusician) continue;
+        delete next[tipo];
+      }
+      return next;
+    },
+    [
+      canSeeDraftOrchestral,
+      isEditor,
+      isManagement,
+      coordinatedEnsembles.size,
+    ],
+  );
+
+  const visibleDraftProgramCounts = useMemo(
+    () => filterVisibleDraftCounts(yearDraftProgramCounts),
+    [filterVisibleDraftCounts, yearDraftProgramCounts],
+  );
+
+  const visibleNextDraftProgramCounts = useMemo(
+    () => filterVisibleDraftCounts(nextYearDraftProgramCounts),
+    [filterVisibleDraftCounts, nextYearDraftProgramCounts],
+  );
 
   const fetchGiras = useCallback(async () => {
     await refetchGiras();
@@ -1496,19 +1540,44 @@ export default function GirasView({ supabase, trigger = 0 }) {
     canSeeCanceladas,
   ]);
 
+  const needsYearBoundarySlot =
+    showNextYearSuggestion || currentYearSummaryAtBoundary;
+
   const lastCurrentYearProgramIndex = useMemo(() => {
-    if (!showNextYearSuggestion) return -1;
+    if (!needsYearBoundarySlot) return -1;
     return indexOfLastProgramInCalendarYear(
       filteredGiras,
-      Number(today.slice(0, 4)),
+      summaryCalendarYear,
       listReferenceDate,
     );
   }, [
-    showNextYearSuggestion,
+    needsYearBoundarySlot,
     filteredGiras,
-    today,
+    summaryCalendarYear,
     listReferenceDate,
   ]);
+
+  const currentYearSummaryBar = showCurrentYearSummary ? (
+    <GirasYearSummaryBar
+      year={summaryYear}
+      programCounts={yearProgramCounts}
+      draftProgramCounts={visibleDraftProgramCounts}
+      ensayosConvocados={yearEnsayosConvocados}
+      ensayosBorrador={yearEnsayosBorrador}
+      isLoading={yearSummaryLoading}
+    />
+  ) : null;
+
+  const nextYearSummaryBar = showNextYearSummary ? (
+    <GirasYearSummaryBar
+      year={nextSummaryYear}
+      programCounts={nextYearProgramCounts}
+      draftProgramCounts={visibleNextDraftProgramCounts}
+      ensayosConvocados={nextYearEnsayosConvocados}
+      ensayosBorrador={nextYearEnsayosBorrador}
+      isLoading={nextYearSummaryLoading}
+    />
+  ) : null;
 
   const nextYearSuggestionButton = showNextYearSuggestion ? (
     <button
@@ -1522,6 +1591,20 @@ export default function GirasView({ supabase, trigger = 0 }) {
       <IconChevronRight size={16} className="shrink-0 opacity-70" />
     </button>
   ) : null;
+
+  /** Separador fin de año en curso: botón «próximo año» o resumen 20XX si ya se extendió. */
+  const yearBoundaryContent = showNextYearSuggestion
+    ? nextYearSuggestionButton
+    : currentYearSummaryAtBoundary
+      ? currentYearSummaryBar
+      : null;
+
+  /** Pie del listado: resumen del año siguiente, o del año en curso si no hay dual. */
+  const listFooterSummary = showNextYearSummary
+    ? nextYearSummaryBar
+    : showCurrentYearSummary && !currentYearSummaryAtBoundary
+      ? currentYearSummaryBar
+      : null;
 
   const toggleFilterType = (type) =>
     setFilterType((prev) => {
@@ -2212,7 +2295,10 @@ export default function GirasView({ supabase, trigger = 0 }) {
             {filteredGiras.length === 0 &&
               !loading &&
               !isAdding &&
-              nextYearSuggestionButton}
+              yearBoundaryContent}
+            {filteredGiras.length > 0 &&
+              lastCurrentYearProgramIndex < 0 &&
+              yearBoundaryContent}
             {filteredGiras.length > 0 &&
               (listLayout === "table" ? (
                 <GirasTableList
@@ -2243,7 +2329,7 @@ export default function GirasView({ supabase, trigger = 0 }) {
                   }
                   afterIndexContent={
                     lastCurrentYearProgramIndex >= 0
-                      ? nextYearSuggestionButton
+                      ? yearBoundaryContent
                       : null
                   }
                 />
@@ -2252,13 +2338,10 @@ export default function GirasView({ supabase, trigger = 0 }) {
                   <React.Fragment key={gira.id}>
                     {renderGiraCard(gira)}
                     {index === lastCurrentYearProgramIndex &&
-                      nextYearSuggestionButton}
+                      yearBoundaryContent}
                   </React.Fragment>
                 ))
               ))}
-            {filteredGiras.length > 0 &&
-              lastCurrentYearProgramIndex < 0 &&
-              nextYearSuggestionButton}
             {editingId && (
               <ProgramEditModal>
                 {renderInlineGiraForm(
@@ -2271,16 +2354,7 @@ export default function GirasView({ supabase, trigger = 0 }) {
                 )}
               </ProgramEditModal>
             )}
-            {showYearSummary && (
-              <GirasYearSummaryBar
-                year={summaryYear}
-                programCounts={yearProgramCounts}
-                draftProgramCounts={visibleDraftProgramCounts}
-                ensayosConvocados={yearEnsayosConvocados}
-                ensayosBorrador={yearEnsayosBorrador}
-                isLoading={yearSummaryLoading}
-              />
-            )}
+            {listFooterSummary}
           </div>
         )}
       </div>
