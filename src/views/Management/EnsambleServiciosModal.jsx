@@ -18,7 +18,6 @@ import {
   formatEventDurationLabel,
   formatServicioNumber,
 } from "../../utils/serviciosCantidad";
-import { formatGirasConvocadasExtra } from "../../utils/serviciosEnsambleReport";
 import { downloadEnsambleServiciosPdf } from "../../utils/serviciosEnsamblePdf";
 import ConflictoEnsayoActions, {
   ConflictoEnsayoLayout,
@@ -530,36 +529,46 @@ export default function EnsambleServiciosModal({
             </p>
           ) : (
             <>
-              <Section
-                title="Giras convocadas (Sinfónico y Camerata Filarmónica)"
-                count={report.giras.length}
-                extra={
-                  report.giras.length
-                    ? formatGirasConvocadasExtra(
-                        {
-                          girasEnCasa: report.girasEnCasa,
-                          girasFueraDeCasa: report.girasFueraDeCasa,
-                          girasMixtas: report.girasMixtas,
-                        },
-                        formatServicioNumber,
-                      )
-                    : ""
-                }
-                empty="Ninguna gira Sinfónico/CF lo convoca en este rango."
-              >
-                <div className="[&>*+*]:mt-1.5 [&>*+*]:border-t [&>*+*]:border-slate-200 [&>*+*]:pt-1.5">
-                  {report.giras.map((row) => (
-                    <ProgramRow
-                      key={`g-${row.id}`}
-                      row={row}
-                      bordered={false}
-                      showServicios
-                      showZona
-                      homeLocalidad={report.ensambleLocalidad}
-                    />
-                  ))}
-                </div>
-              </Section>
+              <section className="overflow-hidden rounded-lg border border-slate-200">
+                <h4 className="flex flex-wrap items-center gap-x-2 bg-slate-50 px-3 py-1.5 text-sm font-bold text-slate-800">
+                  Giras convocadas (Sinfónico y Camerata Filarmónica)
+                  <SectionCount>{report.giras.length}</SectionCount>
+                  {report.giras.length ? (
+                    <span className="text-xs font-medium text-emerald-700">
+                      ({formatServicioNumber(report.girasEnCasa || 0)} locales)
+                    </span>
+                  ) : null}
+                  {report.giras.length && Number(report.girasFueraDeCasa) > 0 ? (
+                    <span className="text-xs font-medium text-orange-800">
+                      ({formatServicioNumber(report.girasFueraDeCasa)} fuera de
+                      casa)
+                    </span>
+                  ) : null}
+                  {report.giras.length && Number(report.girasMixtas) > 0 ? (
+                    <span className="text-xs font-medium text-amber-800">
+                      ({formatServicioNumber(report.girasMixtas)} mixtas)
+                    </span>
+                  ) : null}
+                </h4>
+                {report.giras.length === 0 ? (
+                  <p className="px-3 py-4 text-xs text-slate-400">
+                    Ninguna gira Sinfónico/CF lo convoca en este rango.
+                  </p>
+                ) : (
+                  <div className="[&>*+*]:mt-1.5 [&>*+*]:border-t [&>*+*]:border-slate-200 [&>*+*]:pt-1.5">
+                    {report.giras.map((row) => (
+                      <ProgramRow
+                        key={`g-${row.id}`}
+                        row={row}
+                        bordered={false}
+                        showServicios
+                        showZona
+                        homeLocalidad={report.ensambleLocalidad}
+                      />
+                    ))}
+                  </div>
+                )}
+              </section>
 
               <Section
                 title="Programas y conciertos de ensamble"
