@@ -18,6 +18,7 @@ import {
   formatEventDurationLabel,
   formatServicioNumber,
 } from "../../utils/serviciosCantidad";
+import { giraRowKind } from "../../utils/serviciosEnsambleReport";
 import { downloadEnsambleServiciosPdf } from "../../utils/serviciosEnsamblePdf";
 import ConflictoEnsayoActions, {
   ConflictoEnsayoLayout,
@@ -100,11 +101,10 @@ function fueraDeCasaTitle(row, homeName) {
 }
 
 function fueraDeCasaBadge(row) {
-  if ((Number(row.pesoMixta) || 0) >= 1 || row.kind === "mixta") return "Mixta";
-  if ((Number(row.pesoFuera) || 0) >= 1 || row.fueraDeCasa) {
-    return "Fuera de casa";
-  }
-  return "";
+  const kind = giraRowKind(row);
+  if (kind === "mixta") return "Mixta";
+  if (kind === "fuera") return "Fuera de casa";
+  return "Local";
 }
 
 function ProgramRow({
@@ -117,6 +117,13 @@ function ProgramRow({
 }) {
   const style = getProgramStyle(row.tipo);
   const serviciosListos = showServicios && row.servicios != null;
+  const kindBadge = showChips ? fueraDeCasaBadge(row) : "";
+  const kindBadgeClass =
+    kindBadge === "Local"
+      ? "rounded border border-emerald-200 bg-emerald-50 px-1.5 py-px text-[10px] font-bold text-emerald-800"
+      : kindBadge === "Mixta"
+        ? "rounded border border-amber-200 bg-amber-50 px-1.5 py-px text-[10px] font-bold text-amber-900"
+        : "rounded border border-orange-200 bg-orange-50 px-1.5 py-px text-[10px] font-bold text-orange-800";
   return (
     <div
       className={`flex flex-col gap-1.5 px-3 py-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3 ${
@@ -162,12 +169,16 @@ function ProgramRow({
             </span>
           ) : null}
           <ViaBadge via={row.via} familias={row.familias} cfNames={row.cfNames} />
-          {fueraDeCasaBadge(row) ? (
+          {kindBadge ? (
             <span
-              className="rounded border border-orange-200 bg-orange-50 px-1.5 py-px text-[10px] font-bold text-orange-800"
-              title={fueraDeCasaTitle(row, homeLocalidad)}
+              className={kindBadgeClass}
+              title={
+                kindBadge === "Local"
+                  ? `Gira local. ${fueraDeCasaTitle(row, homeLocalidad)}`
+                  : fueraDeCasaTitle(row, homeLocalidad)
+              }
             >
-              {fueraDeCasaBadge(row)}
+              {kindBadge}
             </span>
           ) : null}
         </div>

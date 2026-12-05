@@ -13,6 +13,7 @@ import {
 import { formatServicioNumber } from "./serviciosCantidad";
 import {
   formatGirasConvocadasExtra,
+  giraRowKind,
   summarizeEnsambleServiciosReport,
 } from "./serviciosEnsambleReport";
 import {
@@ -221,12 +222,13 @@ export function buildEnsambleServiciosPdfTables(
             : row.serviciosModo === "promedio"
               ? ` (${formatServicioNumber(row.servicios)} promedio)`
               : ` (${formatServicioNumber(row.servicios)})`;
+        const kind = giraRowKind(row);
         const kindTxt =
-          (Number(row.pesoMixta) || 0) >= 1 || row.kind === "mixta"
+          kind === "mixta"
             ? "Mixta"
-            : (Number(row.pesoFuera) || 0) >= 1 || row.fueraDeCasa
+            : kind === "fuera"
               ? "Fuera de casa"
-              : "";
+              : "Local";
         return {
           label: `${titled}${servicioTxt}`,
           fechas: fechasProgramLabel(row),

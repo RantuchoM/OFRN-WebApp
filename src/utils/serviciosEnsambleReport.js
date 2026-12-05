@@ -206,12 +206,25 @@ function sortEvents(rows) {
   });
 }
 
+/** Comparación estable de IDs de localidad (number / string / bigint). */
+export function sameLocalidadId(a, b) {
+  if (a == null || b == null || a === "" || b === "") return false;
+  return String(a) === String(b);
+}
+
+function localidadIdFromRow(row) {
+  const raw = row?.id_localidad ?? row?.localidades?.id;
+  if (raw == null || raw === "") return null;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
 /** IDs de sede de la gira (`giras_localidades`). */
 export function programLocalidadIds(program) {
   const ids = [];
   for (const row of program?.giras_localidades || []) {
-    const id = Number(row?.id_localidad ?? row?.localidades?.id);
-    if (Number.isFinite(id) && id > 0) ids.push(id);
+    const id = localidadIdFromRow(row);
+    if (id != null) ids.push(id);
   }
   return [...new Set(ids)];
 }
@@ -225,6 +238,14 @@ export function programLocalidadLabels(program) {
   return names;
 }
 
+/** Localidad sede del ensamble (`id_localidad` o embed `localidades`). */
+export function ensambleHomeLocalidadId(ensamble) {
+  const raw = ensamble?.id_localidad ?? ensamble?.localidades?.id;
+  if (raw == null || raw === "") return null;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
 /**
  * Fuera de casa: la sede de la gira no incluye la localidad del ensamble
  * (`ensambles.id_localidad`). Si la gira visita esa localidad, está en casa.
@@ -232,18 +253,18 @@ export function programLocalidadLabels(program) {
  * Con un solo tramo, varias localidades del mismo tramo siguen esta regla.
  */
 export function isGiraFueraDeCasa(program, ensamble) {
-  const home = Number(ensamble?.id_localidad ?? ensamble?.localidades?.id);
-  if (!Number.isFinite(home) || home <= 0) return false;
+  const home = ensambleHomeLocalidadId(ensamble);
+  if (home == null) return false;
   const locs = programLocalidadIds(program);
   if (!locs.length) return false;
-  return !locs.includes(home);
+  return !locs.some((id) => sameLocalidadId(id, home));
 }
 
 function segmentLocalidadIds(segment) {
   const ids = [];
   for (const row of segment?.giras_tramo_localidades || []) {
-    const id = Number(row?.id_localidad ?? row?.localidades?.id);
-    if (Number.isFinite(id) && id > 0) ids.push(id);
+    const id = localidadIdFromRow(row);
+    if (id != null) ids.push(id);
   }
   return [...new Set(ids)];
 }
@@ -302,7 +323,7 @@ function segmentLocalidadIdsFlexible(seg) {
  * ajenas (mixta/fuera).
  */
 export function giraTramoPesos(program, ensamble) {
-  const home = Number(ensamble?.id_localidad ?? ensamble?.localidades?.id);
+  const home = ensambleHomeLocalidadId(ensamble);
   let locs = programLocalidadIds(program);
   const segs = programTramoSegments(program);
   const withLocs = segs
@@ -317,7 +338,7 @@ export function giraTramoPesos(program, ensamble) {
     const fueraSegs = [];
     let tramosFuera = 0;
     for (const { seg, ids } of withLocs) {
-      if (Number.isFinite(home) && home > 0 && ids.includes(home)) continue;
+      if (home != null && ids.some((id) => sameLocalidadId(id, home))) continue;
       tramosFuera += 1;
       fueraSegs.push({
         fecha_desde: seg?.fecha_desde || program?.fecha_desde,
@@ -338,7 +359,7 @@ export function giraTramoPesos(program, ensamble) {
     },
   ];
 
-  if (!Number.isFinite(home) || home <= 0 || !locs.length) {
+  if (home == null || !locs.length) {
     const fuera = isGiraFueraDeCasa(program, ensamble);
     return {
       kind: fuera ? "fuera" : "casa",
@@ -351,8 +372,8 @@ export function giraTramoPesos(program, ensamble) {
     };
   }
 
-  const hasLocal = locs.includes(home);
-  const awayLocs = locs.filter((id) => id !== home);
+  const hasLocal = locs.some((id) => sameLocalidadId(id, home));
+  const awayLocs = locs.filter((id) => !sameLocalidadId(id, home));
   const hasAway = awayLocs.length > 0;
 
   let kind = "casa";
@@ -418,6 +439,38 @@ export function giraKindLabel(pesos) {
     return "Fuera";
   }
   return "En casa";
+}
+
+/**
+ * Tipo de fila de gira en el informe (paridad con badges).
+ * No usar solo `fueraDeCasa`: ese flag es `giraHasAwayPcv` (fuera O mixta).
+ */
+export function giraRowKind(row) {
+  if ((Number(row?.pesoMixta) || 0) >= 1 || row?.kind === "mixta") {
+    return "mixta";
+  }
+  if ((Number(row?.pesoFuera) || 0) >= 1 || row?.kind === "fuera") {
+    return "fuera";
+  }
+  if (row?.kind === "casa") return "casa";
+  if ((Number(row?.pesoEnCasa) || 0) >= 1) return "casa";
+  // Legacy rows: fueraDeCasa true sin pesos ⇒ fuera plena.
+  if (row?.fueraDeCasa) return "fuera";
+  return "casa";
+}
+
+/** Conteos enteros casa / fuera / mixta (1 por gira), alineados al badge. */
+export function countGirasByKind(giras) {
+  let girasEnCasa = 0;
+  let girasFueraDeCasa = 0;
+  let girasMixtas = 0;
+  for (const row of giras || []) {
+    const kind = giraRowKind(row);
+    if (kind === "mixta") girasMixtas += 1;
+    else if (kind === "fuera") girasFueraDeCasa += 1;
+    else girasEnCasa += 1;
+  }
+  return { girasEnCasa, girasFueraDeCasa, girasMixtas };
 }
 
 /**
@@ -567,10 +620,10 @@ export function summarizeEnsambleServiciosReport(report, pendingEventIds) {
   const blocked = (id) => pending.has(Number(id));
 
   const giras = report?.giras || [];
-  const pesoEnCasa = (row) =>
-    row?.pesoEnCasa == null ? (row?.fueraDeCasa ? 0 : 1) : Number(row.pesoEnCasa) || 0;
-  const pesoFuera = (row) =>
-    row?.pesoFuera == null ? (row?.fueraDeCasa ? 1 : 0) : Number(row.pesoFuera) || 0;
+  const byKind = countGirasByKind(giras);
+  const girasEnCasa = byKind.girasEnCasa;
+  const girasFuera = byKind.girasFueraDeCasa;
+  const girasMixtas = byKind.girasMixtas;
 
   let ensayosEnsamble = 0;
   for (const evt of report?.ensayos || []) {
@@ -583,12 +636,6 @@ export function summarizeEnsambleServiciosReport(report, pendingEventIds) {
   for (const row of report?.programasPropios || []) {
     conciertosEnsamble += row?.conciertos?.length || 0;
   }
-
-  const pesoMixta = (row) => Number(row?.pesoMixta) || 0;
-
-  const girasEnCasa = giras.reduce((acc, row) => acc + pesoEnCasa(row), 0);
-  const girasFuera = giras.reduce((acc, row) => acc + pesoFuera(row), 0);
-  const girasMixtas = giras.reduce((acc, row) => acc + pesoMixta(row), 0);
 
   return {
     ensambleName: report?.ensambleName || "",
@@ -820,30 +867,14 @@ export function buildEnsambleServiciosReport({
     isRegional: isRegionalConvocatoriaEnsamble(ensamble),
     isCamerata: isCamerataEnsambleRow(ensamble),
     regionName,
-    ensambleLocalidadId: Number(ensamble?.id_localidad) || null,
+    ensambleLocalidadId: ensambleHomeLocalidadId(ensamble),
     ensambleLocalidad: String(ensamble?.localidades?.localidad || "").trim(),
     storedFamilia: storedEnsambleFamilia(ensamble),
     storedCfIds: cfIds,
     storedCfNames,
     storedCfName: storedCfNames.join(", ") || null,
     giras: sortPrograms(giras),
-    girasEnCasa: giras.reduce((acc, row) => {
-      const n =
-        row?.pesoEnCasa == null
-          ? row?.fueraDeCasa
-            ? 0
-            : 1
-          : Number(row.pesoEnCasa) || 0;
-      return acc + n;
-    }, 0),
-    girasFueraDeCasa: giras.reduce(
-      (acc, row) => acc + (Number(row.pesoFuera) || 0),
-      0,
-    ),
-    girasMixtas: giras.reduce(
-      (acc, row) => acc + (Number(row.pesoMixta) || 0),
-      0,
-    ),
+    ...countGirasByKind(giras),
     programasPropios,
     conciertosSueltos: sortEvents(conciertosSueltos),
     ensayos: sortEvents(ensayos),

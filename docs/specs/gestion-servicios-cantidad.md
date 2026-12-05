@@ -236,6 +236,7 @@ Confirmaciones Portal `z-[110]` sobre el modal `z-[100]`. No hay tabla extra: un
 | Informe de un ensamble (giras / programas / ensayos+conflicto) | Completado |
 | Ensayos de ensamble: netos + indicador `(m en conflicto)` (HTML/PDF) | Completado (2026-12-05) |
 | Giras Sinf/CF: sufijo `(m locales, …)` en encabezado (HTML/PDF) | Completado (2026-12-05) |
+| Locales: comparación `String` de IDs + `countGirasByKind` + badge Local + refresh `giras_localidades` | Completado (2026-12-05) |
 | Coordinación: Informe 2026 (ver/editar conflictos por ensamble gestionado) | Completado (2026-11-02) |
 | PDF informe de ensamble (portrait, jerarquía HTML, Helvetica) | Completado (2026-09-26) |
 | Familia/CF persistidos (`id_familia`, `ensambles_cf` N:N) en Ensambles | Completado |

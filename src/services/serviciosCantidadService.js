@@ -751,6 +751,8 @@ export async function fetchEnsambleServiciosBundle(
       ...(conflicto.events || []),
     ];
     await attachGiraTramoSegmentos(supabase, programas);
+    // Refrescar sedes: el embed del select a veces llega sin id_localidad usable.
+    await attachGiraLocalidades(supabase, programas);
     const fimba = await loadFimbaProrrateo(supabase, events, programas);
     return {
       events,
