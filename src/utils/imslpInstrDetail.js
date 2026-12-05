@@ -65,7 +65,10 @@ export function imslpInstrDetailToOfrn(raw) {
   else if (/\bhp\b|\bharp/.test(lower)) hp = 1;
 
   const hasKey = /\bkey\b|\bpno\b|\bpf\b|\bcel/.test(lower);
-  const hasStr = /\bstrs?\b|\bstrings?\b|\bcuerdas\b/.test(lower);
+  const hasStr =
+    /\bstrs?\b|\bstrings?\b|\bcuerdas\b|\bviolins?\b|\bviolas?\b|\bvioloncellos?\b|\bcellos?\b|\bdouble\s+basses?\b|\bcontrabasses?\b/.test(
+      lower,
+    );
 
   // Quitar tokens de cola para aislar madera/metal
   const core = detail

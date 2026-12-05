@@ -105,16 +105,32 @@ function windFamilyCount(instrumentacion, key) {
   return parseInt(parts[index], 10) || 0;
 }
 
+/** Evidencia de cuerdas en shorthand OFRN o prosa IMSLP (InstrDetail). */
+function rowSuggestsStrings(row) {
+  const instr = String(row?.instrumentacion || "");
+  if (/\bStr\b/i.test(instr)) return true;
+  if (/\b(?:Vn|Va|Vc|Cb)\b/.test(instr)) return true;
+  const raw = String(row?.instrumentation_raw || "").toLowerCase();
+  if (!raw) return false;
+  return (
+    /\bstrings?\b|\bstrs?\b|\bcuerdas\b|\bviolins?\b|\bviolas?\b|\bvioloncellos?\b|\bcellos?\b|\bdouble\s+basses?\b|\bcontrabasses?\b/.test(
+      raw,
+    ) || /(?:,|;|\band\b)\s*bass(?:es)?\s*(?:,|;|\.|$)/i.test(raw)
+  );
+}
+
 /**
- * Residual orquestal “solo vientos”: sin Str, con algún viento.
- * Percusión / Key / Hp están bien (no descalifican).
+ * Residual orquestal “solo vientos”: sin cuerdas, con algún viento.
+ * Percusión / Key / Hp van bien (no descalifican).
+ * No basta mirar `instrumentacion` sin `Str`: prosa con Violin/Viola/Cello
+ * (p.ej. Bakalian Symphony I/II) debe quedarse en Orquesta.
  */
 export function isOrchestralWindsOnly(row) {
   const bucket = row?.genre_bucket || "";
   if (CHAMBER_BUCKETS.has(bucket)) return false;
   const instr = String(row?.instrumentacion || "").trim();
   if (!instr) return false;
-  if (/\bStr\b/i.test(instr)) return false;
+  if (rowSuggestsStrings(row)) return false;
   return WIND_COUNT_KEYS.some((k) => windFamilyCount(instr, k) > 0);
 }
 
