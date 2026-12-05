@@ -62,7 +62,8 @@ Aparecen debajo de la fila solo cuando el botón de agenda está activo, en tipo
 - [x] Fila teñida como la tarjeta, tag de nomenclador, pin de localía, ensambles con barras e icono de repertorio.
 - [x] Conciertos indentados, visibles solo con el botón de agenda (fila o barra), sin renglón resumen.
 - [x] Orgánico leído de `programas.organico_convocado`, con refresco al guardar y por cron.
-- [x] **Prueba móvil (`< md`):** primera fila Fecha, Tipo, Zona y Ensambles. Debajo, centrados: título, subtítulo, directores encadenados y solistas encadenados (cada uno en su línea; se omite la línea si está vacía). Sin columna de orgánico y sin encabezado. El menú queda a la derecha, y debajo los íconos de repertorio y conciertos. Desde `md` la grilla de ocho columnas no cambia.
+- [x] **Prueba móvil (`< md`):** primera fila Fecha, Tipo, Zona y Ensambles. Debajo, centrados: título, subtítulo, directores y solistas. Sin columna de orgánico y sin encabezado. El menú queda a la derecha, y debajo los íconos de repertorio y conciertos. Desde `md` la grilla de ocho columnas no cambia.
+- [x] **Dir / Sol móvil (2026-12-05):** en `< md`, nombres encadenados en una línea con separador ` | ` entre directores y solistas. Color de directores con `text-fixed-indigo-700` (el `indigo` de Tailwind está remapeado al tema del programa y se confundía con la fila); solistas en `text-fuchsia-700`. En `md+` siguen en bloques apilados bajo el encabezado Directores/Solistas.
 - [x] Tags de cobertura personal (`mi_cobertura`) alineados con tarjetas.
 - [x] Filtro por ensamble convocado (directo / familia / CF) en el listado.
 - [x] Menú de tres puntos por encima del repertorio expandido (`z-40` en acciones abiertas; repertorio `z-0`).

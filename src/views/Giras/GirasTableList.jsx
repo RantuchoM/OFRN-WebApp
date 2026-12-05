@@ -124,7 +124,12 @@ function confirmedArtistsByRole(gira, rol) {
     .filter(Boolean);
 }
 
-function ArtistNames({ artists, emptyClassName, nameClassName }) {
+function ArtistNames({
+  artists,
+  emptyClassName,
+  nameClassName,
+  inline = false,
+}) {
   if (!artists.length) {
     return <span className={emptyClassName}>—</span>;
   }
@@ -133,6 +138,30 @@ function ArtistNames({ artists, emptyClassName, nameClassName }) {
       a.winner?.badge ? `${a.label} · ${a.winner.badge}` : a.label,
     )
     .join(" · ");
+  if (inline) {
+    return (
+      <span className={`min-w-0 ${nameClassName}`} title={tip}>
+        {artists.map((artist, index) => (
+          <span
+            key={`${index}-${artist.key}`}
+            className="inline-flex max-w-full items-center gap-0.5"
+          >
+            {index > 0 ? (
+              <span className="mx-0.5 opacity-50" aria-hidden>
+                ·
+              </span>
+            ) : null}
+            {artist.winner ? (
+              <IconTrophy size={11} className="shrink-0 text-amber-600" />
+            ) : null}
+            <span className="min-w-0 break-words whitespace-normal">
+              {artist.label}
+            </span>
+          </span>
+        ))}
+      </span>
+    );
+  }
   return (
     <div className="min-w-0 space-y-0.5" title={tip}>
       {artists.map((artist, index) => (
@@ -527,17 +556,45 @@ function GiraTableRow({
         </AppNavLink>
 
         <div className="w-full min-w-0 leading-snug text-center md:text-left">
-          <ArtistNames
-            artists={directors}
-            emptyClassName="hidden text-slate-300 md:block"
-            nameClassName="text-center text-xs font-semibold text-indigo-700 md:text-left"
-          />
-          <div className={directors.length && soloists.length ? "mt-1" : ""}>
+          {/* Móvil: Dir | Sol en línea; indigo del tema se remapea, usar fixed-indigo. */}
+          <div className="flex w-full min-w-0 flex-wrap items-baseline justify-center gap-x-1.5 md:hidden">
+            {directors.length > 0 ? (
+              <ArtistNames
+                artists={directors}
+                inline
+                nameClassName="text-center text-xs font-semibold text-fixed-indigo-700"
+              />
+            ) : null}
+            {directors.length > 0 && soloists.length > 0 ? (
+              <span
+                className="shrink-0 text-xs font-bold text-slate-400"
+                aria-hidden
+              >
+                |
+              </span>
+            ) : null}
+            {soloists.length > 0 ? (
+              <ArtistNames
+                artists={soloists}
+                inline
+                nameClassName="text-center text-[11px] font-medium text-fuchsia-700"
+              />
+            ) : null}
+          </div>
+          {/* Desktop: un rol por bloque (encabezado Directores / Solistas). */}
+          <div className="hidden md:block">
             <ArtistNames
-              artists={soloists}
-              emptyClassName="hidden text-slate-300 md:block"
-              nameClassName="text-center text-[11px] font-medium text-fuchsia-700 md:text-left"
+              artists={directors}
+              emptyClassName="text-slate-300"
+              nameClassName="text-left text-xs font-semibold text-fixed-indigo-700"
             />
+            <div className={directors.length && soloists.length ? "mt-1" : ""}>
+              <ArtistNames
+                artists={soloists}
+                emptyClassName="text-slate-300"
+                nameClassName="text-left text-[11px] font-medium text-fuchsia-700"
+              />
+            </div>
           </div>
           {giraHasConcertoWinner(gira) ? (
             <span
