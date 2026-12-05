@@ -194,7 +194,7 @@ async function main() {
   // Tag IMSLP
   const { data: tags } = await supabase.from("palabras_clave").select("id, tag");
   const tagByName = new Map((tags || []).map((t) => [t.tag, t.id]));
-  for (const name of ["IMSLP", "Cámara"]) {
+  for (const name of ["IMSLP", "Quinteto de maderas", "Cámara"]) {
     if (!tagByName.has(name)) {
       const { data: created, error } = await supabase
         .from("palabras_clave")
@@ -205,9 +205,11 @@ async function main() {
       tagByName.set(created.tag, created.id);
     }
   }
-  const suggested_tag_ids = [tagByName.get("IMSLP"), tagByName.get("Cámara")].filter(
-    Boolean,
-  );
+  const suggested_tag_ids = [
+    tagByName.get("IMSLP"),
+    tagByName.get("Quinteto de maderas"),
+    tagByName.get("Cámara"),
+  ].filter(Boolean);
 
   console.log("[ww5] listando categoría…");
   let titles = await fetchCategoryTitles();
