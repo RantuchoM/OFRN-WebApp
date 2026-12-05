@@ -99,6 +99,16 @@ async function imslpApi(params) {
   return res.json();
 }
 
+/** IMSLP a veces expone continue anidado (query-continue legado). */
+function nextCmContinue(data) {
+  return (
+    data?.continue?.cmcontinue ||
+    data?.continue?.categorymembers?.cmcontinue ||
+    data?.["query-continue"]?.categorymembers?.cmcontinue ||
+    null
+  );
+}
+
 async function fetchCategoryTitles(category) {
   const titles = [];
   let cont = null;
@@ -115,10 +125,10 @@ async function fetchCategoryTitles(category) {
     for (const m of data?.query?.categorymembers || []) {
       if (m.title) titles.push(m.title);
     }
-    cont = data?.continue?.cmcontinue || null;
+    cont = nextCmContinue(data);
     await sleep(200);
   } while (cont);
-  return titles;
+  return [...new Set(titles)];
 }
 
 async function parseWorkPage(pageTitle) {
