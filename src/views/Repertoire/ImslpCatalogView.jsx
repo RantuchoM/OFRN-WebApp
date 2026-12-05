@@ -12,6 +12,7 @@ import {
 } from "../../components/ui/Icons";
 import { useAuth } from "../../context/AuthContext";
 import InstrumentationFilterModal from "../../components/repertoire/InstrumentationFilterModal";
+import TagMultiSelect from "../../components/filters/TagMultiSelect";
 import {
   workMatchesInstrumentationFilter,
 } from "../../utils/instrumentation";
@@ -165,6 +166,9 @@ export default function ImslpCatalogView({ supabase, onBack }) {
   const [qComposer, setQComposer] = useState("");
   const [qPais, setQPais] = useState("");
   const [qBucket, setQBucket] = useState("");
+  const [duracionMin, setDuracionMin] = useState("");
+  const [duracionMax, setDuracionMax] = useState("");
+  const [selectedTagIds, setSelectedTagIds] = useState(() => new Set());
   const [instrFilters, setInstrFilters] = useState([]);
   const [stringsFilter, setStringsFilter] = useState("all");
   const [strictMode, setStrictMode] = useState(false);
@@ -215,7 +219,29 @@ export default function ImslpCatalogView({ supabase, onBack }) {
     return [...set].sort((a, b) => a.localeCompare(b, "es"));
   }, [sliceRows]);
 
+  const availableFilterTags = useMemo(() => {
+    const ids = new Set();
+    sliceRows.forEach((r) => {
+      (r.suggested_tag_ids || []).forEach((id) => {
+        if (id != null) ids.add(id);
+      });
+    });
+    return [...ids]
+      .map((id) => {
+        const tag = tagsById.get(id);
+        return tag ? { id, tag } : null;
+      })
+      .filter(Boolean)
+      .sort((a, b) => a.tag.localeCompare(b.tag, "es"));
+  }, [sliceRows, tagsById]);
+
   const filtered = useMemo(() => {
+    const minSec =
+      duracionMin === "" ? null : Math.max(0, Number(duracionMin) || 0) * 60;
+    const maxSec =
+      duracionMax === "" ? null : Math.max(0, Number(duracionMax) || 0) * 60;
+    const tagIds = [...selectedTagIds];
+
     return sliceRows.filter((row) => {
       if (sinSolistas && hasSoloistPrefix(row.instrumentacion)) return false;
       if (
@@ -244,6 +270,18 @@ export default function ImslpCatalogView({ supabase, onBack }) {
       if (qPais && !matchesMultiTokenSearch([paisNombre], qPais)) return false;
       if (qBucket && row.genre_bucket !== qBucket) return false;
 
+      if (minSec != null || maxSec != null) {
+        const dur = Number(row.duration_seconds);
+        if (!Number.isFinite(dur) || dur <= 0) return false;
+        if (minSec != null && dur < minSec) return false;
+        if (maxSec != null && dur > maxSec) return false;
+      }
+
+      if (tagIds.length > 0) {
+        const rowTags = new Set(row.suggested_tag_ids || []);
+        if (!tagIds.every((id) => rowTags.has(id))) return false;
+      }
+
       if (instrFilters.length > 0 || stringsFilter !== "all") {
         const fakeWork = { instrumentacion: row.instrumentacion || "" };
         if (
@@ -265,6 +303,9 @@ export default function ImslpCatalogView({ supabase, onBack }) {
     qComposer,
     qPais,
     qBucket,
+    duracionMin,
+    duracionMax,
+    selectedTagIds,
     instrFilters,
     stringsFilter,
     strictMode,
@@ -275,6 +316,19 @@ export default function ImslpCatalogView({ supabase, onBack }) {
     setQBucket("");
   }, [slice]);
 
+  // Si el slice ya no tiene un tag seleccionado, sacarlo del filtro.
+  useEffect(() => {
+    if (selectedTagIds.size === 0) return;
+    const allowed = new Set(availableFilterTags.map((t) => t.id));
+    let changed = false;
+    const next = new Set();
+    selectedTagIds.forEach((id) => {
+      if (allowed.has(id)) next.add(id);
+      else changed = true;
+    });
+    if (changed) setSelectedTagIds(next);
+  }, [availableFilterTags, selectedTagIds]);
+
   useEffect(() => {
     setPage(1);
   }, [
@@ -283,6 +337,9 @@ export default function ImslpCatalogView({ supabase, onBack }) {
     qComposer,
     qPais,
     qBucket,
+    duracionMin,
+    duracionMax,
+    selectedTagIds,
     instrFilters,
     stringsFilter,
     strictMode,
@@ -297,6 +354,8 @@ export default function ImslpCatalogView({ supabase, onBack }) {
     if (qComposer.trim()) n += 1;
     if (qPais.trim()) n += 1;
     if (qBucket) n += 1;
+    if (duracionMin !== "" || duracionMax !== "") n += 1;
+    if (selectedTagIds.size > 0) n += 1;
     if (instrFilters.length > 0 || stringsFilter !== "all") n += 1;
     if (sinSolistas) n += 1;
     return n;
@@ -305,6 +364,9 @@ export default function ImslpCatalogView({ supabase, onBack }) {
     qComposer,
     qPais,
     qBucket,
+    duracionMin,
+    duracionMax,
+    selectedTagIds,
     instrFilters,
     stringsFilter,
     sinSolistas,
@@ -328,6 +390,9 @@ export default function ImslpCatalogView({ supabase, onBack }) {
     setQComposer("");
     setQPais("");
     setQBucket("");
+    setDuracionMin("");
+    setDuracionMax("");
+    setSelectedTagIds(new Set());
     setInstrFilters([]);
     setStringsFilter("all");
     setStrictMode(false);
@@ -495,7 +560,7 @@ export default function ImslpCatalogView({ supabase, onBack }) {
         </div>
 
         {filtersExpanded && (
-          <div className="border-t border-slate-100 px-2.5 md:px-3 py-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 bg-slate-50/70">
+          <div className="border-t border-slate-100 px-2.5 md:px-3 py-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2 bg-slate-50/70">
             <label className="flex flex-col gap-1 text-[10px] font-bold uppercase text-slate-500">
               Compositor
               <input
@@ -543,6 +608,38 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                         : "Percusión dúo/trío"}
               </div>
             )}
+            <div className="flex flex-col gap-1 text-[10px] font-bold uppercase text-slate-500">
+              Duración (min)
+              <div className="flex gap-1">
+                <input
+                  type="number"
+                  min="0"
+                  inputMode="numeric"
+                  value={duracionMin}
+                  onChange={(e) => setDuracionMin(e.target.value)}
+                  className="w-full h-8 text-xs font-normal normal-case px-2 border border-slate-300 rounded-lg focus:border-indigo-500 outline-none bg-white text-center"
+                  placeholder="Min"
+                  aria-label="Duración mínima en minutos"
+                />
+                <input
+                  type="number"
+                  min="0"
+                  inputMode="numeric"
+                  value={duracionMax}
+                  onChange={(e) => setDuracionMax(e.target.value)}
+                  className="w-full h-8 text-xs font-normal normal-case px-2 border border-slate-300 rounded-lg focus:border-indigo-500 outline-none bg-white text-center"
+                  placeholder="Max"
+                  aria-label="Duración máxima en minutos"
+                />
+              </div>
+            </div>
+            <div className="min-w-0 [&_label]:mb-1 [&_label]:text-[10px] [&_label]:font-bold [&_label]:uppercase [&_label]:text-slate-500 [&_button]:h-8 [&_button]:rounded-lg [&_button]:p-1.5 [&_button]:text-xs">
+              <TagMultiSelect
+                tags={availableFilterTags}
+                selectedIds={selectedTagIds}
+                onChange={setSelectedTagIds}
+              />
+            </div>
             <div className="flex flex-col gap-1 text-[10px] font-bold uppercase text-slate-500 relative">
               Orgánico
               <button
