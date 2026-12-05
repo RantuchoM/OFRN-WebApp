@@ -8,8 +8,9 @@
  * Reanudable: youtube_searched_at IS NULL.
  *
  *   node scripts/enrich-imslp-catalog-youtube.mjs --no-mail
- *   node scripts/enrich-imslp-catalog-youtube.mjs --limit=50 --delay-ms=400
+ *   node scripts/enrich-imslp-catalog-youtube.mjs --limit=90 --delay-ms=400
  *
+ * Producción: edge `imslp-youtube-daily-cron` + pg_cron diario (~90/día).
  * Spec: docs/specs/imslp-catalog-repertorio.md
  */
 

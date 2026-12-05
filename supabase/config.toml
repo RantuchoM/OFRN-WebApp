@@ -175,3 +175,12 @@ entrypoint = "./functions/seating-jefe-marko-cron/index.ts"
 # pg_cron */15 — migración seating_jefe_marko_pendiente_cron.
 # Header: x-db-backup-cron-secret (o x-seating-jefe-marko-cron-secret).
 # Envía SEATING_CAMBIO_JEFE_RESUMEN si el lote lleva ~1h sin notificar.
+
+[functions.imslp-youtube-daily-cron]
+enabled = true
+verify_jwt = false
+import_map = "./functions/imslp-youtube-daily-cron/deno.json"
+entrypoint = "./functions/imslp-youtube-daily-cron/index.ts"
+# pg_cron 12:00 UTC (09:00 ART) — migración imslp_youtube_daily_cron.
+# Header: x-db-backup-cron-secret. Secrets: DB_BACKUP_CRON_SECRET, YOUTUBE_API_KEY.
+# Body: {"limit":90} (~100 search.list/día free). No marca youtube_searched_at en quota.
