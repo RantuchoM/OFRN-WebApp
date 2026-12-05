@@ -29,6 +29,10 @@ import { getProgramStyle, checkIsConvoked } from "../../utils/giraUtils";
 import { filterMembershipRowsForProgramDate } from "../../utils/ensembleMembership";
 import { getMyRoomingStatus } from "../../services/giraService";
 import { resolveMiCoberturaForUser } from "../../utils/coberturaGira";
+import {
+  seatingApellidoNombre,
+  withGiraGuestNationality,
+} from "../../utils/integranteDisplayName";
 
 const sliceTime = (value, fallback) => {
   if (value == null || value === "") return fallback;
@@ -366,7 +370,10 @@ export default function GiraCard({
       (r) => r.rol === "solista" && r.estado === "confirmado",
     );
     const getName = (p) =>
-      `${p.integrantes?.apellido} ${p.integrantes?.nombre?.[0] || ""}.`;
+      withGiraGuestNationality(
+        seatingApellidoNombre(p.integrantes || p),
+        p,
+      );
     const sources = gira.giras_fuentes || [];
     const ensembleMap = new Map(
       (Array.isArray(ensemblesList) ? ensemblesList : []).map((e) => [
@@ -378,23 +385,45 @@ export default function GiraCard({
     return (
       <div className="flex flex-col h-full justify-center space-y-3 text-xs">
         {directors.length > 0 && (
-          <div className="flex gap-2 items-baseline">
-            <span className="font-bold opacity-60 w-12 shrink-0 text-[10px] uppercase">
+          <div className="flex gap-2 items-start">
+            <span className="font-bold opacity-60 w-12 shrink-0 text-[10px] uppercase pt-0.5">
               Dir.
             </span>
-            <span className="font-bold truncate text-[14px]">
-              {directors.map(getName).join(", ")}
-            </span>
+            <div className="min-w-0 space-y-0.5 font-bold text-[13px] leading-snug">
+              {directors.map((p) => {
+                const label = getName(p);
+                return (
+                  <div
+                    key={p.id_integrante || label}
+                    className="break-words whitespace-normal"
+                    title={label}
+                  >
+                    {label}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
         {soloists.length > 0 && (
-          <div className="flex gap-2 items-baseline">
-            <span className="font-bold opacity-60 w-12 shrink-0 text-[10px] uppercase">
+          <div className="flex gap-2 items-start">
+            <span className="font-bold opacity-60 w-12 shrink-0 text-[10px] uppercase pt-0.5">
               Solista
             </span>
-            <span className="font-medium truncate text-[14px]">
-              {soloists.map(getName).join(", ")}
-            </span>
+            <div className="min-w-0 space-y-0.5 font-medium text-[13px] leading-snug">
+              {soloists.map((p) => {
+                const label = getName(p);
+                return (
+                  <div
+                    key={p.id_integrante || label}
+                    className="break-words whitespace-normal"
+                    title={label}
+                  >
+                    {label}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
         {sources.length > 0 && (
@@ -542,20 +571,35 @@ export default function GiraCard({
       (r) => r.rol === "solista" && r.estado === "confirmado",
     );
     const formatName = (p) =>
-      `${p.integrantes?.apellido || ""}, ${p.integrantes?.nombre || ""}`;
+      withGiraGuestNationality(
+        seatingApellidoNombre(p.integrantes || p),
+        p,
+      );
     const cleanNames = (arr) =>
-      arr.map(formatName).filter((n) => n.trim() !== ",");
+      arr
+        .map(formatName)
+        .filter((n) => n.trim() !== "," && n.trim() !== "");
+    const dirNames = cleanNames(directors);
+    const solNames = cleanNames(soloists);
     let output = [];
-    if (cleanNames(directors).length > 0)
+    if (dirNames.length > 0)
       output.push(
-        <span key="dir" className="font-semibold text-fixed-indigo-700">
-          Dir: {cleanNames(directors).join(" | ")}
+        <span
+          key="dir"
+          className="font-semibold text-fixed-indigo-700 break-words whitespace-normal"
+          title={dirNames.join(" · ")}
+        >
+          Dir: {dirNames.join(" · ")}
         </span>,
       );
-    if (cleanNames(soloists).length > 0)
+    if (solNames.length > 0)
       output.push(
-        <span key="sol" className="font-semibold text-fuchsia-700">
-          Solista/s: {cleanNames(soloists).join(" | ")}
+        <span
+          key="sol"
+          className="font-semibold text-fuchsia-700 break-words whitespace-normal"
+          title={solNames.join(" · ")}
+        >
+          Solista/s: {solNames.join(" · ")}
         </span>,
       );
     return output.length > 0 ? output : null;

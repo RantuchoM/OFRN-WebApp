@@ -24,6 +24,7 @@ import MusiciansListModal from "../../components/difusion/MusiciansListModal";
 import { repertorioObraTitleForDifusion } from "../../utils/repertorioRowDisplay";
 import { CONCERTO_BLOCK_NAME } from "../../utils/concertoCompeticion";
 import { integranteKey } from "../../utils/integranteIds";
+import { giraGuestArtistNationality } from "../../utils/integranteDisplayName";
 
 // --- UTILIDAD: RENDERER DE TEXTO RICO ---
 const RichTextPreview = ({ content, className = "" }) => {
@@ -498,7 +499,7 @@ export default function GiraDifusion({ supabase, gira, onBack }) {
         const { data: integrantes } = await supabase
           .from("integrantes")
           .select(
-            "id, nombre, apellido, link_bio, link_foto_popup, mail, email_google, id_instr, instrumentos(instrumento)",
+            "id, nombre, apellido, link_bio, link_foto_popup, mail, email_google, id_instr, condicion, nacionalidad, instrumentos(instrumento)",
           );
         setAllIntegrantes(integrantes || []);
 
@@ -507,6 +508,9 @@ export default function GiraDifusion({ supabase, gira, onBack }) {
           artistMap[i.id] = {
             link_bio: i.link_bio,
             link_foto_popup: i.link_foto_popup,
+            condicion: i.condicion || "",
+            nacionalidad:
+              i.nacionalidad != null ? String(i.nacionalidad).trim() : "",
             instrumento:
               i.instrumentos?.instrumento != null
                 ? String(i.instrumentos.instrumento).trim()
@@ -907,6 +911,18 @@ export default function GiraDifusion({ supabase, gira, onBack }) {
                 person,
                 details,
               );
+              const nationalitySource = {
+                condicion:
+                  details.condicion ||
+                  person.integrantes?.condicion ||
+                  person.condicion,
+                nacionalidad:
+                  details.nacionalidad ||
+                  person.integrantes?.nacionalidad ||
+                  person.nacionalidad,
+              };
+              const nacionalidadArtista =
+                giraGuestArtistNationality(nationalitySource);
               return (
                 <div
                   key={person.id_integrante}
@@ -918,6 +934,11 @@ export default function GiraDifusion({ supabase, gira, onBack }) {
                         {person.integrantes?.nombre}{" "}
                         {person.integrantes?.apellido}
                       </h4>
+                      {nacionalidadArtista ? (
+                        <p className="text-sm font-medium text-slate-500 mt-0.5">
+                          {nacionalidadArtista}
+                        </p>
+                      ) : null}
                       {instrumentoSolista ? (
                         <p className="text-sm font-medium text-slate-500 mt-0.5">
                           {instrumentoSolista}

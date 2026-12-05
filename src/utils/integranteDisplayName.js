@@ -1,3 +1,5 @@
+import { isCondicionEstable } from "./vacantesLogistics";
+
 /**
  * Nombre para mostrar en la interfaz:
  * `nombre_preferencia` / `apellido_preferencia` si hay valor; si no, el legal.
@@ -43,6 +45,30 @@ export function seatingApellidoInicial(person) {
   const inicial = nombre ? `${nombre.charAt(0)}.` : "";
   if (apellido && inicial) return `${apellido}, ${inicial}`;
   return apellido || inicial || "";
+}
+
+/**
+ * Nacionalidad para cartel de director/solista de gira.
+ * Vacío si es planta estable (`condicion === Estable`) o no hay dato en ficha.
+ * Acepta fila de `giras_integrantes` (con `integrantes` anidado) o el integrante plano.
+ */
+export function giraGuestArtistNationality(personOrRow) {
+  if (!personOrRow || isCondicionEstable(personOrRow)) return "";
+  const nested = personOrRow.integrantes;
+  if (nested && isCondicionEstable(nested)) return "";
+  const nat = trimText(
+    nested?.nacionalidad ?? personOrRow.nacionalidad ?? "",
+  );
+  return nat;
+}
+
+/** Agrega `(Nacionalidad)` al nombre si aplica (solo no estables). */
+export function withGiraGuestNationality(name, personOrRow) {
+  const label = trimText(name);
+  const nat = giraGuestArtistNationality(personOrRow);
+  if (!nat) return label;
+  if (!label) return `(${nat})`;
+  return `${label} (${nat})`;
 }
 
 export function legalNombre(person) {
