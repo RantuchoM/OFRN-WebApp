@@ -49,9 +49,20 @@ Deno.serve(async (req) => {
     if (!searchRes.ok) {
       const err = await searchRes.text();
       console.error("YouTube search error:", searchRes.status, err);
+      const quotaHit =
+        searchRes.status === 403 ||
+        searchRes.status === 429 ||
+        /quota|exceeded|rate.?limit|RESOURCE_EXHAUSTED/i.test(err);
       return new Response(
-        JSON.stringify({ error: "YouTube search failed", results: [] }),
-        { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        JSON.stringify({
+          error: quotaHit ? "YouTube quota exceeded" : "YouTube search failed",
+          quotaExceeded: quotaHit,
+          results: [],
+        }),
+        {
+          status: quotaHit ? 429 : 502,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        },
       );
     }
     const searchData = await searchRes.json();

@@ -27,9 +27,9 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 - [x] Vientos Pass B (`--genre-bucket=Winds`): **879/879** ok; instr **365**; dur **355**; ediciones **851**; NON-PD **29**.
 - [x] Pass C corrida offline post-Vientos (catálogo completo); mail Archivo con cantidades A/B/C (`ofrn.archivo@gmail.com`).
 - [x] Pasada E (score PDF): columnas `score_url` / `score_file_name` / `score_enriched_at` (migración `20261205115657_imslp_catalog_score_pass_e.sql`); script `enrich-imslp-catalog-pass-e.mjs` + `lib/imslpPassE.mjs`. Resuelve `File:` → `/images/…pdf` vía imageinfo (ágil, desde `editions.scoreFiles`; sin candidato → parse wikitext). UI botón **Score** abre el PDF en **pestaña nueva** (sin embed). Backfill inicial 2026-12-05: **6322** → **2271** con `score_url`.
-- [x] Pass E accuracy + multi-score: Complete Score bajo `| *****FILES***** =` sin `===Full Scores===`; `score_refs` (migración `20261205122150_imslp_catalog_score_refs.sql`); UI **Score (N)** + modal; tag **Sin Score**; Kindersinfonie → 4 Scores. Backfill `--null-url` pendiente a escala.
-- [x] UI botón **YouTube** aparte (no solo dentro de Audio). Backfill YT: **97** con `link_youtube`; fallos API ya no marcan `youtube_searched_at` (reintento ~4163 pendientes; quota diaria).
-- [x] YouTube search (fallback sin audio IMSLP): `youtube_searched_at` (migración `20261205120246_imslp_catalog_youtube_search.sql`); script `enrich-imslp-catalog-youtube.mjs` + `lib/imslpYoutubePick.mjs` vía edge `youtube-search`. Preferir candidato con Score/Score-Video; **si no hay, aceptar versión válida** (apellido + tokens de título; duración si existe). Reanudable (quota API).
+- [x] Pass E accuracy + multi-score: Complete Score bajo `| *****FILES***** =` sin `===Full Scores===`; `score_refs` (migración `20261205122150_imslp_catalog_score_refs.sql`); UI **Score (N)** + modal; tag **Sin Score**; Kindersinfonie → 4 Scores. Backfill `--null-url` 2026-12-05: **4050** → **+2445** con URL (**1102** multi); **1605** Sin Score.
+- [x] UI botón **YouTube** aparte (no solo dentro de Audio).
+- [x] YouTube search (fallback sin audio IMSLP): `youtube_searched_at` (migración `20261205120246_imslp_catalog_youtube_search.sql`); script `enrich-imslp-catalog-youtube.mjs` + `lib/imslpYoutubePick.mjs` vía edge `youtube-search`. Preferir Score/Score-Video; si no, versión válida. **Sin aumento de cuota**: job diario `imslp-youtube-daily-cron` + pg_cron `ofrn-imslp-youtube-daily` (12:00 UTC / 09:00 ART, `limit=90`) consume la cuota free (~100 `search.list`/día) y reanuda hasta cubrir pendientes. Quota/API fail **no** marca `youtube_searched_at`.
 
 ### Conteos pasada A (por `genre_bucket`, post-dedupe)
 
@@ -68,7 +68,8 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 | Pass E score PDF | `score_refs` jsonb = todos los Scores resueltos; `score_url` = preferido (primero). UI: un Score → link directo; varios → botón **Score (N)** + modal con un link por edición/upload. Wikitext: también Complete Score en `| *****FILES***** =` sin `===Full Scores===`. Al Solicitar: listar Scores en observaciones. |
 | Pass E Sin Score | Tras comprobar, si no hay score → `has_full_score=false` + tag **Sin Score**. Si aparece → quitar tag. Orquesta: huecos reales. Cámara/vientos/bronces: se puede sin score; el tag filtra igual. |
 | Pass E reanudable | `score_enriched_at IS NULL` (salvo `--force`). `--null-url` = `score_url IS NULL`. Mail Archivo: solo final (salvo `--no-mail`). |
-| YouTube search | Solo sin audio IMSLP y sin `link_youtube`. Edge `youtube-search`. Preferir Score en título; si no, match válido. **No marcar `youtube_searched_at` en fallos API/quota** (reintentable). UI botón **YouTube** visible. Quota ~100/día free. |
+| YouTube search | Solo sin audio IMSLP y sin `link_youtube`. Preferir Score en título; si no, match válido. UI botón **YouTube**. **No marcar `youtube_searched_at` en fallos API/quota**. |
+| YouTube daily cron | Edge `imslp-youtube-daily-cron` + pg_cron `ofrn-imslp-youtube-daily` (`0 12 * * *` UTC). Body `{"limit":90}` (margen sobre 100 free). Auth `x-db-backup-cron-secret`. Secret `YOUTUBE_API_KEY`. Reanudable hasta agotar pendientes (~4k → ~45 días). Sin scrapear; sin aumento de cuota. |
 
 ## Reglas de producto (pasada B — enrich)
 
