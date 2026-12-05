@@ -1,7 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import {
+  IconChevronDown,
+  IconChevronUp,
   IconExternalLink,
   IconFilter,
   IconLoader,
@@ -113,9 +115,13 @@ export default function ImslpCatalogView({ supabase, onBack }) {
   const [stringsFilter, setStringsFilter] = useState("all");
   const [strictMode, setStrictMode] = useState(false);
   const [showInstrFilter, setShowInstrFilter] = useState(false);
+  // Arranca colapsado para priorizar resultados; se abre con Filtros / foco en título.
+  const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [page, setPage] = useState(1);
   const [confirmRow, setConfirmRow] = useState(null);
   const [selectedEditionIndex, setSelectedEditionIndex] = useState(0);
+  const resultsScrollRef = useRef(null);
+  const lastScrollTopRef = useRef(0);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -231,6 +237,49 @@ export default function ImslpCatalogView({ supabase, onBack }) {
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const pageRows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
+  const activeFilterCount = useMemo(() => {
+    let n = 0;
+    if (qTitle.trim()) n += 1;
+    if (qComposer.trim()) n += 1;
+    if (qPais.trim()) n += 1;
+    if (qBucket) n += 1;
+    if (instrFilters.length > 0 || stringsFilter !== "all") n += 1;
+    if (sinSolistas) n += 1;
+    return n;
+  }, [
+    qTitle,
+    qComposer,
+    qPais,
+    qBucket,
+    instrFilters,
+    stringsFilter,
+    sinSolistas,
+  ]);
+
+  const handleResultsScroll = useCallback(
+    (e) => {
+      const top = e.currentTarget.scrollTop;
+      const prev = lastScrollTopRef.current;
+      lastScrollTopRef.current = top;
+      // Al scrollear hacia abajo, colapsar el panel de búsqueda para ver resultados.
+      if (top > 24 && top > prev && filtersExpanded) {
+        setFiltersExpanded(false);
+      }
+    },
+    [filtersExpanded],
+  );
+
+  const clearSearchFilters = () => {
+    setQTitle("");
+    setQComposer("");
+    setQPais("");
+    setQBucket("");
+    setInstrFilters([]);
+    setStringsFilter("all");
+    setStrictMode(false);
+    setSinSolistas(false);
+  };
+
   const openSolicitarConfirm = (row) => {
     if (!canSolicitar) {
       toast.error("Solo archivista o editor pueden solicitar.");
@@ -285,9 +334,9 @@ export default function ImslpCatalogView({ supabase, onBack }) {
     : [];
 
   return (
-    <div className="space-y-3 md:space-y-4 h-full flex flex-col overflow-hidden animate-in fade-in">
-      <div className="bg-white p-2.5 md:p-4 rounded-xl shadow-sm border border-slate-200 shrink-0 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
+    <div className="h-full min-h-0 flex flex-col overflow-hidden animate-in fade-in gap-2 p-2 md:p-3">
+      <div className="shrink-0 bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div className="px-2.5 md:px-3 py-2 flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={onBack}
@@ -295,151 +344,193 @@ export default function ImslpCatalogView({ supabase, onBack }) {
           >
             ← Archivo
           </button>
-          <h2 className="text-lg font-bold text-slate-700 truncate">
-            IMSLP · catálogo
+          <h2 className="text-base md:text-lg font-bold text-slate-700 truncate">
+            IMSLP
           </h2>
-          <span className="text-xs text-slate-500 bg-slate-100 px-2 py-1 rounded-full shrink-0">
+          <span className="text-[11px] text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full shrink-0">
             {filtered.length} / {sliceRows.length}
           </span>
-        </div>
-        <p className="text-[11px] text-slate-500 w-full md:w-auto md:max-w-md">
-          Orgánicos y solicitudes. NON-PD US también figuran; derechos caso a
-          caso.
-        </p>
-      </div>
 
-      <div className="shrink-0 flex flex-wrap items-center gap-2">
-        <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 shadow-sm">
-          {SLICE_TABS.map((tab) => {
-            const n = rows.filter((r) => rowMatchesSlice(r, tab.id)).length;
-            const active = slice === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setSlice(tab.id)}
-                className={`text-xs font-bold px-2.5 md:px-3 py-1.5 rounded-md transition-colors ${
-                  active
-                    ? "bg-indigo-600 text-white"
-                    : "text-slate-600 hover:bg-slate-50"
-                }`}
-              >
-                {tab.label}
-                <span
-                  className={`ml-1 font-semibold ${
-                    active ? "text-indigo-100" : "text-slate-400"
-                  }`}
-                >
-                  {n}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 shadow-sm cursor-pointer select-none">
-          <input
-            type="checkbox"
-            checked={sinSolistas}
-            onChange={(e) => setSinSolistas(e.target.checked)}
-            className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-          />
-          Sin solistas
-        </label>
-      </div>
-
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-3 shrink-0 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
-        <label className="flex flex-col gap-1 text-[10px] font-bold uppercase text-slate-500">
-          Título
-          <span className="relative">
+          <div className="relative min-w-[9rem] flex-1 max-w-xs">
             <IconSearch
               size={14}
-              className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-slate-400"
             />
             <input
               value={qTitle}
               onChange={(e) => setQTitle(e.target.value)}
-              className="w-full text-xs font-normal normal-case pl-7 pr-2 py-1.5 border border-slate-300 rounded focus:border-indigo-500 outline-none"
-              placeholder="Buscar…"
+              className="w-full h-8 text-xs pl-7 pr-2 border border-slate-300 rounded-lg focus:border-indigo-500 outline-none"
+              placeholder="Título…"
+              aria-label="Buscar por título"
             />
-          </span>
-        </label>
-        <label className="flex flex-col gap-1 text-[10px] font-bold uppercase text-slate-500">
-          Compositor
-          <input
-            value={qComposer}
-            onChange={(e) => setQComposer(e.target.value)}
-            className="w-full text-xs font-normal normal-case px-2 py-1.5 border border-slate-300 rounded focus:border-indigo-500 outline-none"
-            placeholder="Apellido…"
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-[10px] font-bold uppercase text-slate-500">
-          Nacionalidad
-          <input
-            value={qPais}
-            onChange={(e) => setQPais(e.target.value)}
-            className="w-full text-xs font-normal normal-case px-2 py-1.5 border border-slate-300 rounded focus:border-indigo-500 outline-none"
-            placeholder="País…"
-          />
-        </label>
-        {slice === "orchestra" ? (
-          <label className="flex flex-col gap-1 text-[10px] font-bold uppercase text-slate-500">
-            Lista
-            <select
-              value={qBucket}
-              onChange={(e) => setQBucket(e.target.value)}
-              className="w-full text-xs font-normal normal-case px-2 py-1.5 border border-slate-300 rounded focus:border-indigo-500 outline-none bg-white"
-            >
-              <option value="">Todas</option>
-              {buckets.map((b) => (
-                <option key={b} value={b}>
-                  {b}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : (
-          <div className="flex flex-col gap-1 text-[10px] font-bold uppercase text-slate-400 justify-end pb-1">
-            {slice === "strings" ? "Orquesta de cuerdas" : "Fl · Ob · Cl · Fg · Cor"}
           </div>
-        )}
-        <div className="flex flex-col gap-1 text-[10px] font-bold uppercase text-slate-500 relative">
-          Orgánico
+
           <button
             type="button"
-            onClick={() => setShowInstrFilter((v) => !v)}
-            className={`w-full text-xs font-normal normal-case px-2 py-1.5 border rounded flex items-center justify-between ${
-              instrFilters.length > 0 || stringsFilter !== "all"
-                ? "bg-indigo-50 border-indigo-300 text-indigo-700 font-bold"
-                : "bg-white border-slate-300 text-slate-600"
+            onClick={() => setFiltersExpanded((v) => !v)}
+            className={`inline-flex h-8 items-center gap-1.5 text-xs font-bold px-2.5 rounded-lg border shrink-0 ${
+              filtersExpanded || activeFilterCount > 0
+                ? "bg-indigo-50 border-indigo-300 text-indigo-800"
+                : "bg-white border-slate-300 text-slate-600 hover:bg-slate-50"
             }`}
+            aria-expanded={filtersExpanded}
+            title={filtersExpanded ? "Ocultar filtros" : "Mostrar filtros"}
           >
-            <span className="truncate">
-              {getInstrumentationFilterLabel(
-                instrFilters,
-                stringsFilter,
-                strictMode,
-              )}
-            </span>
-            <IconFilter size={12} />
+            <IconFilter size={14} />
+            Filtros
+            {activeFilterCount > 0 && (
+              <span className="min-w-[1.1rem] h-4 px-1 rounded-full bg-indigo-600 text-white text-[10px] leading-4 text-center">
+                {activeFilterCount}
+              </span>
+            )}
+            {filtersExpanded ? (
+              <IconChevronUp size={14} />
+            ) : (
+              <IconChevronDown size={14} />
+            )}
           </button>
-          {showInstrFilter && (
-            <InstrumentationFilterModal
-              onClose={() => setShowInstrFilter(false)}
-              currentFilters={instrFilters}
-              stringsFilter={stringsFilter}
-              setStringsFilter={setStringsFilter}
-              strictMode={strictMode}
-              setStrictMode={setStrictMode}
-              onApply={(rules) => {
-                setInstrFilters(rules);
-                setShowInstrFilter(false);
-              }}
-            />
+
+          {activeFilterCount > 0 && (
+            <button
+              type="button"
+              onClick={clearSearchFilters}
+              className="text-[11px] font-bold text-slate-400 hover:text-rose-600 underline shrink-0"
+            >
+              Limpiar
+            </button>
           )}
         </div>
+
+        <div className="px-2.5 md:px-3 pb-2 flex items-center gap-2 overflow-x-auto no-scrollbar">
+          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 shrink-0">
+            {SLICE_TABS.map((tab) => {
+              const n = rows.filter((r) => rowMatchesSlice(r, tab.id)).length;
+              const active = slice === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setSlice(tab.id)}
+                  className={`text-[11px] md:text-xs font-bold px-2 md:px-2.5 py-1 rounded-md transition-colors whitespace-nowrap ${
+                    active
+                      ? "bg-indigo-600 text-white"
+                      : "text-slate-600 hover:bg-white"
+                  }`}
+                >
+                  {tab.label}
+                  <span
+                    className={`ml-1 font-semibold ${
+                      active ? "text-indigo-100" : "text-slate-400"
+                    }`}
+                  >
+                    {n}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 bg-white border border-slate-200 rounded-lg px-2 py-1 cursor-pointer select-none shrink-0">
+            <input
+              type="checkbox"
+              checked={sinSolistas}
+              onChange={(e) => setSinSolistas(e.target.checked)}
+              className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+            />
+            Sin solistas
+          </label>
+        </div>
+
+        {filtersExpanded && (
+          <div className="border-t border-slate-100 px-2.5 md:px-3 py-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 bg-slate-50/70">
+            <label className="flex flex-col gap-1 text-[10px] font-bold uppercase text-slate-500">
+              Compositor
+              <input
+                value={qComposer}
+                onChange={(e) => setQComposer(e.target.value)}
+                className="w-full h-8 text-xs font-normal normal-case px-2 border border-slate-300 rounded-lg focus:border-indigo-500 outline-none bg-white"
+                placeholder="Apellido…"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-[10px] font-bold uppercase text-slate-500">
+              Nacionalidad
+              <input
+                value={qPais}
+                onChange={(e) => setQPais(e.target.value)}
+                className="w-full h-8 text-xs font-normal normal-case px-2 border border-slate-300 rounded-lg focus:border-indigo-500 outline-none bg-white"
+                placeholder="País…"
+              />
+            </label>
+            {slice === "orchestra" ? (
+              <label className="flex flex-col gap-1 text-[10px] font-bold uppercase text-slate-500">
+                Lista
+                <select
+                  value={qBucket}
+                  onChange={(e) => setQBucket(e.target.value)}
+                  className="w-full h-8 text-xs font-normal normal-case px-2 border border-slate-300 rounded-lg focus:border-indigo-500 outline-none bg-white"
+                >
+                  <option value="">Todas</option>
+                  {buckets.map((b) => (
+                    <option key={b} value={b}>
+                      {b}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <div className="flex flex-col gap-1 text-[10px] font-bold uppercase text-slate-400 justify-end pb-1">
+                {slice === "strings"
+                  ? "Orquesta de cuerdas"
+                  : slice === "wind_quintet"
+                    ? "Fl · Ob · Cl · Fg · Cor"
+                    : slice === "brass_1211"
+                      ? "Hn · 2 Tpt · Tbn · Tba"
+                      : "Percusión dúo/trío"}
+              </div>
+            )}
+            <div className="flex flex-col gap-1 text-[10px] font-bold uppercase text-slate-500 relative">
+              Orgánico
+              <button
+                type="button"
+                onClick={() => setShowInstrFilter((v) => !v)}
+                className={`w-full h-8 text-xs font-normal normal-case px-2 border rounded-lg flex items-center justify-between ${
+                  instrFilters.length > 0 || stringsFilter !== "all"
+                    ? "bg-indigo-50 border-indigo-300 text-indigo-700 font-bold"
+                    : "bg-white border-slate-300 text-slate-600"
+                }`}
+              >
+                <span className="truncate">
+                  {getInstrumentationFilterLabel(
+                    instrFilters,
+                    stringsFilter,
+                    strictMode,
+                  )}
+                </span>
+                <IconFilter size={12} />
+              </button>
+              {showInstrFilter && (
+                <InstrumentationFilterModal
+                  onClose={() => setShowInstrFilter(false)}
+                  currentFilters={instrFilters}
+                  stringsFilter={stringsFilter}
+                  setStringsFilter={setStringsFilter}
+                  strictMode={strictMode}
+                  setStrictMode={setStrictMode}
+                  onApply={(rules) => {
+                    setInstrFilters(rules);
+                    setShowInstrFilter(false);
+                  }}
+                />
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
-      <div className="flex-1 min-h-0 overflow-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div
+        ref={resultsScrollRef}
+        onScroll={handleResultsScroll}
+        className="flex-1 min-h-0 overflow-auto rounded-xl border border-slate-200 bg-white shadow-sm"
+      >
         {loading ? (
           <div className="flex items-center justify-center gap-2 py-16 text-slate-500 text-sm">
             <IconLoader className="animate-spin" size={18} /> Cargando catálogo…
