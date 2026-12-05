@@ -18,6 +18,7 @@ import {
   formatEventDurationLabel,
   formatServicioNumber,
 } from "../../utils/serviciosCantidad";
+import { formatGirasConvocadasExtra } from "../../utils/serviciosEnsambleReport";
 import { downloadEnsambleServiciosPdf } from "../../utils/serviciosEnsamblePdf";
 import ConflictoEnsayoActions, {
   ConflictoEnsayoLayout,
@@ -376,6 +377,22 @@ export default function EnsambleServiciosModal({
   const pendingRows = pendingConflicto.map((c) => c._row);
   const resolvedRows = resolvedConflicto.map((c) => c._row);
   const pendingCount = pendingRows.length;
+  /** Neto vivo: resta solo conflictos plenos pendientes (sesión incluida). */
+  const ensayosNetosLive = useMemo(() => {
+    const pendingIds = new Set(
+      pendingRows
+        .map((row) => Number(row?.event?.id))
+        .filter(Number.isFinite),
+    );
+    const list = report?.ensayos || [];
+    if (!list.length && report?.ensayosTotal == null) {
+      return report?.ensayosNeto ?? 0;
+    }
+    if (!list.length) {
+      return Math.max(0, (Number(report?.ensayosTotal) || 0) - pendingCount);
+    }
+    return list.filter((evt) => !pendingIds.has(Number(evt.id))).length;
+  }, [pendingRows, pendingCount, report]);
 
   const handleDownloadPdf = async () => {
     if (!report || pdfBusy) return;
@@ -518,7 +535,14 @@ export default function EnsambleServiciosModal({
                 count={report.giras.length}
                 extra={
                   report.giras.length
-                    ? `(${formatServicioNumber(report.girasFueraDeCasa)} fuera de casa)`
+                    ? formatGirasConvocadasExtra(
+                        {
+                          girasEnCasa: report.girasEnCasa,
+                          girasFueraDeCasa: report.girasFueraDeCasa,
+                          girasMixtas: report.girasMixtas,
+                        },
+                        formatServicioNumber,
+                      )
                     : ""
                 }
                 empty="Ninguna gira Sinfónico/CF lo convoca en este rango."
@@ -571,12 +595,10 @@ export default function EnsambleServiciosModal({
               <section className="overflow-hidden rounded-lg border border-slate-200">
                 <h4 className="flex flex-wrap items-center gap-x-2 bg-slate-50 px-3 py-1.5 text-sm font-bold text-slate-800">
                   Ensayos de ensamble
-                  <SectionCount>
-                    {report.ensayosNeto ?? report.ensayosTotal}
-                  </SectionCount>
+                  <SectionCount>{ensayosNetosLive}</SectionCount>
                   {pendingCount ? (
                     <span className="text-xs font-medium text-amber-700">
-                      {pendingCount} en conflicto
+                      ({pendingCount} en conflicto)
                     </span>
                   ) : null}
                 </h4>
@@ -631,12 +653,8 @@ export default function EnsambleServiciosModal({
                   </>
                 ) : (
                   <p className="px-3 py-3 text-xs text-slate-500">
-                    {report.ensayosNeto ?? report.ensayosTotal} ensayo
-                    {(report.ensayosNeto ?? report.ensayosTotal) === 1
-                      ? ""
-                      : "s"}
-                    . Ninguno en
-                    conflicto.
+                    {ensayosNetosLive} ensayo
+                    {ensayosNetosLive === 1 ? "" : "s"}. Ninguno en conflicto.
                   </p>
                 )}
                 {(report.ensayos?.length || 0) > 0 ? (
