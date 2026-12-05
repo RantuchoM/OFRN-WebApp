@@ -16,10 +16,8 @@ import InstrumentationFilterModal from "./InstrumentationFilterModal";
 import OrganicoVientosAddField from "./OrganicoVientosAddField";
 import { fetchRosterForGira } from "../../hooks/useGiraRoster";
 import { formatSecondsToTime } from "../../utils/time";
-import {
-  applyMultiTokenOrIlike,
-  matchesMultiTokenSearch,
-} from "../../utils/sanitize";
+import { matchesMultiTokenSearch } from "../../utils/sanitize";
+import { ensureObrasCache } from "../../utils/repertoireDailyCache";
 import {
   calculateInstrumentation,
   computeInstrumentationConvokedFromRoster,
@@ -38,8 +36,6 @@ import WorkProgramHistoryModal from "./WorkProgramHistoryModal";
 import { fetchObraProgramPresence } from "../../services/obraProgramHistoryService";
 
 const LIBRARY_PAGE_SIZE = 80;
-const COMPOSER_LOOKUP_LIMIT = 80;
-const COMPOSER_OBRA_LINK_LIMIT = 2000;
 
 const normalizeSearchText = (value) =>
   String(value || "")
@@ -47,40 +43,6 @@ const normalizeSearchText = (value) =>
     .replace(/\s+/g, " ")
     .trim()
     .toLowerCase();
-
-/** IDs de `compositores` que matchean apellido/nombre (tokens AND). */
-async function resolveComposerIds(supabase, searchQuery) {
-  let q = supabase.from("compositores").select("id");
-  q = applyMultiTokenOrIlike(q, ["apellido", "nombre"], searchQuery);
-  const { data, error } = await q.limit(COMPOSER_LOOKUP_LIMIT);
-  if (error) throw error;
-  return (data || []).map((c) => c.id).filter((id) => id != null);
-}
-
-/**
- * Obras ligadas a esos compositores.
- * `roles`: null = cualquier rol; "compositor" incluye rol nulo; "arreglador" estricto.
- */
-async function resolveObraIdsByPerson(supabase, personIds, roles) {
-  if (!personIds.length) return [];
-  let q = supabase
-    .from("obras_compositores")
-    .select("id_obra")
-    .in("id_compositor", personIds)
-    .limit(COMPOSER_OBRA_LINK_LIMIT);
-  if (roles === "compositor") {
-    q = q.or("rol.eq.compositor,rol.is.null");
-  } else if (roles === "arreglador") {
-    q = q.eq("rol", "arreglador");
-  }
-  const { data, error } = await q;
-  if (error) throw error;
-  return [
-    ...new Set(
-      (data || []).map((r) => r.id_obra).filter((id) => id != null),
-    ),
-  ];
-}
 
 const sanitizePreviewHtml = (content) => {
   let html = String(content || "");
@@ -299,86 +261,11 @@ export default function RepertoireWorkPickerModal({
       const arrangerFilter = normalizeSearchText(debouncedFilters.arreglador);
       const tituloFilter = normalizeSearchText(debouncedFilters.titulo);
       const from = page * LIBRARY_PAGE_SIZE;
-      const to = from + LIBRARY_PAGE_SIZE - 1;
 
       try {
-        // Compositor/arreglador: resolver en DB (antes se filtraba en cliente
-        // sobre las primeras ~2000 obras por título y faltaban coincidencias).
-        let personObraIds = null;
-        if (composerFilter.length >= 2) {
-          const ids = await resolveComposerIds(
-            supabase,
-            debouncedFilters.compositor,
-          );
-          const obraIds = await resolveObraIdsByPerson(
-            supabase,
-            ids,
-            "compositor",
-          );
-          personObraIds = obraIds;
-        }
-        if (arrangerFilter.length >= 2) {
-          const ids = await resolveComposerIds(
-            supabase,
-            debouncedFilters.arreglador,
-          );
-          const obraIds = await resolveObraIdsByPerson(
-            supabase,
-            ids,
-            "arreglador",
-          );
-          personObraIds =
-            personObraIds == null
-              ? obraIds
-              : personObraIds.filter((id) => obraIds.includes(id));
-        }
-
-        if (personObraIds != null && personObraIds.length === 0) {
-          setWorksLibrary([]);
-          setLibraryPage(page);
-          setLibraryHasMore(false);
-          setLoadingLibrary(false);
-          return;
-        }
-
-        // Orgánico activo sin persona: ventana amplia + filtro cliente.
-        // Con persona: el `.in(id)` ya acota; traemos el set completo.
-        const useBroadFetch =
-          personObraIds == null && hasActiveInstrFilter;
-        const fetchAllPersonMatches = personObraIds != null;
-
-        let query = supabase
-          .from("obras")
-          .select(
-            `*, obras_compositores (rol, compositores (apellido, nombre)), obras_palabras_clave (palabras_clave (tag)), obras_particellas (nombre_archivo, nota_organico, es_solista, instrumentos (instrumento, abreviatura))`,
-          )
-          .order("titulo");
-
-        if (personObraIds != null) {
-          query = query.in("id", personObraIds);
-        }
-
-        if (tituloFilter.length >= 2) {
-          query = query.ilike("titulo", `%${debouncedFilters.titulo.trim()}%`);
-        }
-
-        if (useBroadFetch) {
-          query = query.range(0, 1999);
-        } else if (fetchAllPersonMatches) {
-          query = query.limit(
-            Math.min(personObraIds.length, COMPOSER_OBRA_LINK_LIMIT),
-          );
-        } else {
-          query = query.range(from, to);
-        }
-
-        const { data, error } = await query;
-        if (error) {
-          setLibraryError(error.message || "No se pudo cargar la biblioteca.");
-          setLoadingLibrary(false);
-          return;
-        }
-        const mapped = (data || []).map((w) => ({
+        // Mismo cache diario que Archivo / IMSLP / CommandPalette.
+        const { rows } = await ensureObrasCache(supabase);
+        const mappedAll = (rows || []).map((w) => ({
           ...w,
           compositor_full: getComposers(w),
           arreglador_full: getArranger(w),
@@ -386,15 +273,56 @@ export default function RepertoireWorkPickerModal({
           compositor_plain: normalizeSearchText(getComposers(w)),
           arreglador_plain: normalizeSearchText(getArranger(w)),
         }));
-        setWorksLibrary((prev) => (append ? [...prev, ...mapped] : mapped));
+
+        let filtered = mappedAll;
+        if (tituloFilter.length >= 2) {
+          filtered = filtered.filter((w) =>
+            matchesMultiTokenSearch(
+              [w.titulo_plain, w.titulo],
+              debouncedFilters.titulo,
+            ),
+          );
+        }
+        if (composerFilter.length >= 2) {
+          filtered = filtered.filter((w) =>
+            matchesMultiTokenSearch(
+              [w.compositor_plain, w.compositor_full],
+              debouncedFilters.compositor,
+            ),
+          );
+        }
+        if (arrangerFilter.length >= 2) {
+          filtered = filtered.filter((w) =>
+            matchesMultiTokenSearch(
+              [w.arreglador_plain, w.arreglador_full],
+              debouncedFilters.arreglador,
+            ),
+          );
+        }
+        if (hasActiveInstrFilter) {
+          filtered = filtered.filter((w) =>
+            workMatchesInstrumentationFilter(w, {
+              instrFilters,
+              stringsFilter,
+              strictMode,
+            }),
+          );
+        }
+
+        filtered = filtered
+          .slice()
+          .sort((a, b) =>
+            (a.titulo_plain || "").localeCompare(b.titulo_plain || "", "es", {
+              sensitivity: "base",
+            }),
+          );
+
+        const pageRows = filtered.slice(from, from + LIBRARY_PAGE_SIZE);
+        setWorksLibrary((prev) => (append ? [...prev, ...pageRows] : pageRows));
         setLibraryPage(page);
-        setLibraryHasMore(
-          !useBroadFetch &&
-            !fetchAllPersonMatches &&
-            mapped.length === LIBRARY_PAGE_SIZE,
-        );
+        setLibraryHasMore(from + LIBRARY_PAGE_SIZE < filtered.length);
         setLoadingLibrary(false);
-        const presenceIds = mapped.map((w) => w.id).filter(Boolean);
+        const presenceIds = pageRows.map((w) => w.id).filter(Boolean);
         if (presenceIds.length > 0) {
           fetchObraProgramPresence(supabase, presenceIds)
             .then((presenceMap) => {
@@ -417,7 +345,14 @@ export default function RepertoireWorkPickerModal({
         setLoadingLibrary(false);
       }
     },
-    [supabase, debouncedFilters, hasActiveInstrFilter],
+    [
+      supabase,
+      debouncedFilters,
+      hasActiveInstrFilter,
+      instrFilters,
+      stringsFilter,
+      strictMode,
+    ],
   );
 
   const shouldFetchLibrary = useMemo(() => {

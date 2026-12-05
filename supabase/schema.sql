@@ -998,6 +998,7 @@ CREATE TABLE public.obras (
   observaciones text,
   dificultad text,
   created_at timestamp with time zone DEFAULT timezone('utc'::text, now()),
+  updated_at timestamp with time zone NOT NULL DEFAULT timezone('utc'::text, now()),
   instrumentacion text,
   estado USER-DEFINED DEFAULT 'Oficial'::estado_obra,
   datos_provisorios jsonb,

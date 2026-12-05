@@ -148,6 +148,8 @@ Visibilidad de las pestañas Personas y Repertorio (misma regla que «Ir a Reper
 - Obras: no invitado + archivista / editor / management / arreglador / coordinador de ensamble
 - Personas: management o director
 
-Vacantes (`es_simulacion = true`) **no** aparecen. Un cache global de la fila, si existiera, solo se reutilizaría **al abrir el id elegido**; nunca se precarga el padrón al montar la paleta.
+Vacantes (`es_simulacion = true`) **no** aparecen.
+
+**Cache diario de obras (2026-12-05):** la pestaña Repertorio **no** hace otra carga completa por tecla. `searchPaletteObras` lee el IndexedDB compartido (`repertoireDailyCache` / `ensureObrasCache`): mismo store que Archivo, Agregar obra e IMSLP. Sync delta `obras.updated_at > last_sync` al reentrar el mismo día; full solo el primer acceso del día o cache vacío. Personas siguen yendo a red (no están en ese cache).
 
 Iconos solo de `Icons.jsx`. Paleta `z-[200]`; comandos de navegación intactos.

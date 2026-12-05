@@ -106,9 +106,6 @@ export const PALETTE_ENTITY_LIMIT = 20;
  */
 const FETCH_LIMIT = 120;
 
-const OBRA_SELECT =
-  "id, titulo, obras_compositores(rol, compositores(apellido, nombre))";
-
 const PERSON_SELECT =
   "id, nombre, apellido, nombre_preferencia, apellido_preferencia, es_simulacion, condicion, telefono, mail, instrumentos(instrumento)";
 
@@ -211,102 +208,18 @@ function mergeById(rows) {
 }
 
 /**
- * Un token contra título o contra apellido/nombre del compositor.
- * El AND entre tokens lo hace el ranking cliente, para que «Tchai Ele»
- * encuentre Elegy (título) de Tchaikovsky (compositor).
- */
-async function obrasMatchingToken(supabase, token) {
-  let byTitleQuery = supabase.from("obras").select(OBRA_SELECT);
-  byTitleQuery = applyAccentFoldOr(byTitleQuery, ["titulo"], token);
-  // id desc: si el token es muy frecuente, preferir obras recientes en el tope.
-  const titlePromise = byTitleQuery.order("id", { ascending: false }).limit(FETCH_LIMIT);
-
-  let composersQuery = supabase.from("compositores").select("id");
-  composersQuery = applyAccentFoldOr(composersQuery, ["apellido", "nombre"], token);
-  const composersPromise = composersQuery.limit(40);
-
-  const [{ data: byTitle }, { data: composers }] = await Promise.all([
-    titlePromise,
-    composersPromise,
-  ]);
-
-  let byComposer = [];
-  const composerIds = (composers || []).map((c) => c.id).filter((id) => id != null);
-  if (composerIds.length) {
-    const { data } = await supabase
-      .from("obras")
-      .select(
-        "id, titulo, obras_compositores!inner(rol, id_compositor, compositores(apellido, nombre))",
-      )
-      .in("obras_compositores.id_compositor", composerIds)
-      .order("id", { ascending: false })
-      .limit(FETCH_LIMIT);
-    byComposer = data || [];
-  }
-
-  return [...(byTitle || []), ...byComposer];
-}
-
-/**
- * Todos los tokens a la vez sobre el título (AND).
- * Complementa el fetch por token: «sinfonía 9» sigue entrando aunque
- * cada token por separado haya saturado el tope de candidatos.
- */
-async function obrasMatchingAllTitleTokens(supabase, tokens) {
-  if (!tokens?.length) return [];
-  let q = supabase.from("obras").select(OBRA_SELECT);
-  for (const token of tokens) {
-    q = applyAccentFoldOr(q, ["titulo"], token);
-  }
-  const { data } = await q.order("id", { ascending: false }).limit(FETCH_LIMIT);
-  return data || [];
-}
-
-/**
  * Busca obras por título, compositor/arreglador o id numérico.
- * Cada token se busca solo (título o compositor). El AND entre palabras
- * queda en el cliente, sobre título + compositor juntos.
- * No vuelca el catálogo: debounce + límite en el caller.
+ * Usa el cache diario compartido (`repertoireDailyCache`) — sync delta al
+ * reentrar, sin otra carga completa por tecla ni por apertura de la paleta.
  */
 export async function searchPaletteObras(supabase, query) {
   const trimmed = String(query || "").trim();
   if (!supabase || trimmed.length < PALETTE_ENTITY_MIN_QUERY) return [];
 
-  const numericId = isNumericIdQuery(trimmed);
-  const tokens = splitSearchTokens(trimmed);
-
-  const idPromise = numericId
-    ? supabase.from("obras").select(OBRA_SELECT).eq("id", numericId).maybeSingle()
-    : Promise.resolve({ data: null });
-
-  const [tokenGroups, titleAndRows, { data: byIdRow }] = await Promise.all([
-    Promise.all(tokens.map((token) => obrasMatchingToken(supabase, token))),
-    tokens.length > 1
-      ? obrasMatchingAllTitleTokens(supabase, tokens)
-      : Promise.resolve([]),
-    idPromise,
-  ]);
-
-  const merged = mergeById([
-    ...tokenGroups.flat(),
-    ...titleAndRows,
-    ...(byIdRow ? [byIdRow] : []),
-  ]);
-
-  return filterAndRankMultiTokenSearch(
-    merged,
-    (obra) => [
-      stripRepertorioTitleHtml(obra.titulo),
-      formatObraComposerLabel(obra),
-      String(obra.id),
-    ],
-    trimmed,
-  )
-    .slice(0, PALETTE_ENTITY_LIMIT)
-    .map((obra) => ({
-      ...obra,
-      titulo: stripRepertorioTitleHtml(obra.titulo) || `Obra ${obra.id}`,
-    }));
+  const { searchObrasFromDailyCache } = await import("./repertoireDailyCache");
+  return searchObrasFromDailyCache(supabase, trimmed, {
+    limit: PALETTE_ENTITY_LIMIT,
+  });
 }
 
 /**
