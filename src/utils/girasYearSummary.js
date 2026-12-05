@@ -4,6 +4,57 @@ import { PROGRAM_TYPES, programaExcluidoDeReportes } from "./giraUtils";
 
 const ENSAYO_TIPO_ID = 13;
 
+/** Sinfónico + Camerata Filarmónica: tipos que muestran «(m locales)» en el resumen. */
+export const TIPOS_GIRA_LOCALES_RESUMEN = [
+  "Sinfónico",
+  "Camerata Filarmónica",
+];
+
+function localidadIdFromRow(row) {
+  const raw = row?.id_localidad ?? row?.localidades?.id;
+  if (raw == null || raw === "") return null;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+function programLocalidadIdsForLocales(program) {
+  const ids = [];
+  for (const row of program?.giras_localidades || []) {
+    const id = localidadIdFromRow(row);
+    if (id != null) ids.push(id);
+  }
+  if (ids.length) return [...new Set(ids)];
+  const segs = program?.giras_tramo_segmentos?.length
+    ? program.giras_tramo_segmentos
+    : program?.tramos || [];
+  for (const seg of segs) {
+    for (const row of seg?.giras_tramo_localidades || []) {
+      const id = localidadIdFromRow(row);
+      if (id != null) ids.push(id);
+    }
+    for (const raw of seg?.localidad_ids || []) {
+      const id = Number(raw);
+      if (Number.isFinite(id) && id > 0) ids.push(id);
+    }
+  }
+  return [...new Set(ids)];
+}
+
+/**
+ * Casa plena: todas las sedes son la localidad efectiva de la persona.
+ * Paridad con `giraTramoPesos` / badge Local (sin import circular).
+ */
+export function isGiraLocalParaPersona(program, homeLocalidadId) {
+  const home =
+    homeLocalidadId != null && homeLocalidadId !== ""
+      ? Number(homeLocalidadId)
+      : null;
+  if (!Number.isFinite(home) || home <= 0) return false;
+  const locs = programLocalidadIdsForLocales(program);
+  if (!locs.length) return false;
+  return locs.every((id) => String(id) === String(home));
+}
+
 /** Programas en borrador no entran en contadores de UX (resumen anual, etc.). */
 export function isProgramBorrador(program) {
   return (program?.estado || "Borrador").trim() === "Borrador";
@@ -158,4 +209,35 @@ export function countConvokedEnsayos(
     }
   }
   return { count, draftCount };
+}
+
+/**
+ * Giras Sinf/CF locales del resumen personal: casa plena según localidad
+ * efectiva de viáticos (fallback residencia). Universo = programas en los
+ * que la persona participa (ensamble, familia o individual / nómina).
+ */
+export function countGirasLocalesPersonales(
+  programs,
+  homeLocalidadId,
+  { desde, hasta } = {},
+) {
+  const tipos = new Set(TIPOS_GIRA_LOCALES_RESUMEN);
+  const referenceDate = toLocalDateString();
+  let locales = 0;
+
+  for (const program of programs || []) {
+    if (!tipos.has(program?.tipo || "")) continue;
+    if (isProgramBorrador(program) || isProgramExcludedFromReports(program)) {
+      continue;
+    }
+    if (
+      desde &&
+      hasta &&
+      !programOverlapsDateRange(program, desde, hasta, referenceDate)
+    ) {
+      continue;
+    }
+    if (isGiraLocalParaPersona(program, homeLocalidadId)) locales += 1;
+  }
+  return locales;
 }

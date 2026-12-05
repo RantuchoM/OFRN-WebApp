@@ -8,8 +8,10 @@ import {
   programOverlapsDateRange,
   toLocalDateString,
 } from "../utils/giraDateRange";
+import { resolveLocalidadEfectivaViaticos } from "../utils/integranteDomicilioViaticos";
 import {
   countConvokedEnsayos,
+  countGirasLocalesPersonales,
   countProgramsByTypeSplit,
   currentYearBounds,
   isProgramBorrador,
@@ -18,9 +20,10 @@ import {
 import { fetchVisibleProgramIds } from "./useGirasList";
 
 const GIRAS_YEAR_SELECT = `
-  id, nombre_gira, fecha_desde, fecha_hasta, tipo, estado,
+  id, nombre_gira, nomenclador, fecha_desde, fecha_hasta, tipo, estado,
   giras_fuentes(*),
   giras_integrantes(id_integrante, estado, abona_reemplazo, abona_licencia, es_cobertura, cobertura_id_integrante, cobertura_nombre),
+  giras_localidades ( id_localidad, localidades ( id, localidad ) ),
   eventos(id, fecha, id_tipo_evento)
 `;
 
@@ -119,6 +122,42 @@ async function fetchYearProgramsForUser(
   result.sort((a, b) => compareProgramsForList(a, b, listReferenceDate));
 
   return result;
+}
+
+async function fetchIntegranteHomeLocalidad(supabase, integranteId) {
+  const uid = Number(integranteId);
+  if (!Number.isFinite(uid)) return null;
+  const { data, error } = await supabase
+    .from("integrantes")
+    .select(
+      `id, id_localidad, id_loc_viaticos,
+       residencia:localidades!id_localidad(id, localidad, id_region),
+       viaticos:localidades!id_loc_viaticos(id, localidad, id_region)`,
+    )
+    .eq("id", uid)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  return resolveLocalidadEfectivaViaticos(data);
+}
+
+/**
+ * Programas del universo personal (ensamble / familia / individual),
+ * aunque el resumen de chips muestre todos (editor/admin).
+ */
+async function fetchPersonalProgramsForLocales(
+  supabase,
+  { user, isGuest, isDifusion, desde, hasta },
+) {
+  if (!isIntegranteUser(user, isGuest, isDifusion)) return [];
+  return fetchYearProgramsForUser(supabase, {
+    user,
+    isGuest,
+    isDifusion,
+    allPrograms: false,
+    desde,
+    hasta,
+  });
 }
 
 async function fetchYearEnsayosConvocados(supabase, integranteId, desde, hasta) {
@@ -265,6 +304,8 @@ export function useGirasYearSummary(
           draftProgramCounts: {},
           ensayosConvocados: null,
           ensayosBorrador: null,
+          girasLocales: null,
+          homeLocalidadLabel: null,
           totalPrograms: 0,
         };
       }
@@ -283,15 +324,31 @@ export function useGirasYearSummary(
 
       let ensayosConvocados = null;
       let ensayosBorrador = null;
+      let girasLocales = null;
+      let homeLocalidadLabel = null;
+
       if (!isGuest && Number.isFinite(Number(user?.id))) {
-        const ensayoData = await fetchYearEnsayosConvocados(
-          supabase,
-          user.id,
-          desde,
-          hasta,
-        );
+        const [ensayoData, homeLoc, personalPrograms] = await Promise.all([
+          fetchYearEnsayosConvocados(supabase, user.id, desde, hasta),
+          fetchIntegranteHomeLocalidad(supabase, user.id),
+          allPrograms
+            ? fetchPersonalProgramsForLocales(supabase, {
+                user,
+                isGuest,
+                isDifusion,
+                desde,
+                hasta,
+              })
+            : Promise.resolve(programs),
+        ]);
         ensayosConvocados = ensayoData.ensayosConvocados;
         ensayosBorrador = ensayoData.ensayosBorrador;
+        homeLocalidadLabel = homeLoc?.nombre || null;
+        girasLocales = countGirasLocalesPersonales(
+          personalPrograms,
+          homeLoc?.id,
+          { desde, hasta },
+        );
       }
 
       return {
@@ -300,6 +357,8 @@ export function useGirasYearSummary(
         draftProgramCounts,
         ensayosConvocados,
         ensayosBorrador,
+        girasLocales,
+        homeLocalidadLabel,
         totalPrograms: Object.values(programCounts).reduce((a, b) => a + b, 0),
       };
     },
@@ -311,6 +370,8 @@ export function useGirasYearSummary(
     draftProgramCounts: query.data?.draftProgramCounts ?? {},
     ensayosConvocados: query.data?.ensayosConvocados ?? null,
     ensayosBorrador: query.data?.ensayosBorrador ?? 0,
+    girasLocales: query.data?.girasLocales ?? null,
+    homeLocalidadLabel: query.data?.homeLocalidadLabel ?? null,
     totalPrograms: query.data?.totalPrograms ?? 0,
     isLoading: query.isLoading,
     isFetching: query.isFetching,

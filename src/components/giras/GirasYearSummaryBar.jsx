@@ -26,6 +26,8 @@ export default function GirasYearSummaryBar({
   draftProgramCounts,
   ensayosConvocados,
   ensayosBorrador,
+  girasLocales = null,
+  homeLocalidadLabel = null,
   isLoading,
 }) {
   const typeEntries = orderedProgramTypeEntries(
@@ -34,8 +36,9 @@ export default function GirasYearSummaryBar({
   );
   const hasPrograms = typeEntries.length > 0;
   const showEnsayos = ensayosConvocados != null;
+  const showLocales = girasLocales != null;
 
-  if (!isLoading && !hasPrograms && !showEnsayos) return null;
+  if (!isLoading && !hasPrograms && !showEnsayos && !showLocales) return null;
 
   return (
     <section
@@ -95,6 +98,22 @@ export default function GirasYearSummaryBar({
               </div>
             );
           })}
+          {showLocales ? (
+            <span
+              className="inline-flex items-center rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-800"
+              title={
+                homeLocalidadLabel
+                  ? `Giras Sinfónico / Camerata Filarmónica en casa (${homeLocalidadLabel}: viáticos o residencia)`
+                  : "Giras Sinfónico / Camerata Filarmónica en casa (localidad de viáticos o residencia)"
+              }
+            >
+              (
+              <span className="tabular-nums">
+                {isLoading ? "…" : girasLocales}
+              </span>{" "}
+              locales)
+            </span>
+          ) : null}
         </div>
       </div>
     </section>
