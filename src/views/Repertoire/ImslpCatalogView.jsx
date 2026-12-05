@@ -94,7 +94,8 @@ export default function ImslpCatalogView({ supabase, onBack }) {
         supabase.from("palabras_clave").select("id, tag"),
       ]);
       if (tagsRes.error) throw tagsRes.error;
-      setRows(catalog);
+      // PostgREST capea ~1000; fetch pagina hasta el total real.
+      setRows(catalog.rows || catalog);
       setTagsById(new Map((tagsRes.data || []).map((t) => [t.id, t.tag])));
     } catch (e) {
       console.error(e);
