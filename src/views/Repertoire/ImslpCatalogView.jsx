@@ -22,10 +22,12 @@ import { getInstrumentationFilterLabel } from "../../utils/instrumentationFilter
 import { matchesMultiTokenSearch } from "../../utils/sanitize";
 import {
   fetchImslpCatalog,
+  imslpFileWikiUrl,
   pickImslpPlayableAudio,
   pickImslpYoutubeUrl,
   solicitarImslpCatalogRow,
 } from "../../services/imslpCatalogService";
+import { getYoutubeVideoId } from "../../utils/repertoireAudioTracks";
 
 const PAGE_SIZE = 50;
 
@@ -182,8 +184,8 @@ export default function ImslpCatalogView({ supabase, onBack }) {
   const [page, setPage] = useState(1);
   const [confirmRow, setConfirmRow] = useState(null);
   const [selectedEditionIndex, setSelectedEditionIndex] = useState(0);
-  /** id de fila con panel de audio abierto (Pass D). */
-  const [audioOpenId, setAudioOpenId] = useState(null);
+  /** Fila con modal de audio abierto (Pass D). */
+  const [audioRow, setAudioRow] = useState(null);
   const resultsScrollRef = useRef(null);
   const lastScrollTopRef = useRef(0);
 
@@ -731,54 +733,39 @@ export default function ImslpCatalogView({ supabase, onBack }) {
             Ninguna fila con estos filtros.
           </div>
         ) : (
-          <table className="w-full text-left text-sm">
-            <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-[10px] uppercase tracking-wide text-slate-500">
-              <tr>
-                <th className="px-3 py-2 font-bold">Obra</th>
-                <th className="px-3 py-2 font-bold hidden md:table-cell">
-                  Compositor
-                </th>
-                <th className="px-3 py-2 font-bold hidden lg:table-cell">
-                  País
-                </th>
-                <th className="px-3 py-2 font-bold hidden lg:table-cell">
-                  Orgánico
-                </th>
-                <th className="px-3 py-2 font-bold hidden sm:table-cell">
-                  Lista
-                </th>
-                <th className="px-3 py-2 font-bold">Estado</th>
-                <th className="px-3 py-2 font-bold text-right">Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
+          <>
+            {/* Móvil: cards a ancho completo (la tabla comprimía título vs Audio). */}
+            <ul className="md:hidden divide-y divide-slate-100">
               {pageRows.map((row) => {
-                const pais =
-                  row.paises?.nombre ||
-                  row.compositores?.paises?.nombre ||
-                  row.nationality_raw ||
-                  "—";
                 const tagLabels = (row.suggested_tag_ids || [])
                   .map((id) => tagsById.get(id))
                   .filter(Boolean);
+                const playable = pickImslpPlayableAudio(row);
+                const yt = pickImslpYoutubeUrl(row);
+                const hasAudio = playable.length > 0 || Boolean(yt);
                 return (
-                  <tr
-                    key={row.id}
-                    className="border-b border-slate-100 hover:bg-slate-50/80 align-top"
-                  >
-                    <td className="px-3 py-2">
-                      <div className="font-medium text-slate-800">
+                  <li key={row.id} className="px-3 py-3 space-y-2">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-slate-800 text-sm leading-snug break-words">
                         {displayTitle(row)}
                       </div>
-                      <div className="md:hidden text-xs text-slate-500 mt-0.5">
-                        {row.composer_label}
+                      <div className="text-xs text-slate-500 mt-0.5">
+                        {row.composer_label || "—"}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-[11px] text-slate-500">
+                        <span className="font-bold text-slate-600">
+                          {formatDuration(row.duration_seconds)}
+                        </span>
+                        {row.genre_bucket ? (
+                          <span className="truncate max-w-[12rem]">
+                            {row.genre_bucket}
+                          </span>
+                        ) : null}
                       </div>
                       <div
-                        className="lg:hidden text-[10px] text-slate-600 font-mono mt-0.5 leading-snug break-words"
+                        className="text-[10px] text-slate-600 font-mono mt-1 leading-snug break-words"
                         title={
-                          row.instrumentacion ||
-                          row.instrumentation_raw ||
-                          ""
+                          row.instrumentacion || row.instrumentation_raw || ""
                         }
                       >
                         {row.instrumentacion || (
@@ -787,40 +774,7 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                           </span>
                         )}
                       </div>
-                      {tagLabels.length > 0 && (
-                        <div className="flex flex-wrap gap-1 mt-1">
-                          {tagLabels.map((t) => (
-                            <span
-                              key={t}
-                              className="text-[9px] bg-indigo-50 text-indigo-600 px-1 rounded border border-indigo-100"
-                            >
-                              {t}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-3 py-2 text-slate-600 hidden md:table-cell">
-                      {row.composer_label || "—"}
-                    </td>
-                    <td className="px-3 py-2 text-slate-500 hidden lg:table-cell">
-                      {pais}
-                    </td>
-                    <td className="px-3 py-2 text-xs text-slate-600 font-mono hidden lg:table-cell max-w-[14rem] truncate" title={row.instrumentacion || row.instrumentation_raw || ""}>
-                      {row.instrumentacion || (
-                        <span className="text-slate-300 font-sans">
-                          (pendiente enrich)
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-3 py-2 text-xs text-slate-500 hidden sm:table-cell">
-                      {row.genre_bucket || "—"}
-                      <div className="text-[10px] text-slate-400">
-                        {formatDuration(row.duration_seconds)}
-                      </div>
-                    </td>
-                    <td className="px-3 py-2">
-                      <div className="flex flex-col gap-1 items-start">
+                      <div className="flex flex-wrap gap-1 mt-1.5">
                         {row.id_obra_ofrn ? (
                           <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                             Ya en OFRN #{row.id_obra_ofrn}
@@ -836,134 +790,349 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                             {row.copyright_status}
                           </span>
                         ) : null}
-                        {!row.id_obra_ofrn &&
-                          !row.id_obra_solicitada &&
-                          !row.copyright_status && (
-                            <span className="text-[10px] text-slate-400">—</span>
-                          )}
+                        {tagLabels.map((t) => (
+                          <span
+                            key={t}
+                            className="text-[9px] bg-indigo-50 text-indigo-600 px-1 rounded border border-indigo-100"
+                          >
+                            {t}
+                          </span>
+                        ))}
                       </div>
-                    </td>
-                    <td className="px-3 py-2 text-right">
-                      {(() => {
-                        const playable = pickImslpPlayableAudio(row);
-                        const yt = pickImslpYoutubeUrl(row);
-                        const audioOpen = audioOpenId === row.id;
-                        return (
-                          <div className="flex flex-col items-end gap-1.5">
-                            <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                              {playable.length > 0 && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setAudioOpenId((cur) =>
-                                      cur === row.id ? null : row.id,
-                                    )
-                                  }
-                                  className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded border ${
-                                    audioOpen
-                                      ? "bg-emerald-100 border-emerald-400 text-emerald-900"
-                                      : "bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100"
-                                  }`}
-                                  title="Reproducir audio IMSLP"
-                                  aria-expanded={audioOpen}
-                                  aria-label={`Audio IMSLP: ${displayTitle(row)}`}
-                                >
-                                  <IconPlay size={14} />
-                                  Audio
-                                  {playable.length > 1
-                                    ? ` (${playable.length})`
-                                    : ""}
-                                </button>
-                              )}
-                              {!playable.length && yt && (
-                                <a
-                                  href={yt}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="inline-flex items-center gap-1 text-xs font-medium text-rose-700 hover:text-rose-900 px-2 py-1 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100"
-                                  title="Abrir YouTube (sin audio IMSLP)"
-                                >
-                                  <IconMusic size={14} />
-                                  YT
-                                </a>
-                              )}
-                              <a
-                                href={row.imslp_url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-800 px-2 py-1 rounded hover:bg-indigo-50"
-                                title="Abrir en IMSLP"
-                              >
-                                <IconExternalLink size={14} />
-                                IMSLP
-                              </a>
-                              {canSolicitar && (
-                                <button
-                                  type="button"
-                                  disabled={
-                                    Boolean(row.id_obra_solicitada) ||
-                                    solicitingId === row.id
-                                  }
-                                  onClick={() => openSolicitarConfirm(row)}
-                                  className="text-xs font-bold px-2.5 py-1 rounded border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 disabled:opacity-40 disabled:cursor-not-allowed"
-                                >
-                                  {solicitingId === row.id ? (
-                                    <IconLoader
-                                      size={14}
-                                      className="animate-spin"
-                                    />
-                                  ) : row.id_obra_solicitada ? (
-                                    "Solicitada"
-                                  ) : (
-                                    "Solicitar"
-                                  )}
-                                </button>
-                              )}
-                            </div>
-                            {audioOpen && playable.length > 0 && (
-                              <div
-                                className="w-full max-w-[18rem] rounded-lg border border-emerald-200 bg-emerald-50/80 p-2 text-left space-y-2"
-                                data-testid="imslp-audio-panel"
-                              >
-                                {playable.slice(0, 4).map((a, idx) => (
-                                  <div key={`${a.url}-${idx}`} className="space-y-0.5">
-                                    <div className="text-[10px] font-medium text-emerald-900 truncate" title={a.label || a.fileName || a.url}>
-                                      {a.label || a.fileName || `Pista ${idx + 1}`}
-                                    </div>
-                                    <audio
-                                      controls
-                                      preload="none"
-                                      className="w-full h-8"
-                                      src={a.url}
-                                    >
-                                      <track kind="captions" />
-                                    </audio>
-                                  </div>
-                                ))}
-                                {yt && (
-                                  <a
-                                    href={yt}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700 underline"
-                                  >
-                                    <IconMusic size={12} />
-                                    También en YouTube
-                                  </a>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })()}
-                    </td>
-                  </tr>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {hasAudio && (
+                        <button
+                          type="button"
+                          onClick={() => setAudioRow(row)}
+                          className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-lg border bg-emerald-50 border-emerald-200 text-emerald-800"
+                          aria-label={`Audio: ${displayTitle(row)}`}
+                        >
+                          <IconPlay size={14} />
+                          Audio
+                          {playable.length > 1 ? ` (${playable.length})` : ""}
+                        </button>
+                      )}
+                      <a
+                        href={row.imslp_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 px-2.5 py-1.5 rounded-lg border border-indigo-100 bg-indigo-50/50"
+                      >
+                        <IconExternalLink size={14} />
+                        IMSLP
+                      </a>
+                      {canSolicitar && (
+                        <button
+                          type="button"
+                          disabled={
+                            Boolean(row.id_obra_solicitada) ||
+                            solicitingId === row.id
+                          }
+                          onClick={() => openSolicitarConfirm(row)}
+                          className="text-xs font-bold px-2.5 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 disabled:opacity-40"
+                        >
+                          {solicitingId === row.id ? (
+                            <IconLoader size={14} className="animate-spin" />
+                          ) : row.id_obra_solicitada ? (
+                            "Solicitada"
+                          ) : (
+                            "Solicitar"
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  </li>
                 );
               })}
-            </tbody>
-          </table>
+            </ul>
+
+            <table className="hidden md:table w-full text-left text-sm">
+              <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-[10px] uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="px-3 py-2 font-bold">Obra</th>
+                  <th className="px-3 py-2 font-bold">Compositor</th>
+                  <th className="px-3 py-2 font-bold hidden lg:table-cell">
+                    País
+                  </th>
+                  <th className="px-3 py-2 font-bold hidden lg:table-cell">
+                    Orgánico
+                  </th>
+                  <th className="px-3 py-2 font-bold">Lista / Dur.</th>
+                  <th className="px-3 py-2 font-bold">Estado</th>
+                  <th className="px-3 py-2 font-bold text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {pageRows.map((row) => {
+                  const pais =
+                    row.paises?.nombre ||
+                    row.compositores?.paises?.nombre ||
+                    row.nationality_raw ||
+                    "—";
+                  const tagLabels = (row.suggested_tag_ids || [])
+                    .map((id) => tagsById.get(id))
+                    .filter(Boolean);
+                  const playable = pickImslpPlayableAudio(row);
+                  const yt = pickImslpYoutubeUrl(row);
+                  const hasAudio = playable.length > 0 || Boolean(yt);
+                  return (
+                    <tr
+                      key={row.id}
+                      className="border-b border-slate-100 hover:bg-slate-50/80 align-top"
+                    >
+                      <td className="px-3 py-2">
+                        <div className="font-medium text-slate-800">
+                          {displayTitle(row)}
+                        </div>
+                        {tagLabels.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            {tagLabels.map((t) => (
+                              <span
+                                key={t}
+                                className="text-[9px] bg-indigo-50 text-indigo-600 px-1 rounded border border-indigo-100"
+                              >
+                                {t}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-3 py-2 text-slate-600">
+                        {row.composer_label || "—"}
+                      </td>
+                      <td className="px-3 py-2 text-slate-500 hidden lg:table-cell">
+                        {pais}
+                      </td>
+                      <td
+                        className="px-3 py-2 text-xs text-slate-600 font-mono hidden lg:table-cell max-w-[14rem] truncate"
+                        title={
+                          row.instrumentacion || row.instrumentation_raw || ""
+                        }
+                      >
+                        {row.instrumentacion || (
+                          <span className="text-slate-300 font-sans">
+                            (pendiente enrich)
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2 text-xs text-slate-500">
+                        {row.genre_bucket || "—"}
+                        <div className="text-[10px] font-bold text-slate-600">
+                          {formatDuration(row.duration_seconds)}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2">
+                        <div className="flex flex-col gap-1 items-start">
+                          {row.id_obra_ofrn ? (
+                            <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              Ya en OFRN #{row.id_obra_ofrn}
+                            </span>
+                          ) : null}
+                          {row.id_obra_solicitada ? (
+                            <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                              Solicitada #{row.id_obra_solicitada}
+                            </span>
+                          ) : null}
+                          {row.copyright_status ? (
+                            <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+                              {row.copyright_status}
+                            </span>
+                          ) : null}
+                          {!row.id_obra_ofrn &&
+                            !row.id_obra_solicitada &&
+                            !row.copyright_status && (
+                              <span className="text-[10px] text-slate-400">
+                                —
+                              </span>
+                            )}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          {hasAudio && (
+                            <button
+                              type="button"
+                              onClick={() => setAudioRow(row)}
+                              className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded border bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100"
+                              aria-label={`Audio: ${displayTitle(row)}`}
+                            >
+                              <IconPlay size={14} />
+                              Audio
+                              {playable.length > 1
+                                ? ` (${playable.length})`
+                                : ""}
+                            </button>
+                          )}
+                          <a
+                            href={row.imslp_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-800 px-2 py-1 rounded hover:bg-indigo-50"
+                            title="Abrir en IMSLP"
+                          >
+                            <IconExternalLink size={14} />
+                            IMSLP
+                          </a>
+                          {canSolicitar && (
+                            <button
+                              type="button"
+                              disabled={
+                                Boolean(row.id_obra_solicitada) ||
+                                solicitingId === row.id
+                              }
+                              onClick={() => openSolicitarConfirm(row)}
+                              className="text-xs font-bold px-2.5 py-1 rounded border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
+                              {solicitingId === row.id ? (
+                                <IconLoader
+                                  size={14}
+                                  className="animate-spin"
+                                />
+                              ) : row.id_obra_solicitada ? (
+                                "Solicitada"
+                              ) : (
+                                "Solicitar"
+                              )}
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </>
         )}
       </div>
+
+      {audioRow &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) setAudioRow(null);
+            }}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="imslp-audio-title"
+          >
+            <div
+              className="bg-white w-full sm:max-w-lg rounded-t-2xl sm:rounded-xl shadow-2xl border border-slate-200 overflow-hidden max-h-[88vh] flex flex-col"
+              onMouseDown={(e) => e.stopPropagation()}
+              data-testid="imslp-audio-panel"
+            >
+              <div className="px-4 py-3 border-b bg-emerald-50 flex items-start justify-between gap-2 shrink-0">
+                <div className="min-w-0">
+                  <h3
+                    id="imslp-audio-title"
+                    className="text-sm font-bold text-emerald-950"
+                  >
+                    Audio de referencia
+                  </h3>
+                  <p className="text-xs text-emerald-900/80 mt-0.5 break-words">
+                    {displayTitle(audioRow)}
+                    {audioRow.composer_label
+                      ? ` · ${audioRow.composer_label}`
+                      : ""}
+                  </p>
+                  <p className="text-[11px] text-emerald-800/70 mt-0.5">
+                    Duración catálogo:{" "}
+                    {formatDuration(audioRow.duration_seconds)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAudioRow(null)}
+                  className="text-slate-400 hover:text-slate-600 shrink-0"
+                  aria-label="Cerrar"
+                >
+                  <IconX size={18} />
+                </button>
+              </div>
+              <div className="p-4 space-y-3 overflow-y-auto flex-1 min-h-0">
+                {(() => {
+                  const yt = pickImslpYoutubeUrl(audioRow);
+                  const ytId = yt ? getYoutubeVideoId(yt) : null;
+                  const playable = pickImslpPlayableAudio(audioRow);
+                  return (
+                    <>
+                      {ytId && (
+                        <div className="space-y-1.5">
+                          <div className="text-[10px] font-bold uppercase text-slate-500">
+                            YouTube
+                          </div>
+                          <div className="aspect-video w-full overflow-hidden rounded-lg border border-slate-200 bg-black">
+                            <iframe
+                              title={`YouTube ${displayTitle(audioRow)}`}
+                              src={`https://www.youtube.com/embed/${ytId}`}
+                              className="h-full w-full"
+                              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                              allowFullScreen
+                            />
+                          </div>
+                        </div>
+                      )}
+                      {playable.length > 0 && (
+                        <div className="space-y-2">
+                          <div className="text-[10px] font-bold uppercase text-slate-500">
+                            Pistas IMSLP
+                          </div>
+                          <p className="text-[11px] text-slate-600 leading-snug">
+                            IMSLP bloquea la reproducción embebida (anti-bot).
+                            Abrí cada pista en IMSLP para escucharla ahí.
+                          </p>
+                          <ul className="space-y-1.5">
+                            {playable.slice(0, 8).map((a, idx) => {
+                              const href = imslpFileWikiUrl(a);
+                              return (
+                                <li key={`${a.url}-${idx}`}>
+                                  <a
+                                    href={href || a.url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-sm text-emerald-950 hover:bg-emerald-100"
+                                  >
+                                    <IconPlay size={16} className="shrink-0" />
+                                    <span className="min-w-0 flex-1 truncate font-medium">
+                                      {a.label ||
+                                        a.fileName ||
+                                        `Pista ${idx + 1}`}
+                                    </span>
+                                    <IconExternalLink
+                                      size={14}
+                                      className="shrink-0 text-emerald-700"
+                                    />
+                                  </a>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                      )}
+                      {!ytId && playable.length === 0 && (
+                        <p className="text-sm text-slate-500">
+                          No hay audio de referencia para esta obra.
+                        </p>
+                      )}
+                      <a
+                        href={audioRow.imslp_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-bold text-indigo-700 underline"
+                      >
+                        <IconExternalLink size={12} />
+                        Abrir ficha IMSLP
+                      </a>
+                    </>
+                  );
+                })()}
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
 
       {confirmRow &&
         createPortal(

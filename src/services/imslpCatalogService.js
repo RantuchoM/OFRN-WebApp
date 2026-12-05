@@ -70,12 +70,39 @@ export function pickImslpYoutubeUrl(row) {
   return yt?.url || null;
 }
 
-/** Audios IMSLP reproducibles con elemento audio HTML (no YouTube). */
+const BROWSER_AUDIO_EXT = /\.(mp3|ogg|oga|m4a|wav)(?:\?|$)/i;
+const FLAKY_AUDIO_EXT = /\.(flac)(?:\?|$)/i;
+
+function audioExtRank(ref) {
+  const name = `${ref?.fileName || ""} ${ref?.url || ""}`.toLowerCase();
+  const mime = String(ref?.mime || "").toLowerCase();
+  if (BROWSER_AUDIO_EXT.test(name) || /audio\/(mpeg|mp3|ogg|mp4|wav)/.test(mime))
+    return 0;
+  if (FLAKY_AUDIO_EXT.test(name) || /flac/.test(mime)) return 2;
+  return 1;
+}
+
+/**
+ * Audios IMSLP de referencia (no YouTube).
+ * Preferir mp3/ogg (reproducibles en móvil); flac al final.
+ * Nota: IMSLP anti-bot bloquea GET embebido cross-site → la UI abre File: en pestaña.
+ */
 export function pickImslpPlayableAudio(row) {
   const refs = Array.isArray(row?.audio_refs) ? row.audio_refs : [];
-  return refs.filter(
-    (a) => a?.source === "imslp" && a?.url && /^https:\/\//i.test(a.url),
-  );
+  return refs
+    .filter((a) => a?.source === "imslp" && a?.url && /^https:\/\//i.test(a.url))
+    .slice()
+    .sort((a, b) => audioExtRank(a) - audioExtRank(b));
+}
+
+/** Página File: de IMSLP (mejor que /images/…: tras bot-check muestra player). */
+export function imslpFileWikiUrl(ref) {
+  const name = String(ref?.fileName || "").trim();
+  if (name) {
+    return `https://imslp.org/wiki/File:${encodeURIComponent(name.replace(/ /g, "_"))}`;
+  }
+  if (ref?.url) return ref.url;
+  return null;
 }
 
 const IMSLP_CATALOG_SELECT = `
