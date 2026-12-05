@@ -26,6 +26,8 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 - [x] Vientos Pass A (2026-12-05): band **1234** → **753** new (noParts 468); ensemble **210** → **126** new (noParts 77); total bucket **879**; compositores+254. Paginación IMSLP: `continue.categorymembers.cmcontinue`.
 - [x] Vientos Pass B (`--genre-bucket=Winds`): **879/879** ok; instr **365**; dur **355**; ediciones **851**; NON-PD **29**.
 - [x] Pass C corrida offline post-Vientos (catálogo completo); mail Archivo con cantidades A/B/C (`ofrn.archivo@gmail.com`).
+- [x] Pasada E (score PDF): columnas `score_url` / `score_file_name` / `score_enriched_at` (migración `20261205115657_imslp_catalog_score_pass_e.sql`); script `enrich-imslp-catalog-pass-e.mjs` + `lib/imslpPassE.mjs`. Resuelve `File:` → `/images/…pdf` vía imageinfo (ágil, desde `editions.scoreFiles`; `--refetch` opcional). UI botón **Score** abre el PDF en **pestaña nueva** (sin embed). Backfill 2026-12-05: **6322** procesadas → **2271** con `score_url`.
+- [x] YouTube search (fallback sin audio IMSLP): `youtube_searched_at` (migración `20261205120246_imslp_catalog_youtube_search.sql`); script `enrich-imslp-catalog-youtube.mjs` + `lib/imslpYoutubePick.mjs` vía edge `youtube-search`. Preferir candidato con Score/Score-Video; **si no hay, aceptar versión válida** (apellido + tokens de título; duración si existe). Reanudable (quota API).
 
 ### Conteos pasada A (por `genre_bucket`, post-dedupe)
 
@@ -61,6 +63,9 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 | Filtro tags | `TagMultiSelect` sobre `suggested_tag_ids` del slice actual (AND). Chips bajo título; al Solicitar se copian a la obra. |
 | Pass D audio | Priorizar archivos IMSLP (`imslpaudio` → `audio_refs` source=`imslp`). YT solo fallback en `audio_refs` si no hay IMSLP; siempre guardar primer YT en `link_youtube` si aparece. UI: modal Audio — **YouTube embed** si hay `link_youtube`; pistas IMSLP abren el **URL directo** `/images/…mp3` en pestaña nueva (anti-bot bloquea embed). Móvil: cards con duración. Al Solicitar: `link_youtube` + nota de pistas IMSLP en observaciones. |
 | Pass D reanudable | Solo filas con `audio_enriched_at IS NULL` (salvo `--force` / `--titles=`). Mail Archivo: solo final (salvo `--no-mail`). |
+| Pass E score PDF | Link directo `https://imslp.org/images/…pdf` del Full Score preferido. UI **Score** → pestaña nueva (como audio; sin embed). Preferir `editions[].scoreFiles` + imageinfo (sin re-parse). Sin scoreFiles → marcar enrichado con `score_url` null; `--refetch` para parsear Full Scores. Al Solicitar: anotar `Score PDF:` en observaciones. |
+| Pass E reanudable | Solo filas con `score_enriched_at IS NULL` (salvo `--force`). Mail Archivo: solo final (salvo `--no-mail`). |
+| YouTube search | Solo filas **sin** audio IMSLP y sin `link_youtube`. Edge `youtube-search` (YOUTUBE_API_KEY). Preferir título con Score/Score-Video; **Score no es obligatorio** — basta match válido compositor+obra. Guarda `link_youtube` + ref en `audio_refs`. Reanudable con `youtube_searched_at` (quota ~100 searches/día en plan free). |
 
 ## Reglas de producto (pasada B — enrich)
 
@@ -97,5 +102,10 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 - `scripts/sync-imslp-percussion-catalog.mjs` (percusión dúo+trío Pass A)
 - `scripts/sync-imslp-winds-catalog.mjs` (vientos banda/ensemble Pass A)
 - `scripts/enrich-imslp-catalog-pass-d.mjs` + `scripts/lib/imslpPassD.mjs`
+- `scripts/enrich-imslp-catalog-pass-e.mjs` + `scripts/lib/imslpPassE.mjs`
+- `scripts/enrich-imslp-catalog-youtube.mjs` + `scripts/lib/imslpYoutubePick.mjs`
+- `supabase/functions/youtube-search/index.ts`
 - `supabase/migrations/20261205022920_imslp_catalog.sql`
 - `supabase/migrations/20261205110831_imslp_catalog_audio_pass_d.sql`
+- `supabase/migrations/20261205115657_imslp_catalog_score_pass_e.sql`
+- `supabase/migrations/20261205120246_imslp_catalog_youtube_search.sql`

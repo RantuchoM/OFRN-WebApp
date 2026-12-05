@@ -5,6 +5,7 @@ import {
   IconChevronDown,
   IconChevronUp,
   IconExternalLink,
+  IconFileText,
   IconFilter,
   IconLoader,
   IconMusic,
@@ -23,6 +24,7 @@ import { matchesMultiTokenSearch } from "../../utils/sanitize";
 import {
   fetchImslpCatalog,
   pickImslpPlayableAudio,
+  pickImslpScoreUrl,
   pickImslpYoutubeUrl,
   solicitarImslpCatalogRow,
 } from "../../services/imslpCatalogService";
@@ -780,6 +782,7 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                 const playable = pickImslpPlayableAudio(row);
                 const yt = pickImslpYoutubeUrl(row);
                 const hasAudio = playable.length > 0 || Boolean(yt);
+                const scoreUrl = pickImslpScoreUrl(row);
                 return (
                   <li key={row.id} className="px-3 py-3 space-y-2">
                     <div className="min-w-0">
@@ -850,6 +853,18 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                           {playable.length > 1 ? ` (${playable.length})` : ""}
                         </button>
                       )}
+                      {scoreUrl ? (
+                        <a
+                          href={scoreUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-lg border bg-sky-50 border-sky-200 text-sky-900"
+                          title="Abrir Score PDF en pestaña nueva"
+                        >
+                          <IconFileText size={14} />
+                          Score
+                        </a>
+                      ) : null}
                       <a
                         href={row.imslp_url}
                         target="_blank"
@@ -913,6 +928,7 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                   const playable = pickImslpPlayableAudio(row);
                   const yt = pickImslpYoutubeUrl(row);
                   const hasAudio = playable.length > 0 || Boolean(yt);
+                  const scoreUrl = pickImslpScoreUrl(row);
                   return (
                     <tr
                       key={row.id}
@@ -1001,6 +1017,18 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                                 : ""}
                             </button>
                           )}
+                          {scoreUrl ? (
+                            <a
+                              href={scoreUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded border bg-sky-50 border-sky-200 text-sky-900 hover:bg-sky-100"
+                              title="Abrir Score PDF en pestaña nueva"
+                            >
+                              <IconFileText size={14} />
+                              Score
+                            </a>
+                          ) : null}
                           <a
                             href={row.imslp_url}
                             target="_blank"
@@ -1259,6 +1287,17 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                     </div>
                   </div>
                 )}
+                {pickImslpScoreUrl(confirmRow) ? (
+                  <a
+                    href={pickImslpScoreUrl(confirmRow)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-sky-900 bg-sky-50 border border-sky-200 rounded-lg px-2.5 py-1.5"
+                  >
+                    <IconFileText size={13} />
+                    Abrir Score PDF
+                  </a>
+                ) : null}
 
                 <div>
                   <div className="text-[10px] font-bold uppercase text-slate-500 mb-1.5">
