@@ -24,6 +24,8 @@ Alinear `giras_localidades` (y notas de concierto que nombraban la ciudad) de lo
 
 Migraciones:
 - `supabase/migrations/20261205133756_fix_localias_giras_2027_pdf.sql`
+- `supabase/migrations/20261205134002_fix_tramos_localias_giras_2027.sql`
+- `supabase/migrations/20261205163116_clear_subtitulos_import_giras_2027.sql` (null de `subtitulo` importado en todas las giras 2027)
 
 Convención: multi-ciudad con conciertos en días distintos → un corte en `fecha_hasta` (10:00), tramo 0 = primera ciudad, tramo 1 = segunda (último día).
 
@@ -34,3 +36,4 @@ Convención: multi-ciudad con conciertos en días distintos → un corte en `fec
 - [x] Deploy a proyecto linked
 - [x] Verificación post-apply de las 7 giras
 - [x] Tramos Cipolletti→Regina en P7; limpieza en P6/P13
+- [x] Subtítulos de importación 2027 anulados (directores/solistas/ciudades duplicados)
