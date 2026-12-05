@@ -26,6 +26,7 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 - [x] Vientos Pass A (2026-12-05): band **1234** → **753** new (noParts 468); ensemble **210** → **126** new (noParts 77); total bucket **879**; compositores+254. Paginación IMSLP: `continue.categorymembers.cmcontinue`.
 - [x] Vientos Pass B (`--genre-bucket=Winds`): **879/879** ok; instr **365**; dur **355**; ediciones **851**; NON-PD **29**.
 - [x] Pass C corrida offline post-Vientos (catálogo completo); mail Archivo con cantidades A/B/C (`ofrn.archivo@gmail.com`).
+- [x] Vientos orgánico desde partes (`scripts/refine-imslp-winds-parts-org.mjs` + `lib/imslpWindsPartsOrg.mjs`, 2026-12-05): **512** Winds sin orgánico → **131** inferidos desde File Description de partes; **381** → **`Vientos (sin detalle)`** (0 fallos API). UI ya no muestra `(pendiente enrich)` en esas filas. Pass B (`enrichFromWikitext`) aplica la misma regla cuando `genre_bucket=Winds` y InstrDetail no parsea.
 
 ### Conteos pasada A (por `genre_bucket`, post-dedupe)
 
@@ -50,7 +51,7 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 | Ya en OFRN | badge con `id_obra_ofrn` |
 | Solicitada | badge + botón deshabilitado vía `id_obra_solicitada` |
 | NON-PD US | se muestran; decisión de derechos fuera del filtro |
-| Orgánico vacío | filtro de instrumentación no oculta filas sin enrich (misma heurística que Archivo); UI muestra `(pendiente enrich)` |
+| Orgánico vacío | filtro de instrumentación no oculta filas sin enrich (misma heurística que Archivo); UI muestra `(pendiente enrich)` solo si `instrumentacion` es null/vacío. En **Vientos**, tras el refine de partes: o shorthand OFRN o el literal **`Vientos (sin detalle)`** (nunca pendiente). |
 | Orgánico en UI | Desktop (`lg+`): columna propia. Mobile/tablet (`<lg`): texto mono compacto bajo título/compositor (misma celda Obra) |
 | Pestañas slice | `Orquesta` = buckets orquestales (excl. cámara/vientos dedicados); `Cuerdas` = `String Orchestra`; `Vientos` = `Winds` **o** residual orquestal sin `Str` con vientos (perc/Key/Hp OK); `Quinteto maderas` = `Wind Quintet`; `Bronces 1.2.1.1` = `Brass 1.2.1.1`; `Percusión` = `Percussion` (dúos+tríos) |
 | Sin solistas | Oculta filas cuyo `instrumentacion` tiene prefijo Pass C (`Vn - …`, `Key - …`, `2xFl - …`) |
@@ -96,6 +97,7 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 - `scripts/sync-imslp-brass-catalog.mjs` (bronces 1.2.1.1 Pass A)
 - `scripts/sync-imslp-percussion-catalog.mjs` (percusión dúo+trío Pass A)
 - `scripts/sync-imslp-winds-catalog.mjs` (vientos banda/ensemble Pass A)
+- `scripts/lib/imslpWindsPartsOrg.mjs` + `scripts/refine-imslp-winds-parts-org.mjs` (orgánico desde partes / `Vientos (sin detalle)`)
 - `scripts/enrich-imslp-catalog-pass-d.mjs` + `scripts/lib/imslpPassD.mjs`
 - `supabase/migrations/20261205022920_imslp_catalog.sql`
 - `supabase/migrations/20261205110831_imslp_catalog_audio_pass_d.sql`

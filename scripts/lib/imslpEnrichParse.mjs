@@ -6,6 +6,7 @@ import {
   imslpInstrDetailToOfrn,
   parseImslpDurationToSeconds,
 } from "./imslpInstrDetail.mjs";
+import { resolveWindsOrgFromWikitext } from "./imslpWindsPartsOrg.mjs";
 
 const SOLFEGE = {
   C: "Do",
@@ -541,7 +542,14 @@ export function enrichFromWikitext(wikitext, categories, row) {
     fieldBlock(wikitext, "InstrDetail") ||
     fieldValue(wikitext, "Instrumentation") ||
     "";
-  const instrumentacion = resolveInstrumentacion(instrRaw);
+  let instrumentacion = resolveInstrumentacion(instrRaw);
+  // Vientos: si InstrDetail no dio shorthand, inferir desde File Description
+  // de partes; si tampoco, "Vientos (sin detalle)".
+  if (!instrumentacion && String(row?.genre_bucket || "") === "Winds") {
+    instrumentacion = resolveWindsOrgFromWikitext(wikitext, {
+      existingInstr: "",
+    }).instrumentacion;
+  }
   const durationRaw = fieldValue(wikitext, "Average Duration");
   const duration_seconds = parseImslpDurationToSeconds(durationRaw);
   const key_raw = formatImslpKey(fieldValue(wikitext, "Key"));
