@@ -7,6 +7,7 @@ import {
   IconEdit,
   IconMapPin,
   IconMusic,
+  IconTrophy,
 } from "../../components/ui/Icons";
 import { useAuth } from "../../context/AuthContext";
 import AppNavLink from "../../components/ui/AppNavLink";
@@ -26,6 +27,12 @@ import {
   seatingApellidoNombre,
   withGiraGuestNationality,
 } from "../../utils/integranteDisplayName";
+import {
+  concertoWinnerForIntegrante,
+  firstConcertoWinnerBadge,
+  firstConcertoWinnerYear,
+  giraHasConcertoWinner,
+} from "../../utils/concertoCompeticion";
 
 const GRID_COLS =
   "grid-cols-[5.25rem_6.75rem_7.25rem_minmax(7rem,10rem)_minmax(10rem,1.6fr)_minmax(12rem,1.25fr)_minmax(9rem,11rem)_7.5rem] items-start gap-x-3";
@@ -101,23 +108,47 @@ function personLabel(row) {
   return withGiraGuestNationality(label, row);
 }
 
-function confirmedByRole(gira, rol) {
+function confirmedArtistsByRole(gira, rol) {
   return (gira.giras_integrantes || [])
     .filter((r) => r.rol === rol && r.estado === "confirmado")
-    .map(personLabel)
+    .map((row) => {
+      const label = personLabel(row);
+      if (!label) return null;
+      const winner = concertoWinnerForIntegrante(gira, row.id_integrante);
+      return {
+        key: row.id_integrante || label,
+        label,
+        winner,
+      };
+    })
     .filter(Boolean);
 }
 
-function ArtistNames({ names, emptyClassName, nameClassName }) {
-  if (!names.length) {
+function ArtistNames({ artists, emptyClassName, nameClassName }) {
+  if (!artists.length) {
     return <span className={emptyClassName}>—</span>;
   }
-  const tip = names.join(" · ");
+  const tip = artists
+    .map((a) =>
+      a.winner?.badge ? `${a.label} · ${a.winner.badge}` : a.label,
+    )
+    .join(" · ");
   return (
     <div className="min-w-0 space-y-0.5" title={tip}>
-      {names.map((name, index) => (
-        <div key={`${index}-${name}`} className={nameClassName}>
-          {name}
+      {artists.map((artist, index) => (
+        <div
+          key={`${index}-${artist.key}`}
+          className={`inline-flex max-w-full items-start gap-1 ${nameClassName}`}
+        >
+          {artist.winner ? (
+            <IconTrophy
+              size={11}
+              className="mt-0.5 shrink-0 text-amber-600"
+            />
+          ) : null}
+          <span className="min-w-0 break-words whitespace-normal">
+            {artist.label}
+          </span>
         </div>
       ))}
     </div>
@@ -298,11 +329,11 @@ function GiraTableRow({
 
   const concerts = useMemo(() => programConcerts(gira), [gira]);
   const directors = useMemo(
-    () => confirmedByRole(gira, "director"),
+    () => confirmedArtistsByRole(gira, "director"),
     [gira],
   );
   const soloists = useMemo(
-    () => confirmedByRole(gira, "solista"),
+    () => confirmedArtistsByRole(gira, "solista"),
     [gira],
   );
   const sources = sourceEntries(gira, ensemblesList);
@@ -497,17 +528,30 @@ function GiraTableRow({
 
         <div className="w-full min-w-0 leading-snug text-center md:text-left">
           <ArtistNames
-            names={directors}
+            artists={directors}
             emptyClassName="hidden text-slate-300 md:block"
-            nameClassName="break-words whitespace-normal text-center text-xs font-semibold text-indigo-700 md:text-left"
+            nameClassName="text-center text-xs font-semibold text-indigo-700 md:text-left"
           />
           <div className={directors.length && soloists.length ? "mt-1" : ""}>
             <ArtistNames
-              names={soloists}
+              artists={soloists}
               emptyClassName="hidden text-slate-300 md:block"
-              nameClassName="break-words whitespace-normal text-center text-[11px] font-medium text-fuchsia-700 md:text-left"
+              nameClassName="text-center text-[11px] font-medium text-fuchsia-700 md:text-left"
             />
           </div>
+          {giraHasConcertoWinner(gira) ? (
+            <span
+              className="mt-1 inline-flex max-w-full items-center justify-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-800 md:justify-start"
+              title={firstConcertoWinnerBadge(gira)}
+            >
+              <IconTrophy size={10} className="shrink-0" />
+              <span className="truncate">
+                {firstConcertoWinnerYear(gira)
+                  ? `Ganador ${firstConcertoWinnerYear(gira)}`
+                  : "Ganador"}
+              </span>
+            </span>
+          ) : null}
         </div>
         </div>
 

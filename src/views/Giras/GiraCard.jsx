@@ -13,6 +13,7 @@ import {
   IconHotel,
   IconAlertTriangle,
   IconEdit,
+  IconTrophy,
 } from "../../components/ui/Icons";
 import VenueStatusPin from "../../components/ui/VenueStatusPin";
 import LocacionNombreSpan, {
@@ -33,6 +34,12 @@ import {
   seatingApellidoNombre,
   withGiraGuestNationality,
 } from "../../utils/integranteDisplayName";
+import {
+  concertoWinnerForIntegrante,
+  firstConcertoWinnerBadge,
+  firstConcertoWinnerYear,
+  giraHasConcertoWinner,
+} from "../../utils/concertoCompeticion";
 
 const sliceTime = (value, fallback) => {
   if (value == null || value === "") return fallback;
@@ -413,13 +420,23 @@ export default function GiraCard({
             <div className="min-w-0 space-y-0.5 font-medium text-[13px] leading-snug">
               {soloists.map((p) => {
                 const label = getName(p);
+                const winner = concertoWinnerForIntegrante(
+                  gira,
+                  p.id_integrante,
+                );
                 return (
                   <div
                     key={p.id_integrante || label}
-                    className="break-words whitespace-normal"
-                    title={label}
+                    className="inline-flex max-w-full items-start gap-1 break-words whitespace-normal"
+                    title={winner?.badge ? `${label} · ${winner.badge}` : label}
                   >
-                    {label}
+                    {winner ? (
+                      <IconTrophy
+                        size={12}
+                        className="mt-0.5 shrink-0 text-amber-600"
+                      />
+                    ) : null}
+                    <span className="min-w-0">{label}</span>
                   </div>
                 );
               })}
@@ -580,7 +597,6 @@ export default function GiraCard({
         .map(formatName)
         .filter((n) => n.trim() !== "," && n.trim() !== "");
     const dirNames = cleanNames(directors);
-    const solNames = cleanNames(soloists);
     let output = [];
     if (dirNames.length > 0)
       output.push(
@@ -592,16 +608,42 @@ export default function GiraCard({
           Dir: {dirNames.join(" · ")}
         </span>,
       );
-    if (solNames.length > 0)
+    if (soloists.length > 0) {
+      const tip = soloists
+        .map((p) => {
+          const label = formatName(p);
+          const winner = concertoWinnerForIntegrante(gira, p.id_integrante);
+          return winner?.badge ? `${label} · ${winner.badge}` : label;
+        })
+        .filter(Boolean)
+        .join(" · ");
       output.push(
         <span
           key="sol"
-          className="font-semibold text-fuchsia-700 break-words whitespace-normal"
-          title={solNames.join(" · ")}
+          className="inline-flex flex-wrap items-center gap-x-1 gap-y-0.5 font-semibold text-fuchsia-700 break-words whitespace-normal"
+          title={tip}
         >
-          Solista/s: {solNames.join(" · ")}
+          <span>Solista/s:</span>
+          {soloists.map((p, index) => {
+            const label = formatName(p);
+            if (!label) return null;
+            const winner = concertoWinnerForIntegrante(gira, p.id_integrante);
+            return (
+              <span
+                key={p.id_integrante || `${label}-${index}`}
+                className="inline-flex items-center gap-0.5"
+              >
+                {index > 0 ? <span className="opacity-50">·</span> : null}
+                {winner ? (
+                  <IconTrophy size={12} className="shrink-0 text-amber-600" />
+                ) : null}
+                <span>{label}</span>
+              </span>
+            );
+          })}
         </span>,
       );
+    }
     return output.length > 0 ? output : null;
   };
 
@@ -1068,6 +1110,19 @@ export default function GiraCard({
                   </p>
                 )}
               </AppNavLink>
+              {giraHasConcertoWinner(gira) ? (
+                <span
+                  className="mt-1 inline-flex max-w-full items-center justify-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-800"
+                  title={firstConcertoWinnerBadge(gira)}
+                >
+                  <IconTrophy size={11} className="shrink-0" />
+                  <span className="truncate">
+                    {firstConcertoWinnerYear(gira)
+                      ? `Ganador ${firstConcertoWinnerYear(gira)}`
+                      : "Ganador"}
+                  </span>
+                </span>
+              ) : null}
             </div>
             <div className="min-w-full w-full h-40 snap-center p-3 flex flex-col relative px-8">
               <div className="flex-1 overflow-hidden pt-2">

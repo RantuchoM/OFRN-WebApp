@@ -9,6 +9,29 @@ import {
 } from "../utils/giraDateRange";
 import { seatingApellidoNombre } from "../utils/integranteDisplayName";
 import { personalCoberturaTagFromRow } from "../utils/coberturaGira";
+import { fetchConcertoWinnersByProgramaIds } from "../utils/concertoCompeticion";
+
+/**
+ * Adjunta `concerto_ganadores` (Map id_integrante → { badge, editionYear })
+ * para el trofeo en listado / Difusión.
+ */
+async function enrichConcertoWinners(supabase, programs) {
+  if (!programs?.length) return programs || [];
+  const byPrograma = await fetchConcertoWinnersByProgramaIds(
+    supabase,
+    programs.map((p) => p.id),
+  );
+  return programs.map((g) => {
+    const winnersMap = byPrograma.get(String(g.id));
+    const concerto_ganadores = {};
+    if (winnersMap) {
+      for (const [integranteId, info] of winnersMap.entries()) {
+        concerto_ganadores[integranteId] = info;
+      }
+    }
+    return { ...g, concerto_ganadores };
+  });
+}
 
 /** Select completo (editores / management): nómina anidada para tarjetas densas. */
 export const GIRAS_LIST_SELECT = `
@@ -334,7 +357,7 @@ async function fetchPersonalGiras(
   );
 
   const listReferenceDate = toLocalDateString();
-  const result = enriched.filter((g) =>
+  let result = enriched.filter((g) =>
     programOverlapsDateRange(
       g,
       filterDateStart,
@@ -343,6 +366,7 @@ async function fetchPersonalGiras(
     ),
   );
   result.sort((a, b) => compareProgramsForList(a, b, listReferenceDate));
+  result = await enrichConcertoWinners(supabase, result);
   return result;
 }
 
@@ -409,6 +433,7 @@ async function fetchAuthenticatedGiras(
   result.sort((a, b) =>
     compareProgramsForList(a, b, listReferenceDate),
   );
+  result = await enrichConcertoWinners(supabase, result);
 
   return result;
 }
@@ -431,6 +456,7 @@ export function girasListQueryKey({
   return [
     "giras-list",
     "cobertura-tags-v1",
+    "concerto-ganadores-v1",
     userId,
     isGuest,
     userRole,

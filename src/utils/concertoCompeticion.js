@@ -1648,3 +1648,100 @@ export function concertoWinnerFromRepertorioObra(obraItem) {
     editionYear: concertoEditionYear(edicion),
   };
 }
+
+/**
+ * Mapa `id_programa → Map(id_integrante → { badge, editionYear })`
+ * para marcar ganadores en el listado de giras (pocas filas: solo ejecuciones vinculadas).
+ */
+export async function fetchConcertoWinnersByProgramaIds(supabase, programIds) {
+  const wanted = new Set(
+    (programIds || [])
+      .map(Number)
+      .filter(Number.isFinite)
+      .map(String),
+  );
+  if (!wanted.size) return new Map();
+
+  const { data, error } = await supabase
+    .from("repertorio_obras")
+    .select(
+      `
+      id,
+      id_concerto_participante,
+      programas_repertorios!inner ( id_programa ),
+      ${REPERTORIO_OBRA_CONCERTO_GANADOR_EMBED}
+    `,
+    )
+    .not("id_concerto_participante", "is", null);
+
+  if (error) {
+    console.warn("[concerto] winners by programa:", error.message || error);
+    return new Map();
+  }
+
+  const byPrograma = new Map();
+  for (const row of data || []) {
+    const programaId = Number(row?.programas_repertorios?.id_programa);
+    if (!Number.isFinite(programaId) || !wanted.has(String(programaId))) {
+      continue;
+    }
+    const winner = concertoWinnerFromRepertorioObra(row);
+    if (!winner?.integranteIds?.length) continue;
+    if (!byPrograma.has(String(programaId))) {
+      byPrograma.set(String(programaId), new Map());
+    }
+    const perIntegrante = byPrograma.get(String(programaId));
+    for (const integranteId of winner.integranteIds) {
+      perIntegrante.set(String(integranteId), {
+        badge: winner.badge,
+        editionYear: winner.editionYear,
+      });
+    }
+  }
+  return byPrograma;
+}
+
+/** Lookup rápido: info de ganador del integrante en esa gira, o null. */
+export function concertoWinnerForIntegrante(gira, integranteId) {
+  const map = gira?.concerto_ganadores;
+  if (!map || integranteId == null) return null;
+  if (map instanceof Map) return map.get(String(integranteId)) || null;
+  return map[String(integranteId)] || null;
+}
+
+/** ¿La gira tiene al menos un ganador de Concerto Competition? */
+export function giraHasConcertoWinner(gira) {
+  const map = gira?.concerto_ganadores;
+  if (!map) return false;
+  if (map instanceof Map) return map.size > 0;
+  return Object.keys(map).length > 0;
+}
+
+/** Primer badge de la gira (para chip compacto en móvil). */
+export function firstConcertoWinnerBadge(gira) {
+  const map = gira?.concerto_ganadores;
+  if (!map) return "";
+  if (map instanceof Map) {
+    for (const info of map.values()) {
+      if (info?.badge) return info.badge;
+    }
+    return "";
+  }
+  for (const info of Object.values(map)) {
+    if (info?.badge) return info.badge;
+  }
+  return "";
+}
+
+/** Año del primer ganador de la gira (chip corto «Ganador 2026»). */
+export function firstConcertoWinnerYear(gira) {
+  const map = gira?.concerto_ganadores;
+  if (!map) return "";
+  const values = map instanceof Map ? map.values() : Object.values(map);
+  for (const info of values) {
+    if (info?.editionYear) return String(info.editionYear);
+    const fromBadge = String(info?.badge || "").match(/\((\d{4})\)/);
+    if (fromBadge) return fromBadge[1];
+  }
+  return "";
+}
