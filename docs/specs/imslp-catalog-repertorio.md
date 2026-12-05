@@ -15,7 +15,7 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 - [x] Pasada B ejecutada (2026-12-05): **5132/5132** con `enriched_at`; lote reanudable `enriched_at IS NULL` (3979 en la corrida final); OK 3951 · fallos API/página 28 (marcados `ENRICH_FAIL` + `enriched_at` para no reintentar); con `instrumentacion` **4759**; con `duration_seconds` **1666**; con ediciones **3401**; NON-PD **61**. Mail **solo final** a `ofrn.archivo@gmail.com` (sin `--progress-mail`); hitos de chat cada ~150 en `/opt/cursor/artifacts/imslp-pass-b-chat-progress.log`
 - [x] Script refine pasada C (`scripts/refine-imslp-catalog-pass-c.mjs` + `scripts/lib/imslpPassC.mjs`) — offline sobre raw/editions de B
 - [x] Pasada C ejecutada (2026-12-05): **5132** filas vistas; **3536** updates; **776** orgánicos con solista (prefijo OFRN); **767** con solista detectado; **3401** editions re-rankeadas; mail final a Archivo; **0** fallos
-- [ ] Pasada D (opcional): audio de referencia — preferir `{{#fte:imslpaudio}}` alojado en IMSLP (ogg/mp3) cuando exista; YouTube solo si vínculo fácil/seguro y no hay audio IMSLP
+- [x] Pasada D (en curso / UI lista): audio de referencia — columnas `audio_refs` / `link_youtube` / `audio_enriched_at` (migración `20261205110831_imslp_catalog_audio_pass_d.sql`); script `enrich-imslp-catalog-pass-d.mjs` + `lib/imslpPassD.mjs`; UI botón **Audio** con `<audio controls>` (IMSLP); YT como link / al Solicitar → `obras.link_youtube`. Preferir `{{#fte:imslpaudio}}`; YouTube solo fallback.
 - [x] UI IMSLP: pestañas **Orquesta** / **Cuerdas** / **Vientos** / **Quinteto maderas** / **Bronces 1.2.1.1** / **Percusión** + filtro **Sin solistas**
 - [x] Slice WW5 (Quinteto maderas): sync A (`sync-imslp-wind-quintet-catalog.mjs`) — categoría `For flute, oboe, clarinet, bassoon, horn`; filtro **`===Parts===` o `===Scores and Parts===`** (partes sueltas + empaquetados). Re-sync no pisa filas ya enrichadas. **214** filas (`70` Parts + `144` Scores and Parts); ~63 omitidas (MIDI / sin paquete útil).
 - [x] WW5 Pass B (`--genre-bucket=Wind Quintet`): **214/214** `enriched_at`; lote empaquetado **144/144** OK (ediciones **141**, duración **93**, `instrumentacion` aún débil ~**6**+3 previas); NON-PD **9** en el lote nuevo.
@@ -58,7 +58,8 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 | Header búsqueda UI | Chrome compacto (back + título + contador + búsqueda título + botón Filtros). Panel avanzado (compositor/país/lista/**duración min–max**/**tags**/orgánico) **colapsado por defecto**; se abre con Filtros; **se colapsa al scrollear** la tabla hacia abajo. Tabs + Sin solistas en una sola fila. Resultados ocupan el `flex-1` restante. |
 | Filtro duración | Min/max en **minutos** sobre `duration_seconds` (Pass B). Sin duración → no pasa el filtro si hay min o max. |
 | Filtro tags | `TagMultiSelect` sobre `suggested_tag_ids` del slice actual (AND). Chips bajo título; al Solicitar se copian a la obra. |
-| Pass D audio | Priorizar archivos IMSLP (`imslpaudio` / Recordings). YT solo fallback. |
+| Pass D audio | Priorizar archivos IMSLP (`imslpaudio` → `audio_refs` source=`imslp`). YT solo fallback en `audio_refs` si no hay IMSLP; siempre guardar primer YT en `link_youtube` si aparece. UI: botón Audio + `<audio>` nativo (sin Web Audio / CORS). Al Solicitar: `link_youtube` + nota de pistas IMSLP en observaciones. |
+| Pass D reanudable | Solo filas con `audio_enriched_at IS NULL` (salvo `--force` / `--titles=`). Mail Archivo: solo final (salvo `--no-mail`). |
 
 ## Reglas de producto (pasada B — enrich)
 
@@ -94,4 +95,6 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 - `scripts/sync-imslp-brass-catalog.mjs` (bronces 1.2.1.1 Pass A)
 - `scripts/sync-imslp-percussion-catalog.mjs` (percusión dúo+trío Pass A)
 - `scripts/sync-imslp-winds-catalog.mjs` (vientos banda/ensemble Pass A)
+- `scripts/enrich-imslp-catalog-pass-d.mjs` + `scripts/lib/imslpPassD.mjs`
 - `supabase/migrations/20261205022920_imslp_catalog.sql`
+- `supabase/migrations/20261205110831_imslp_catalog_audio_pass_d.sql`

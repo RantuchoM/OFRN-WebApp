@@ -46,8 +46,36 @@ function buildObservaciones(row, { selectedEdition = null, selectedEditionIndex 
       : editions.length
         ? `Ediciones IMSLP (sin preferida): ${editions.length}`
         : "Ediciones IMSLP: (ninguna parseada)",
+    (() => {
+      const refs = Array.isArray(row?.audio_refs) ? row.audio_refs : [];
+      const imslp = refs.filter((a) => a?.source === "imslp" && a?.url);
+      if (!imslp.length) return null;
+      return `Audio IMSLP: ${imslp
+        .slice(0, 3)
+        .map((a) => a.label || a.fileName || a.url)
+        .join(" · ")}`;
+    })(),
+    row?.link_youtube ? `YouTube: ${row.link_youtube}` : null,
   ].filter(Boolean);
   return lines.join("\n");
+}
+
+/** Primer URL YouTube usable desde Pass D (columna o audio_refs). */
+export function pickImslpYoutubeUrl(row) {
+  if (row?.link_youtube && String(row.link_youtube).trim()) {
+    return String(row.link_youtube).trim();
+  }
+  const refs = Array.isArray(row?.audio_refs) ? row.audio_refs : [];
+  const yt = refs.find((a) => a?.source === "youtube" && a?.url);
+  return yt?.url || null;
+}
+
+/** Audios IMSLP reproducibles con elemento audio HTML (no YouTube). */
+export function pickImslpPlayableAudio(row) {
+  const refs = Array.isArray(row?.audio_refs) ? row.audio_refs : [];
+  return refs.filter(
+    (a) => a?.source === "imslp" && a?.url && /^https:\/\//i.test(a.url),
+  );
 }
 
 const IMSLP_CATALOG_SELECT = `
@@ -71,6 +99,9 @@ const IMSLP_CATALOG_SELECT = `
   copyright_status,
   editions,
   suggested_tag_ids,
+  audio_refs,
+  link_youtube,
+  audio_enriched_at,
   id_compositor,
   id_pais,
   nationality_raw,
@@ -147,6 +178,7 @@ export async function solicitarImslpCatalogRow(supabase, row, user, opts = {}) {
     (editions.length ? editions[selectedEditionIndex] || editions[0] : null);
 
   const titulo = buildSolicitudTitulo(row);
+  const ytUrl = pickImslpYoutubeUrl(row);
   const payload = {
     titulo,
     estado: "Solicitud",
@@ -160,7 +192,7 @@ export async function solicitarImslpCatalogRow(supabase, row, user, opts = {}) {
     comentarios: "Solicitada desde catálogo IMSLP (Repertorio).",
     id_usuario_carga: user.id,
     link_drive: null,
-    link_youtube: null,
+    link_youtube: ytUrl,
   };
 
   const { data: obra, error } = await supabase
@@ -230,7 +262,7 @@ export async function solicitarImslpCatalogRow(supabase, row, user, opts = {}) {
           estado: "Solicitud",
           instrumentacion: payload.instrumentacion,
           link_drive: null,
-          link_youtube: null,
+          link_youtube: ytUrl,
           observaciones: payload.observaciones,
           comentarios: payload.comentarios,
         },

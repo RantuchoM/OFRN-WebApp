@@ -7,6 +7,8 @@ import {
   IconExternalLink,
   IconFilter,
   IconLoader,
+  IconMusic,
+  IconPlay,
   IconSearch,
   IconX,
 } from "../../components/ui/Icons";
@@ -20,6 +22,8 @@ import { getInstrumentationFilterLabel } from "../../utils/instrumentationFilter
 import { matchesMultiTokenSearch } from "../../utils/sanitize";
 import {
   fetchImslpCatalog,
+  pickImslpPlayableAudio,
+  pickImslpYoutubeUrl,
   solicitarImslpCatalogRow,
 } from "../../services/imslpCatalogService";
 
@@ -178,6 +182,8 @@ export default function ImslpCatalogView({ supabase, onBack }) {
   const [page, setPage] = useState(1);
   const [confirmRow, setConfirmRow] = useState(null);
   const [selectedEditionIndex, setSelectedEditionIndex] = useState(0);
+  /** id de fila con panel de audio abierto (Pass D). */
+  const [audioOpenId, setAudioOpenId] = useState(null);
   const resultsScrollRef = useRef(null);
   const lastScrollTopRef = useRef(0);
 
@@ -837,38 +843,119 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                           )}
                       </div>
                     </td>
-                    <td className="px-3 py-2 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5">
-                        <a
-                          href={row.imslp_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-800 px-2 py-1 rounded hover:bg-indigo-50"
-                          title="Abrir en IMSLP"
-                        >
-                          <IconExternalLink size={14} />
-                          IMSLP
-                        </a>
-                        {canSolicitar && (
-                          <button
-                            type="button"
-                            disabled={
-                              Boolean(row.id_obra_solicitada) ||
-                              solicitingId === row.id
-                            }
-                            onClick={() => openSolicitarConfirm(row)}
-                            className="text-xs font-bold px-2.5 py-1 rounded border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 disabled:opacity-40 disabled:cursor-not-allowed"
-                          >
-                            {solicitingId === row.id ? (
-                              <IconLoader size={14} className="animate-spin" />
-                            ) : row.id_obra_solicitada ? (
-                              "Solicitada"
-                            ) : (
-                              "Solicitar"
+                    <td className="px-3 py-2 text-right">
+                      {(() => {
+                        const playable = pickImslpPlayableAudio(row);
+                        const yt = pickImslpYoutubeUrl(row);
+                        const audioOpen = audioOpenId === row.id;
+                        return (
+                          <div className="flex flex-col items-end gap-1.5">
+                            <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                              {playable.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setAudioOpenId((cur) =>
+                                      cur === row.id ? null : row.id,
+                                    )
+                                  }
+                                  className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded border ${
+                                    audioOpen
+                                      ? "bg-emerald-100 border-emerald-400 text-emerald-900"
+                                      : "bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100"
+                                  }`}
+                                  title="Reproducir audio IMSLP"
+                                  aria-expanded={audioOpen}
+                                  aria-label={`Audio IMSLP: ${displayTitle(row)}`}
+                                >
+                                  <IconPlay size={14} />
+                                  Audio
+                                  {playable.length > 1
+                                    ? ` (${playable.length})`
+                                    : ""}
+                                </button>
+                              )}
+                              {!playable.length && yt && (
+                                <a
+                                  href={yt}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-1 text-xs font-medium text-rose-700 hover:text-rose-900 px-2 py-1 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100"
+                                  title="Abrir YouTube (sin audio IMSLP)"
+                                >
+                                  <IconMusic size={14} />
+                                  YT
+                                </a>
+                              )}
+                              <a
+                                href={row.imslp_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-800 px-2 py-1 rounded hover:bg-indigo-50"
+                                title="Abrir en IMSLP"
+                              >
+                                <IconExternalLink size={14} />
+                                IMSLP
+                              </a>
+                              {canSolicitar && (
+                                <button
+                                  type="button"
+                                  disabled={
+                                    Boolean(row.id_obra_solicitada) ||
+                                    solicitingId === row.id
+                                  }
+                                  onClick={() => openSolicitarConfirm(row)}
+                                  className="text-xs font-bold px-2.5 py-1 rounded border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 disabled:opacity-40 disabled:cursor-not-allowed"
+                                >
+                                  {solicitingId === row.id ? (
+                                    <IconLoader
+                                      size={14}
+                                      className="animate-spin"
+                                    />
+                                  ) : row.id_obra_solicitada ? (
+                                    "Solicitada"
+                                  ) : (
+                                    "Solicitar"
+                                  )}
+                                </button>
+                              )}
+                            </div>
+                            {audioOpen && playable.length > 0 && (
+                              <div
+                                className="w-full max-w-[18rem] rounded-lg border border-emerald-200 bg-emerald-50/80 p-2 text-left space-y-2"
+                                data-testid="imslp-audio-panel"
+                              >
+                                {playable.slice(0, 4).map((a, idx) => (
+                                  <div key={`${a.url}-${idx}`} className="space-y-0.5">
+                                    <div className="text-[10px] font-medium text-emerald-900 truncate" title={a.label || a.fileName || a.url}>
+                                      {a.label || a.fileName || `Pista ${idx + 1}`}
+                                    </div>
+                                    <audio
+                                      controls
+                                      preload="none"
+                                      className="w-full h-8"
+                                      src={a.url}
+                                    >
+                                      <track kind="captions" />
+                                    </audio>
+                                  </div>
+                                ))}
+                                {yt && (
+                                  <a
+                                    href={yt}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700 underline"
+                                  >
+                                    <IconMusic size={12} />
+                                    También en YouTube
+                                  </a>
+                                )}
+                              </div>
                             )}
-                          </button>
-                        )}
-                      </div>
+                          </div>
+                        );
+                      })()}
                     </td>
                   </tr>
                 );
@@ -951,6 +1038,22 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                     </div>
                   </div>
                 </div>
+                {(pickImslpPlayableAudio(confirmRow).length > 0 ||
+                  pickImslpYoutubeUrl(confirmRow)) && (
+                  <div className="rounded border border-emerald-100 bg-emerald-50/60 px-2 py-1.5 text-xs">
+                    <div className="text-[10px] font-bold uppercase text-emerald-700">
+                      Audio de referencia
+                    </div>
+                    <div className="text-emerald-950 mt-0.5">
+                      {pickImslpPlayableAudio(confirmRow).length > 0
+                        ? `${pickImslpPlayableAudio(confirmRow).length} pista(s) IMSLP`
+                        : "Sin audio IMSLP"}
+                      {pickImslpYoutubeUrl(confirmRow)
+                        ? " · YouTube se copiará a la obra"
+                        : ""}
+                    </div>
+                  </div>
+                )}
 
                 <div>
                   <div className="text-[10px] font-bold uppercase text-slate-500 mb-1.5">
