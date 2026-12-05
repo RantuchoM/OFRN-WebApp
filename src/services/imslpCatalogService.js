@@ -95,16 +95,6 @@ export function pickImslpPlayableAudio(row) {
     .sort((a, b) => audioExtRank(a) - audioExtRank(b));
 }
 
-/** Página File: de IMSLP (mejor que /images/…: tras bot-check muestra player). */
-export function imslpFileWikiUrl(ref) {
-  const name = String(ref?.fileName || "").trim();
-  if (name) {
-    return `https://imslp.org/wiki/File:${encodeURIComponent(name.replace(/ /g, "_"))}`;
-  }
-  if (ref?.url) return ref.url;
-  return null;
-}
-
 const IMSLP_CATALOG_SELECT = `
   id,
   imslp_page_title,
