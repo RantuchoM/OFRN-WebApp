@@ -16,7 +16,10 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 - [x] Script refine pasada C (`scripts/refine-imslp-catalog-pass-c.mjs` + `scripts/lib/imslpPassC.mjs`) — offline sobre raw/editions de B
 - [x] Pasada C ejecutada (2026-12-05): **5132** filas vistas; **3536** updates; **776** orgánicos con solista (prefijo OFRN); **767** con solista detectado; **3401** editions re-rankeadas; mail final a Archivo; **0** fallos
 - [ ] Pasada D (opcional): YouTube de referencia solo si vínculo fácil/seguro
-- [ ] Slice futuro WW5 (quinteto maderas): no hay lista “with Parts Available”; cruzar categoría IMSLP × partes — **analizar aparte** (no mezclar con catálogo orquestal)
+- [x] UI IMSLP: pestañas **Orquesta** / **Cuerdas** / **Quinteto maderas** + filtro **Sin solistas**
+- [x] Slice WW5 (Quinteto maderas): sync A (`sync-imslp-wind-quintet-catalog.mjs`) — categoría `For flute, oboe, clarinet, bassoon, horn`; filtro **`===Parts===` o `===Scores and Parts===`** (partes sueltas + empaquetados). Re-sync no pisa filas ya enrichadas. **214** filas (`70` Parts + `144` Scores and Parts); ~63 omitidas (MIDI / sin paquete útil).
+- [x] WW5 Pass B (`--genre-bucket=Wind Quintet`): **214/214** `enriched_at`; lote empaquetado **144/144** OK (ediciones **141**, duración **93**, `instrumentacion` aún débil ~**6**+3 previas); NON-PD **9** en el lote nuevo.
+- [x] WW5 Pass C offline: sin cambios de solista en cámara (esperado).
 
 ### Conteos pasada A (por `genre_bucket`, post-dedupe)
 
@@ -41,6 +44,9 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 | NON-PD US | se muestran; decisión de derechos fuera del filtro |
 | Orgánico vacío | filtro de instrumentación no oculta filas sin enrich (misma heurística que Archivo); UI muestra `(pendiente enrich)` |
 | Orgánico en UI | Desktop (`lg+`): columna propia. Mobile/tablet (`<lg`): texto mono compacto bajo título/compositor (misma celda Obra) |
+| Pestañas slice | `Orquesta` = buckets orquestales (excl. String Orchestra y Wind Quintet); `Cuerdas` = `String Orchestra`; `Quinteto maderas` = `Wind Quintet` |
+| Sin solistas | Oculta filas cuyo `instrumentacion` tiene prefijo Pass C (`Vn - …`, `Key - …`, `2xFl - …`) |
+| Carga catálogo | `fetchImslpCatalog` pagina por `range` (PostgREST capea ~1000). El contador sin filtrar (`sliceRows.length` / tabs) es el total real bajado, no un tope artificial. |
 
 ## Reglas de producto (pasada B — enrich)
 
@@ -72,4 +78,5 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 - `scripts/sync-imslp-orchestra-catalog.mjs`
 - `scripts/enrich-imslp-catalog-pass-b.mjs` + `scripts/lib/imslpEnrichParse.mjs`
 - `scripts/refine-imslp-catalog-pass-c.mjs` + `scripts/lib/imslpPassC.mjs`
+- `scripts/sync-imslp-wind-quintet-catalog.mjs` (WW5 Pass A)
 - `supabase/migrations/20261205022920_imslp_catalog.sql`

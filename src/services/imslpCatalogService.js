@@ -25,47 +25,81 @@ function buildObservaciones(row) {
   return lines.join("\n");
 }
 
-export async function fetchImslpCatalog(supabase, { limit = 5000 } = {}) {
-  const { data, error } = await supabase
+const IMSLP_CATALOG_SELECT = `
+  id,
+  imslp_page_title,
+  imslp_url,
+  work_title,
+  work_title_alt,
+  titulo_programa,
+  composer_label,
+  composer_apellido,
+  composer_nombre,
+  genre_bucket,
+  work_number,
+  key_raw,
+  instrumentation_raw,
+  instrumentacion,
+  duration_seconds,
+  has_full_score,
+  has_parts,
+  copyright_status,
+  editions,
+  suggested_tag_ids,
+  id_compositor,
+  id_pais,
+  nationality_raw,
+  id_obra_ofrn,
+  id_obra_solicitada,
+  scraped_at,
+  enriched_at,
+  compositores:id_compositor ( id, apellido, nombre, id_pais, paises:id_pais ( id, nombre ) ),
+  paises:id_pais ( id, nombre )
+`;
+
+/** PostgREST/Supabase suele capear en 1000 filas aunque pidas `.limit(5000)`. */
+const IMSLP_FETCH_PAGE = 1000;
+
+/**
+ * Cuenta exacta en DB (sin bajar filas).
+ */
+export async function countImslpCatalog(supabase) {
+  const { count, error } = await supabase
     .from("imslp_catalog")
-    .select(
-      `
-      id,
-      imslp_page_title,
-      imslp_url,
-      work_title,
-      work_title_alt,
-      titulo_programa,
-      composer_label,
-      composer_apellido,
-      composer_nombre,
-      genre_bucket,
-      work_number,
-      key_raw,
-      instrumentation_raw,
-      instrumentacion,
-      duration_seconds,
-      has_full_score,
-      has_parts,
-      copyright_status,
-      editions,
-      suggested_tag_ids,
-      id_compositor,
-      id_pais,
-      nationality_raw,
-      id_obra_ofrn,
-      id_obra_solicitada,
-      scraped_at,
-      enriched_at,
-      compositores:id_compositor ( id, apellido, nombre, id_pais, paises:id_pais ( id, nombre ) ),
-      paises:id_pais ( id, nombre )
-    `,
-    )
-    .order("composer_apellido", { ascending: true })
-    .order("work_title", { ascending: true })
-    .limit(limit);
+    .select("id", { count: "exact", head: true });
   if (error) throw error;
-  return data || [];
+  return count ?? 0;
+}
+
+/**
+ * Baja todo el catálogo paginando por `range` (evita el tope ~1000 del API).
+ * @returns {{ rows: object[], total: number }}
+ */
+export async function fetchImslpCatalog(
+  supabase,
+  { pageSize = IMSLP_FETCH_PAGE } = {},
+) {
+  const size = Math.max(100, Math.min(1000, pageSize | 0) || IMSLP_FETCH_PAGE);
+  const rows = [];
+  for (let from = 0; ; from += size) {
+    const to = from + size - 1;
+    const { data, error, count } = await supabase
+      .from("imslp_catalog")
+      .select(IMSLP_CATALOG_SELECT, from === 0 ? { count: "exact" } : undefined)
+      .order("composer_apellido", { ascending: true })
+      .order("work_title", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, to);
+    if (error) throw error;
+    const chunk = data || [];
+    rows.push(...chunk);
+    if (from === 0 && typeof count === "number" && rows.length >= count) {
+      return { rows, total: count };
+    }
+    if (chunk.length < size) {
+      return { rows, total: rows.length };
+    }
+  }
 }
 
 /**
