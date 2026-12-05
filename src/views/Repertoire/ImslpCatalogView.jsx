@@ -109,13 +109,12 @@ function windFamilyCount(instrumentacion, key) {
 function rowSuggestsStrings(row) {
   const instr = String(row?.instrumentacion || "");
   if (/\bStr\b/i.test(instr)) return true;
-  if (/\b(?:Vn|Va|Vc|Cb)\b/.test(instr)) return true;
+  // Vn/Va = sección; Vc/Cb solos no basan (banda con bajos).
+  if (/\b(?:Vn|Va)\b/.test(instr)) return true;
   const raw = String(row?.instrumentation_raw || "").toLowerCase();
   if (!raw) return false;
-  return (
-    /\bstrings?\b|\bstrs?\b|\bcuerdas\b|\bviolins?\b|\bviolas?\b|\bvioloncellos?\b|\bcellos?\b|\bdouble\s+basses?\b|\bcontrabasses?\b/.test(
-      raw,
-    ) || /(?:,|;|\band\b)\s*bass(?:es)?\s*(?:,|;|\.|$)/i.test(raw)
+  return /\bstrings?\b|\bstrs?\b|\bcuerdas\b|\bviolins?\b|\bviolas?\b/.test(
+    raw,
   );
 }
 

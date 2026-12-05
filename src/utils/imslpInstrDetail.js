@@ -47,9 +47,9 @@ export function imslpInstrDetailToOfrn(raw) {
   if (!detail) return "";
 
   const lower = detail.toLowerCase();
-  // Solo texto "orchestra" / "strs" sin cifras → cuerdas genéricas
+  // No usar /str/: matchea "orchestra" → falso Str en bandas.
   if (!/\d/.test(detail)) {
-    if (/str/.test(lower)) return "Str";
+    if (/\bstrs?\b|\bstrings?\b|\bcuerdas\b/.test(lower)) return "Str";
     return "";
   }
 
@@ -65,10 +65,9 @@ export function imslpInstrDetailToOfrn(raw) {
   else if (/\bhp\b|\bharp/.test(lower)) hp = 1;
 
   const hasKey = /\bkey\b|\bpno\b|\bpf\b|\bcel/.test(lower);
+  // Cello/double bass solos (banda) no equivalen a sección de cuerdas OFRN.
   const hasStr =
-    /\bstrs?\b|\bstrings?\b|\bcuerdas\b|\bviolins?\b|\bviolas?\b|\bvioloncellos?\b|\bcellos?\b|\bdouble\s+basses?\b|\bcontrabasses?\b/.test(
-      lower,
-    );
+    /\bstrs?\b|\bstrings?\b|\bcuerdas\b|\bviolins?\b|\bviolas?\b/.test(lower);
 
   // Quitar tokens de cola para aislar madera/metal
   const core = detail

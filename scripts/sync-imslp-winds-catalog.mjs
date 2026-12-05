@@ -9,6 +9,9 @@
  * Filtro: ===Parts=== | ===Scores and Parts=== (como WW5).
  * No re-upserta títulos ya presentes (cualquier bucket).
  * Percusión permitida (no se filtra).
+ * Nota: obras con sección de cuerdas (violin/viola/strings) no deben quedarse
+ * en Winds — ver auditoría 2026-12-05 (Tyers/Stobbe/Halvorsen/Sibelius → Misc).
+ * Pass B: no mapear «orchestra» → Str (`/str/` falso).
  *
  *   SUPABASE_ANON_KEY=... node scripts/sync-imslp-winds-catalog.mjs
  *   node scripts/sync-imslp-winds-catalog.mjs --no-mail --delay-ms=260
