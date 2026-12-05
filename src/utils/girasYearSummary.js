@@ -215,6 +215,7 @@ export function countConvokedEnsayos(
  * Giras Sinf/CF locales del resumen personal: casa plena según localidad
  * efectiva de viáticos (fallback residencia). Universo = programas en los
  * que la persona participa (ensamble, familia o individual / nómina).
+ * @returns {{ total: number, byTipo: Record<string, number> }}
  */
 export function countGirasLocalesPersonales(
   programs,
@@ -223,10 +224,13 @@ export function countGirasLocalesPersonales(
 ) {
   const tipos = new Set(TIPOS_GIRA_LOCALES_RESUMEN);
   const referenceDate = toLocalDateString();
-  let locales = 0;
+  const byTipo = {};
+  for (const tipo of TIPOS_GIRA_LOCALES_RESUMEN) byTipo[tipo] = 0;
+  let total = 0;
 
   for (const program of programs || []) {
-    if (!tipos.has(program?.tipo || "")) continue;
+    const tipo = program?.tipo || "";
+    if (!tipos.has(tipo)) continue;
     if (isProgramBorrador(program) || isProgramExcludedFromReports(program)) {
       continue;
     }
@@ -237,7 +241,9 @@ export function countGirasLocalesPersonales(
     ) {
       continue;
     }
-    if (isGiraLocalParaPersona(program, homeLocalidadId)) locales += 1;
+    if (!isGiraLocalParaPersona(program, homeLocalidadId)) continue;
+    byTipo[tipo] = (byTipo[tipo] || 0) + 1;
+    total += 1;
   }
-  return locales;
+  return { total, byTipo };
 }

@@ -305,6 +305,7 @@ export function useGirasYearSummary(
           ensayosConvocados: null,
           ensayosBorrador: null,
           girasLocales: null,
+          girasLocalesByTipo: null,
           homeLocalidadLabel: null,
           totalPrograms: 0,
         };
@@ -325,6 +326,7 @@ export function useGirasYearSummary(
       let ensayosConvocados = null;
       let ensayosBorrador = null;
       let girasLocales = null;
+      let girasLocalesByTipo = null;
       let homeLocalidadLabel = null;
 
       if (!isGuest && Number.isFinite(Number(user?.id))) {
@@ -344,11 +346,13 @@ export function useGirasYearSummary(
         ensayosConvocados = ensayoData.ensayosConvocados;
         ensayosBorrador = ensayoData.ensayosBorrador;
         homeLocalidadLabel = homeLoc?.nombre || null;
-        girasLocales = countGirasLocalesPersonales(
+        const locales = countGirasLocalesPersonales(
           personalPrograms,
           homeLoc?.id,
           { desde, hasta },
         );
+        girasLocales = locales.total;
+        girasLocalesByTipo = locales.byTipo;
       }
 
       return {
@@ -358,6 +362,7 @@ export function useGirasYearSummary(
         ensayosConvocados,
         ensayosBorrador,
         girasLocales,
+        girasLocalesByTipo,
         homeLocalidadLabel,
         totalPrograms: Object.values(programCounts).reduce((a, b) => a + b, 0),
       };
@@ -371,6 +376,7 @@ export function useGirasYearSummary(
     ensayosConvocados: query.data?.ensayosConvocados ?? null,
     ensayosBorrador: query.data?.ensayosBorrador ?? 0,
     girasLocales: query.data?.girasLocales ?? null,
+    girasLocalesByTipo: query.data?.girasLocalesByTipo ?? null,
     homeLocalidadLabel: query.data?.homeLocalidadLabel ?? null,
     totalPrograms: query.data?.totalPrograms ?? 0,
     isLoading: query.isLoading,

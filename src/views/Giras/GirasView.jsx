@@ -346,7 +346,7 @@ export default function GirasView({ supabase, trigger = 0 }) {
     draftProgramCounts: yearDraftProgramCounts,
     ensayosConvocados: yearEnsayosConvocados,
     ensayosBorrador: yearEnsayosBorrador,
-    girasLocales: yearGirasLocales,
+    girasLocalesByTipo: yearGirasLocalesByTipo,
     homeLocalidadLabel: yearHomeLocalidadLabel,
     isLoading: yearSummaryLoading,
   } = useGirasYearSummary(supabase, {
@@ -364,7 +364,7 @@ export default function GirasView({ supabase, trigger = 0 }) {
     draftProgramCounts: nextYearDraftProgramCounts,
     ensayosConvocados: nextYearEnsayosConvocados,
     ensayosBorrador: nextYearEnsayosBorrador,
-    girasLocales: nextYearGirasLocales,
+    girasLocalesByTipo: nextYearGirasLocalesByTipo,
     homeLocalidadLabel: nextYearHomeLocalidadLabel,
     isLoading: nextYearSummaryLoading,
   } = useGirasYearSummary(supabase, {
@@ -1568,7 +1568,7 @@ export default function GirasView({ supabase, trigger = 0 }) {
       draftProgramCounts={visibleDraftProgramCounts}
       ensayosConvocados={yearEnsayosConvocados}
       ensayosBorrador={yearEnsayosBorrador}
-      girasLocales={yearGirasLocales}
+      girasLocalesByTipo={yearGirasLocalesByTipo}
       homeLocalidadLabel={yearHomeLocalidadLabel}
       isLoading={yearSummaryLoading}
     />
@@ -1581,7 +1581,7 @@ export default function GirasView({ supabase, trigger = 0 }) {
       draftProgramCounts={visibleNextDraftProgramCounts}
       ensayosConvocados={nextYearEnsayosConvocados}
       ensayosBorrador={nextYearEnsayosBorrador}
-      girasLocales={nextYearGirasLocales}
+      girasLocalesByTipo={nextYearGirasLocalesByTipo}
       homeLocalidadLabel={nextYearHomeLocalidadLabel}
       isLoading={nextYearSummaryLoading}
     />

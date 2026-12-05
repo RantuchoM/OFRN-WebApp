@@ -1,7 +1,12 @@
 import React from "react";
 import { IconLoader, IconMusic } from "../ui/Icons";
 import { getProgramStyle } from "../../utils/giraUtils";
-import { orderedProgramTypeEntries } from "../../utils/girasYearSummary";
+import {
+  TIPOS_GIRA_LOCALES_RESUMEN,
+  orderedProgramTypeEntries,
+} from "../../utils/girasYearSummary";
+
+const TIPOS_CON_LOCALES = new Set(TIPOS_GIRA_LOCALES_RESUMEN);
 
 function BorradorCountSuffix({ n }) {
   const count = Number(n) || 0;
@@ -20,13 +25,31 @@ function BorradorCountSuffix({ n }) {
   );
 }
 
+function LocalesCountSuffix({ n, homeLocalidadLabel, isLoading }) {
+  if (n == null && !isLoading) return null;
+  return (
+    <span
+      className="inline-flex items-center gap-0.5 text-[11px] font-semibold leading-none text-emerald-800"
+      title={
+        homeLocalidadLabel
+          ? `En casa (${homeLocalidadLabel}: viáticos o residencia)`
+          : "En casa (localidad de viáticos o residencia)"
+      }
+    >
+      (
+      <span className="tabular-nums">{isLoading ? "…" : Number(n) || 0}</span>{" "}
+      locales)
+    </span>
+  );
+}
+
 export default function GirasYearSummaryBar({
   year,
   programCounts,
   draftProgramCounts,
   ensayosConvocados,
   ensayosBorrador,
-  girasLocales = null,
+  girasLocalesByTipo = null,
   homeLocalidadLabel = null,
   isLoading,
 }) {
@@ -36,9 +59,9 @@ export default function GirasYearSummaryBar({
   );
   const hasPrograms = typeEntries.length > 0;
   const showEnsayos = ensayosConvocados != null;
-  const showLocales = girasLocales != null;
+  const showLocales = girasLocalesByTipo != null;
 
-  if (!isLoading && !hasPrograms && !showEnsayos && !showLocales) return null;
+  if (!isLoading && !hasPrograms && !showEnsayos) return null;
 
   return (
     <section
@@ -84,6 +107,10 @@ export default function GirasYearSummaryBar({
                     t.startsWith("border-"),
                 )
                 .join(" ") || "bg-slate-50 text-slate-700 border-slate-200";
+            const localesForTipo =
+              showLocales && TIPOS_CON_LOCALES.has(tipo)
+                ? girasLocalesByTipo?.[tipo] ?? 0
+                : null;
 
             return (
               <div
@@ -93,27 +120,18 @@ export default function GirasYearSummaryBar({
                 <span className="truncate">{tipo}</span>
                 <span className="inline-flex items-center gap-1.5 rounded-md bg-white/70 px-1.5 py-0.5 text-base font-bold tabular-nums leading-none">
                   {count}
+                  {localesForTipo != null ? (
+                    <LocalesCountSuffix
+                      n={localesForTipo}
+                      homeLocalidadLabel={homeLocalidadLabel}
+                      isLoading={isLoading}
+                    />
+                  ) : null}
                   <BorradorCountSuffix n={draftCount} />
                 </span>
               </div>
             );
           })}
-          {showLocales ? (
-            <span
-              className="inline-flex items-center rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-800"
-              title={
-                homeLocalidadLabel
-                  ? `Giras Sinfónico / Camerata Filarmónica en casa (${homeLocalidadLabel}: viáticos o residencia)`
-                  : "Giras Sinfónico / Camerata Filarmónica en casa (localidad de viáticos o residencia)"
-              }
-            >
-              (
-              <span className="tabular-nums">
-                {isLoading ? "…" : girasLocales}
-              </span>{" "}
-              locales)
-            </span>
-          ) : null}
         </div>
       </div>
     </section>
