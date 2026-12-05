@@ -24,10 +24,21 @@ const SLICE_TABS = [
   { id: "orchestra", label: "Orquesta" },
   { id: "strings", label: "Cuerdas" },
   { id: "wind_quintet", label: "Quinteto maderas" },
+  { id: "brass_1211", label: "Bronces 1.2.1.1" },
+  { id: "brass_2110", label: "Bronces 2.1.1.0" },
 ];
 
 const STRING_BUCKET = "String Orchestra";
 const WIND_QUINTET_BUCKET = "Wind Quintet";
+const BRASS_1211_BUCKET = "Brass 1.2.1.1";
+const BRASS_2110_BUCKET = "Brass 2.1.1.0";
+
+const CHAMBER_BUCKETS = new Set([
+  STRING_BUCKET,
+  WIND_QUINTET_BUCKET,
+  BRASS_1211_BUCKET,
+  BRASS_2110_BUCKET,
+]);
 
 const SOLO_ABBREV =
   "(?:Key|Vn|Va|Vc|Cb|Fl|Ob|Cl|Fg|Cor|Tpt|Tbn|Tba|Hp|Timp)";
@@ -46,8 +57,10 @@ function rowMatchesSlice(row, slice) {
   const bucket = row.genre_bucket || "";
   if (slice === "strings") return bucket === STRING_BUCKET;
   if (slice === "wind_quintet") return bucket === WIND_QUINTET_BUCKET;
-  // Orquesta: todo lo demás del catálogo orquestal (excluye cuerdas y WW5)
-  return bucket !== STRING_BUCKET && bucket !== WIND_QUINTET_BUCKET;
+  if (slice === "brass_1211") return bucket === BRASS_1211_BUCKET;
+  if (slice === "brass_2110") return bucket === BRASS_2110_BUCKET;
+  // Orquesta: excluye slices de cámara (cuerdas, WW5, bronces)
+  return !CHAMBER_BUCKETS.has(bucket);
 }
 
 function formatDuration(sec) {
@@ -394,14 +407,21 @@ export default function ImslpCatalogView({ supabase, onBack }) {
             <p>
               {slice === "wind_quintet"
                 ? "Aún no hay obras de quinteto de maderas en el catálogo."
-                : slice === "strings"
-                  ? "No hay obras de orquesta de cuerdas en este catálogo."
-                  : "El catálogo orquestal está vacío."}
+                : slice === "brass_1211"
+                  ? "Aún no hay obras de bronces 1.2.1.1 (quinteto) en el catálogo."
+                  : slice === "brass_2110"
+                    ? "Aún no hay obras de bronces 2.1.1.0 en el catálogo."
+                    : slice === "strings"
+                      ? "No hay obras de orquesta de cuerdas en este catálogo."
+                      : "El catálogo orquestal está vacío."}
             </p>
-            {slice === "wind_quintet" && (
+            {(slice === "wind_quintet" ||
+              slice === "brass_1211" ||
+              slice === "brass_2110") && (
               <p className="text-xs text-slate-400">
-                Corre `sync-imslp-wind-quintet-catalog.mjs` (pasada A) y luego
-                enrich B/C.
+                {slice === "wind_quintet"
+                  ? "Corre `sync-imslp-wind-quintet-catalog.mjs` (pasada A) y luego enrich B/C."
+                  : "Corre `sync-imslp-brass-catalog.mjs` (pasada A) y luego enrich B."}
               </p>
             )}
           </div>
