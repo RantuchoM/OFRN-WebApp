@@ -1441,10 +1441,12 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
 
   if (showImslpCatalog) {
     return (
-      <ImslpCatalogView
-        supabase={supabase}
-        onBack={() => setShowImslpCatalog(false)}
-      />
+      <div className="h-full min-h-0 overflow-hidden">
+        <ImslpCatalogView
+          supabase={supabase}
+          onBack={() => setShowImslpCatalog(false)}
+        />
+      </div>
     );
   }
 

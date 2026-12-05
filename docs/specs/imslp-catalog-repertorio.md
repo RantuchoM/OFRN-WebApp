@@ -51,6 +51,7 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 | Pestañas slice | `Orquesta` = buckets orquestales (excl. cámara); `Cuerdas` = `String Orchestra`; `Quinteto maderas` = `Wind Quintet`; `Bronces 1.2.1.1` = `Brass 1.2.1.1`; `Percusión` = `Percussion` (dúos+tríos) |
 | Sin solistas | Oculta filas cuyo `instrumentacion` tiene prefijo Pass C (`Vn - …`, `Key - …`, `2xFl - …`) |
 | Carga catálogo | `fetchImslpCatalog` pagina por `range` (PostgREST capea ~1000). El contador sin filtrar (`sliceRows.length` / tabs) es el total real bajado, no un tope artificial. |
+| Header búsqueda UI | Chrome compacto (back + título + contador + búsqueda título + botón Filtros). Panel avanzado (compositor/país/lista/orgánico) **colapsado por defecto**; se abre con Filtros; **se colapsa al scrollear** la tabla hacia abajo. Tabs + Sin solistas en una sola fila. Resultados ocupan el `flex-1` restante. |
 
 ## Reglas de producto (pasada B — enrich)
 
