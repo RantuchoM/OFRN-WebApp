@@ -2,14 +2,15 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import {
+  IconCheck,
   IconChevronDown,
   IconChevronUp,
   IconExternalLink,
   IconFileText,
   IconFilter,
   IconLoader,
-  IconMusic,
   IconPlay,
+  IconPlus,
   IconSearch,
   IconX,
   IconYoutube,
@@ -206,8 +207,14 @@ export function resolveImslpObraId(row) {
  * Catálogo IMSLP.
  * @param {object} props
  * @param {string} [props.backLabel] Texto del botón volver (default Archivo).
+ * @param {boolean} [props.batchPickMode]
+ *   Desde Agregar obra: Elegir en todas las filas (misma estética que el picker);
+ *   no Solicitar por fila; la confirmación/lote la hace el footer Agregar.
+ * @param {(row: object) => void} [props.onToggleImslpRow]
+ * @param {Iterable<number>|Set<number>|number[]} [props.pendingImslpRowIds]
+ *   IDs de `imslp_catalog` seleccionados en batch.
  * @param {(obraId: number, meta?: object) => void} [props.onPickObra]
- *   Si se pasa (p.ej. desde Agregar obra), habilita Elegir / auto-pick tras Solicitar.
+ *   Legacy: Elegir solo si ya hay obra OFRN/solicitud.
  * @param {Iterable<number>|Set<number>|number[]} [props.pendingObraIds]
  * @param {boolean} [props.autoPickAfterSolicitar]
  * @param {string} [props.portalZClass] z-index de modales portal (score/audio/solicitar).
@@ -217,6 +224,9 @@ export default function ImslpCatalogView({
   supabase,
   onBack,
   backLabel = "← Archivo",
+  batchPickMode = false,
+  onToggleImslpRow = null,
+  pendingImslpRowIds = null,
   onPickObra = null,
   pendingObraIds = null,
   autoPickAfterSolicitar = false,
@@ -225,14 +235,30 @@ export default function ImslpCatalogView({
 }) {
   const { user, isEditor, isArchivista } = useAuth();
   const canSolicitar = Boolean(isEditor || isArchivista);
-  const pickEnabled = typeof onPickObra === "function";
-  const pendingSet = useMemo(() => {
+  const batchEnabled =
+    Boolean(batchPickMode) && typeof onToggleImslpRow === "function";
+  const pickEnabled = !batchEnabled && typeof onPickObra === "function";
+  const showRowSolicitar = canSolicitar && !batchEnabled;
+  const pendingImslpSet = useMemo(() => {
+    if (!pendingImslpRowIds) return new Set();
+    if (pendingImslpRowIds instanceof Set) {
+      return new Set([...pendingImslpRowIds].map((id) => Number(id)));
+    }
+    return new Set(
+      [...pendingImslpRowIds]
+        .map((id) => Number(id))
+        .filter((id) => Number.isFinite(id)),
+    );
+  }, [pendingImslpRowIds]);
+  const pendingObraSet = useMemo(() => {
     if (!pendingObraIds) return new Set();
     if (pendingObraIds instanceof Set) {
       return new Set([...pendingObraIds].map((id) => Number(id)));
     }
     return new Set(
-      [...pendingObraIds].map((id) => Number(id)).filter((id) => Number.isFinite(id)),
+      [...pendingObraIds]
+        .map((id) => Number(id))
+        .filter((id) => Number.isFinite(id)),
     );
   }, [pendingObraIds]);
 
@@ -573,19 +599,57 @@ export default function ImslpCatalogView({
     });
   };
 
+  const isRowPending = (row) => {
+    if (batchEnabled) return pendingImslpSet.has(Number(row.id));
+    const obraId = resolveImslpObraId(row);
+    return obraId ? pendingObraSet.has(Number(obraId)) : false;
+  };
+
   const renderPickButton = (row) => {
+    if (batchEnabled) {
+      const isPending = isRowPending(row);
+      const needsSolicitar = !resolveImslpObraId(row);
+      return (
+        <button
+          type="button"
+          onClick={() => onToggleImslpRow(row)}
+          className={`px-2 py-1 rounded font-bold shadow-sm transition-colors text-[10px] min-h-9 inline-flex items-center gap-1 ${
+            isPending
+              ? "bg-fixed-indigo-600 text-white hover:bg-fixed-indigo-700"
+              : "bg-white border border-fixed-indigo-200 text-fixed-indigo-600 hover:bg-fixed-indigo-600 hover:text-white"
+          }`}
+          title={
+            isPending
+              ? "Quitar de la selección"
+              : needsSolicitar
+                ? "Elegir: se solicitará al Agregar"
+                : "Elegir para el bloque"
+          }
+        >
+          {isPending ? (
+            <>
+              <IconCheck size={12} /> Elegida
+            </>
+          ) : (
+            <>
+              <IconPlus size={12} /> Elegir
+            </>
+          )}
+        </button>
+      );
+    }
     if (!pickEnabled) return null;
     const obraId = resolveImslpObraId(row);
     if (!obraId) return null;
-    const isPending = pendingSet.has(Number(obraId));
+    const isPending = pendingObraSet.has(Number(obraId));
     return (
       <button
         type="button"
         onClick={() => handlePickObra(row)}
-        className={`text-xs font-bold px-2.5 py-1.5 rounded-lg border shadow-sm ${
+        className={`px-2 py-1 rounded font-bold shadow-sm transition-colors text-[10px] min-h-9 inline-flex items-center gap-1 ${
           isPending
-            ? "bg-indigo-600 border-indigo-600 text-white"
-            : "bg-white border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+            ? "bg-fixed-indigo-600 text-white hover:bg-fixed-indigo-700"
+            : "bg-white border border-fixed-indigo-200 text-fixed-indigo-600 hover:bg-fixed-indigo-600 hover:text-white"
         }`}
         title={
           isPending
@@ -595,11 +659,12 @@ export default function ImslpCatalogView({
       >
         {isPending ? (
           <>
-            <IconMusic size={12} className="inline mr-1" />
-            Elegida
+            <IconCheck size={12} /> Elegida
           </>
         ) : (
-          "+ Elegir"
+          <>
+            <IconPlus size={12} /> Elegir
+          </>
         )}
       </button>
     );
@@ -1025,7 +1090,7 @@ export default function ImslpCatalogView({
                         IMSLP
                       </a>
                       {renderPickButton(row)}
-                      {canSolicitar && (
+                      {showRowSolicitar && (
                         <button
                           type="button"
                           disabled={
@@ -1227,7 +1292,7 @@ export default function ImslpCatalogView({
                             IMSLP
                           </a>
                           {renderPickButton(row)}
-                          {canSolicitar && (
+                          {showRowSolicitar && (
                             <button
                               type="button"
                               disabled={
