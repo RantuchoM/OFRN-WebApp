@@ -193,9 +193,48 @@ function editionSummary(ed, index) {
     .join(" · ");
 }
 
-export default function ImslpCatalogView({ supabase, onBack }) {
+/** Obra OFRN asociada a una fila IMSLP (oficial o solicitud). */
+export function resolveImslpObraId(row) {
+  const ofrn = Number(row?.id_obra_ofrn);
+  if (Number.isFinite(ofrn) && ofrn > 0) return ofrn;
+  const sol = Number(row?.id_obra_solicitada);
+  if (Number.isFinite(sol) && sol > 0) return sol;
+  return null;
+}
+
+/**
+ * Catálogo IMSLP.
+ * @param {object} props
+ * @param {string} [props.backLabel] Texto del botón volver (default Archivo).
+ * @param {(obraId: number, meta?: object) => void} [props.onPickObra]
+ *   Si se pasa (p.ej. desde Agregar obra), habilita Elegir / auto-pick tras Solicitar.
+ * @param {Iterable<number>|Set<number>|number[]} [props.pendingObraIds]
+ * @param {boolean} [props.autoPickAfterSolicitar]
+ * @param {string} [props.portalZClass] z-index de modales portal (score/audio/solicitar).
+ * @param {string} [props.className] Clases extra del contenedor raíz.
+ */
+export default function ImslpCatalogView({
+  supabase,
+  onBack,
+  backLabel = "← Archivo",
+  onPickObra = null,
+  pendingObraIds = null,
+  autoPickAfterSolicitar = false,
+  portalZClass = "z-[100]",
+  className = "",
+}) {
   const { user, isEditor, isArchivista } = useAuth();
   const canSolicitar = Boolean(isEditor || isArchivista);
+  const pickEnabled = typeof onPickObra === "function";
+  const pendingSet = useMemo(() => {
+    if (!pendingObraIds) return new Set();
+    if (pendingObraIds instanceof Set) {
+      return new Set([...pendingObraIds].map((id) => Number(id)));
+    }
+    return new Set(
+      [...pendingObraIds].map((id) => Number(id)).filter((id) => Number.isFinite(id)),
+    );
+  }, [pendingObraIds]);
 
   const [rows, setRows] = useState([]);
   const [tagsById, setTagsById] = useState(() => new Map());
@@ -491,6 +530,9 @@ export default function ImslpCatalogView({ supabase, onBack }) {
     try {
       const result = await solicitarImslpCatalogRow(supabase, row, user, {
         selectedEditionIndex,
+        comentarios: pickEnabled
+          ? "Solicitada desde catálogo IMSLP (Agregar obra)."
+          : undefined,
       });
       if (result.already) {
         toast.message(`Ya estaba solicitada (obra #${result.obraId})`);
@@ -499,14 +541,19 @@ export default function ImslpCatalogView({ supabase, onBack }) {
           `Solicitud creada (#${result.obraId}). Mail al Archivo enviado.`,
         );
       }
+      const updatedRow = { ...row, id_obra_solicitada: result.obraId };
       setRows((prev) =>
-        prev.map((r) =>
-          r.id === row.id
-            ? { ...r, id_obra_solicitada: result.obraId }
-            : r,
-        ),
+        prev.map((r) => (r.id === row.id ? updatedRow : r)),
       );
       setConfirmRow(null);
+      if (pickEnabled && autoPickAfterSolicitar && result.obraId) {
+        onPickObra(result.obraId, {
+          row: updatedRow,
+          source: "solicitar",
+          mode: "add",
+          already: Boolean(result.already),
+        });
+      }
     } catch (e) {
       console.error(e);
       toast.error(e.message || "No se pudo crear la solicitud");
@@ -515,12 +562,57 @@ export default function ImslpCatalogView({ supabase, onBack }) {
     }
   };
 
+  const handlePickObra = (row) => {
+    if (!pickEnabled) return;
+    const obraId = resolveImslpObraId(row);
+    if (!obraId) return;
+    onPickObra(obraId, {
+      row,
+      source: "pick",
+      mode: "toggle",
+    });
+  };
+
+  const renderPickButton = (row) => {
+    if (!pickEnabled) return null;
+    const obraId = resolveImslpObraId(row);
+    if (!obraId) return null;
+    const isPending = pendingSet.has(Number(obraId));
+    return (
+      <button
+        type="button"
+        onClick={() => handlePickObra(row)}
+        className={`text-xs font-bold px-2.5 py-1.5 rounded-lg border shadow-sm ${
+          isPending
+            ? "bg-indigo-600 border-indigo-600 text-white"
+            : "bg-white border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+        }`}
+        title={
+          isPending
+            ? `Quitar #${obraId} de la selección`
+            : `Elegir obra #${obraId} para el bloque`
+        }
+      >
+        {isPending ? (
+          <>
+            <IconMusic size={12} className="inline mr-1" />
+            Elegida
+          </>
+        ) : (
+          "+ Elegir"
+        )}
+      </button>
+    );
+  };
+
   const confirmEditions = Array.isArray(confirmRow?.editions)
     ? confirmRow.editions
     : [];
 
   return (
-    <div className="h-full min-h-0 flex flex-col overflow-hidden animate-in fade-in gap-2 p-2 md:p-3">
+    <div
+      className={`h-full min-h-0 flex flex-col overflow-hidden animate-in fade-in gap-2 p-2 md:p-3 ${className}`}
+    >
       <div className="shrink-0 bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
         <div className="px-2.5 md:px-3 py-2 flex flex-wrap items-center gap-2">
           <button
@@ -528,7 +620,7 @@ export default function ImslpCatalogView({ supabase, onBack }) {
             onClick={onBack}
             className="text-xs font-bold text-slate-500 hover:text-indigo-700 underline shrink-0"
           >
-            ← Archivo
+            {backLabel}
           </button>
           <h2 className="text-base md:text-lg font-bold text-slate-700 truncate">
             IMSLP
@@ -932,6 +1024,7 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                         <IconExternalLink size={14} />
                         IMSLP
                       </a>
+                      {renderPickButton(row)}
                       {canSolicitar && (
                         <button
                           type="button"
@@ -1133,6 +1226,7 @@ export default function ImslpCatalogView({ supabase, onBack }) {
                             <IconExternalLink size={14} />
                             IMSLP
                           </a>
+                          {renderPickButton(row)}
                           {canSolicitar && (
                             <button
                               type="button"
@@ -1169,7 +1263,7 @@ export default function ImslpCatalogView({ supabase, onBack }) {
       {scoreRow &&
         createPortal(
           <div
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4"
+            className={`fixed inset-0 ${portalZClass} flex items-center justify-center bg-black/50 p-4`}
             onMouseDown={(e) => {
               if (e.target === e.currentTarget) setScoreRow(null);
             }}
@@ -1251,7 +1345,7 @@ export default function ImslpCatalogView({ supabase, onBack }) {
       {audioRow &&
         createPortal(
           <div
-            className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4"
+            className={`fixed inset-0 ${portalZClass} flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4`}
             onMouseDown={(e) => {
               if (e.target === e.currentTarget) setAudioRow(null);
             }}
@@ -1380,7 +1474,7 @@ export default function ImslpCatalogView({ supabase, onBack }) {
       {confirmRow &&
         createPortal(
           <div
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4"
+            className={`fixed inset-0 ${portalZClass} flex items-center justify-center bg-black/50 p-4`}
             onMouseDown={(e) => {
               if (e.target === e.currentTarget) closeSolicitarConfirm();
             }}

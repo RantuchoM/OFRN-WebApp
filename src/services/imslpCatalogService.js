@@ -297,7 +297,7 @@ export async function fetchImslpCatalogFresh(
 
 /**
  * Crea obra estado Solicitud (fecha_esperada null), tags sugeridos, mail archivista.
- * @param {{ selectedEditionIndex?: number, selectedEdition?: object }} [opts]
+ * @param {{ selectedEditionIndex?: number, selectedEdition?: object, comentarios?: string }} [opts]
  */
 export async function solicitarImslpCatalogRow(supabase, row, user, opts = {}) {
   if (!row?.id) throw new Error("Fila IMSLP inválida");
@@ -316,6 +316,10 @@ export async function solicitarImslpCatalogRow(supabase, row, user, opts = {}) {
 
   const titulo = buildSolicitudTitulo(row);
   const ytUrl = pickImslpYoutubeUrl(row);
+  const comentarios =
+    typeof opts.comentarios === "string" && opts.comentarios.trim()
+      ? opts.comentarios.trim()
+      : "Solicitada desde catálogo IMSLP (Repertorio).";
   const payload = {
     titulo,
     estado: "Solicitud",
@@ -326,7 +330,7 @@ export async function solicitarImslpCatalogRow(supabase, row, user, opts = {}) {
       selectedEdition,
       selectedEditionIndex,
     }),
-    comentarios: "Solicitada desde catálogo IMSLP (Repertorio).",
+    comentarios,
     id_usuario_carga: user.id,
     link_drive: null,
     link_youtube: ytUrl,
