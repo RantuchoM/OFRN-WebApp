@@ -5,6 +5,7 @@ import {
   IconCheck,
   IconChevronDown,
   IconDrive,
+  IconExternalLink,
   IconFilter,
   IconLoader,
   IconPlus,
@@ -34,6 +35,7 @@ import {
 import ObraEnProgramasChip from "./ObraEnProgramasChip";
 import WorkProgramHistoryModal from "./WorkProgramHistoryModal";
 import { fetchObraProgramPresence } from "../../services/obraProgramHistoryService";
+import ImslpCatalogView from "../../views/Repertoire/ImslpCatalogView";
 
 const LIBRARY_PAGE_SIZE = 80;
 
@@ -157,6 +159,8 @@ export default function RepertoireWorkPickerModal({
   allowPlaceholderReserve = false,
   placeholderReserve = null,
   overlayClassName = "z-[9999]",
+  /** Mostrar acceso al catálogo IMSLP (default: modo select). */
+  showImslpExplorer = null,
 }) {
   const [filters, setFilters] = useState({
     compositor: "",
@@ -188,8 +192,11 @@ export default function RepertoireWorkPickerModal({
   const [pendingIds, setPendingIds] = useState([]);
   const [pendingById, setPendingById] = useState(() => new Map());
   const [confirmingAdd, setConfirmingAdd] = useState(false);
+  const [showImslp, setShowImslp] = useState(false);
 
   const isMultiSelect = mode === "select" && multiSelect;
+  const imslpExplorerEnabled =
+    showImslpExplorer == null ? mode === "select" : Boolean(showImslpExplorer);
 
   const selectedSet = useMemo(
     () => new Set((selectedWorkIds || []).map((id) => Number(id))),
@@ -532,6 +539,60 @@ export default function RepertoireWorkPickerModal({
       else next.set(id, work);
       return next;
     });
+  };
+
+  const addPendingWork = (workId, work) => {
+    const id = Number(workId);
+    if (!Number.isFinite(id)) return;
+    setPendingIds((prev) =>
+      prev.some((x) => Number(x) === id) ? prev : [...prev, id],
+    );
+    setPendingById((prev) => {
+      if (prev.has(id)) return prev;
+      const next = new Map(prev);
+      next.set(id, work);
+      return next;
+    });
+  };
+
+  const stubWorkFromImslp = (obraId, row) => ({
+    id: Number(obraId),
+    titulo: row?.work_title || row?.work_title_alt || `Obra #${obraId}`,
+    instrumentacion: row?.instrumentacion || null,
+    duracion_segundos: row?.duration_seconds || null,
+    estado: row?.id_obra_ofrn ? "Oficial" : "Solicitud",
+    link_youtube: row?.link_youtube || null,
+    compositores: row?.compositores || null,
+    obras_compositores: row?.id_compositor
+      ? [
+          {
+            rol: "compositor",
+            compositores: row.compositores || {
+              apellido: row.composer_apellido || "",
+              nombre: row.composer_nombre || "",
+            },
+          },
+        ]
+      : [],
+  });
+
+  const handlePickFromImslp = (obraId, meta = {}) => {
+    const id = Number(obraId);
+    if (!Number.isFinite(id) || id <= 0) return;
+    const stub = stubWorkFromImslp(id, meta.row);
+    if (isMultiSelect) {
+      if (meta.mode === "add" || meta.source === "solicitar") {
+        addPendingWork(id, stub);
+      } else {
+        togglePendingWork(id, stub);
+      }
+      return;
+    }
+    if (mode === "toggle") {
+      onToggleWork?.(id, !selectedSet.has(id));
+      return;
+    }
+    onSelectWork?.(id, stub);
   };
 
   const handleConfirmMultiSelect = async () => {
@@ -1187,10 +1248,23 @@ export default function RepertoireWorkPickerModal({
         >
           <div className="p-3 border-b flex justify-between items-center bg-slate-50 gap-2 shrink-0">
             <h3 className="font-bold text-slate-700 flex gap-2 shrink-0 items-center">
-              <IconSearch size={18} /> {title}
+              <IconSearch size={18} /> {showImslp ? "Explorar IMSLP" : title}
             </h3>
-            <div className="flex items-center gap-2">
-              {allowPlaceholderReserve && reserve && (
+            <div className="flex items-center gap-2 flex-wrap justify-end">
+              {imslpExplorerEnabled && !showImslp && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowImslp(true);
+                    if (reserve?.open) reserve.onToggleOpen(false);
+                  }}
+                  className="px-3 py-1.5 rounded text-xs font-bold flex items-center gap-1 border border-slate-300 bg-white text-slate-700 hover:border-indigo-400 hover:bg-indigo-50 hover:text-indigo-800"
+                  title="Catálogo IMSLP (orquesta / cámara con partes)"
+                >
+                  <IconExternalLink size={12} /> Explorar IMSLP
+                </button>
+              )}
+              {allowPlaceholderReserve && reserve && !showImslp && (
                 <button
                   type="button"
                   onClick={reserve.onToggleOpen}
@@ -1213,129 +1287,157 @@ export default function RepertoireWorkPickerModal({
             </div>
           </div>
 
-          {allowPlaceholderReserve && reserve?.open && (
-            <div className="p-3 border-b bg-violet-50/50 space-y-3 shrink-0">
-              <p className="text-xs text-violet-800">
-                Reserva de planificación para este bloque: no crea obra en el
-                catálogo.
-              </p>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div className="md:col-span-2 space-y-1">
-                  <label className="text-[10px] font-bold uppercase text-slate-500">
-                    Título de la reserva *
-                  </label>
-                  <input
-                    type="text"
-                    className="w-full p-2 border border-violet-200 rounded text-sm outline-none focus:border-violet-400 bg-white"
-                    placeholder='Ej: "Dos obras corales"'
-                    value={reserve.draft.titulo}
-                    onChange={(e) =>
-                      reserve.onDraftChange((d) => ({
-                        ...d,
-                        titulo: e.target.value,
-                      }))
-                    }
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-[10px] font-bold uppercase text-slate-500">
-                    Duración estimada
-                  </label>
-                  <input
-                    type="text"
-                    className="w-full p-2 border border-violet-200 rounded text-sm font-mono bg-white"
-                    placeholder="mm:ss o minutos"
-                    value={reserve.draft.duracion}
-                    onChange={(e) =>
-                      reserve.onDraftChange((d) => ({
-                        ...d,
-                        duracion: e.target.value,
-                      }))
-                    }
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-[10px] font-bold uppercase text-slate-500">
-                    Orgánico estimado
-                  </label>
-                  <OrganicoVientosAddField
-                    variant="inline"
-                    allowSuffix
-                    value={reserve.draft.instrumentacion}
-                    onChange={(v) =>
-                      reserve.onDraftChange((d) => ({
-                        ...d,
-                        instrumentacion: v,
-                      }))
-                    }
-                    className="w-full p-2 border border-violet-200 rounded text-sm font-mono text-center bg-white"
-                  />
-                </div>
-              </div>
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => reserve.onToggleOpen(false)}
-                  className="px-3 py-1.5 rounded text-xs font-medium text-slate-600 border border-slate-200"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="button"
-                  disabled={reserve.saving || !reserve.draft.titulo.trim()}
-                  onClick={reserve.onSubmit}
-                  className="px-3 py-1.5 rounded text-xs font-bold bg-violet-700 text-white disabled:opacity-50 flex items-center gap-1"
-                >
-                  {reserve.saving ? (
-                    <IconLoader size={12} className="animate-spin" />
-                  ) : (
-                    <IconPlus size={12} />
-                  )}
-                  Agregar al bloque
-                </button>
-              </div>
+          {showImslp ? (
+            <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-slate-100/80">
+              <ImslpCatalogView
+                supabase={supabase}
+                onBack={() => setShowImslp(false)}
+                backLabel="← Buscar obra"
+                onPickObra={handlePickFromImslp}
+                pendingObraIds={isMultiSelect ? pendingIds : selectedWorkIds}
+                autoPickAfterSolicitar={mode === "select"}
+                portalZClass="z-[10050]"
+                className="!p-1.5 md:!p-2"
+              />
             </div>
-          )}
+          ) : (
+            <>
+              {allowPlaceholderReserve && reserve?.open && (
+                <div className="p-3 border-b bg-violet-50/50 space-y-3 shrink-0">
+                  <p className="text-xs text-violet-800">
+                    Reserva de planificación para este bloque: no crea obra en el
+                    catálogo.
+                  </p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div className="md:col-span-2 space-y-1">
+                      <label className="text-[10px] font-bold uppercase text-slate-500">
+                        Título de la reserva *
+                      </label>
+                      <input
+                        type="text"
+                        className="w-full p-2 border border-violet-200 rounded text-sm outline-none focus:border-violet-400 bg-white"
+                        placeholder='Ej: "Dos obras corales"'
+                        value={reserve.draft.titulo}
+                        onChange={(e) =>
+                          reserve.onDraftChange((d) => ({
+                            ...d,
+                            titulo: e.target.value,
+                          }))
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-bold uppercase text-slate-500">
+                        Duración estimada
+                      </label>
+                      <input
+                        type="text"
+                        className="w-full p-2 border border-violet-200 rounded text-sm font-mono bg-white"
+                        placeholder="mm:ss o minutos"
+                        value={reserve.draft.duracion}
+                        onChange={(e) =>
+                          reserve.onDraftChange((d) => ({
+                            ...d,
+                            duracion: e.target.value,
+                          }))
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-bold uppercase text-slate-500">
+                        Orgánico estimado
+                      </label>
+                      <OrganicoVientosAddField
+                        variant="inline"
+                        allowSuffix
+                        value={reserve.draft.instrumentacion}
+                        onChange={(v) =>
+                          reserve.onDraftChange((d) => ({
+                            ...d,
+                            instrumentacion: v,
+                          }))
+                        }
+                        className="w-full p-2 border border-violet-200 rounded text-sm font-mono text-center bg-white"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => reserve.onToggleOpen(false)}
+                      className="px-3 py-1.5 rounded text-xs font-medium text-slate-600 border border-slate-200"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      disabled={reserve.saving || !reserve.draft.titulo.trim()}
+                      onClick={reserve.onSubmit}
+                      className="px-3 py-1.5 rounded text-xs font-bold bg-violet-700 text-white disabled:opacity-50 flex items-center gap-1"
+                    >
+                      {reserve.saving ? (
+                        <IconLoader size={12} className="animate-spin" />
+                      ) : (
+                        <IconPlus size={12} />
+                      )}
+                      Agregar al bloque
+                    </button>
+                  </div>
+                </div>
+              )}
 
-          {giraInstrHint && (
-            <p className="text-[10px] text-slate-500 px-3 py-1.5 border-b bg-slate-50/80 shrink-0">
-              {giraInstrHint}
-            </p>
-          )}
+              {giraInstrHint && (
+                <p className="text-[10px] text-slate-500 px-3 py-1.5 border-b bg-slate-50/80 shrink-0">
+                  {giraInstrHint}
+                </p>
+              )}
 
-          <div className="md:hidden shrink-0 p-2 border-b bg-white space-y-1.5">
-            {renderFilterFields(mobileInstrFilterAnchorRef, { mobile: true })}
-            {showCreateRequest && onCreateRequest && (
-              <div className="flex justify-end pt-0.5">
-                <button
-                  type="button"
-                  onClick={onCreateRequest}
-                  className={`${accentPrimary} text-white px-3 py-1.5 rounded text-[10px] font-bold flex items-center gap-1`}
-                >
-                  <IconPlus size={11} /> Crear Solicitud
-                </button>
+              <div className="md:hidden shrink-0 p-2 border-b bg-white space-y-1.5">
+                {renderFilterFields(mobileInstrFilterAnchorRef, {
+                  mobile: true,
+                })}
+                <div className="flex flex-wrap justify-end gap-1.5 pt-0.5">
+                  {imslpExplorerEnabled && (
+                    <button
+                      type="button"
+                      onClick={() => setShowImslp(true)}
+                      className="px-3 py-1.5 rounded text-[10px] font-bold flex items-center gap-1 border border-slate-300 bg-white text-slate-700"
+                    >
+                      <IconExternalLink size={11} /> Explorar IMSLP
+                    </button>
+                  )}
+                  {showCreateRequest && onCreateRequest && (
+                    <button
+                      type="button"
+                      onClick={onCreateRequest}
+                      className={`${accentPrimary} text-white px-3 py-1.5 rounded text-[10px] font-bold flex items-center gap-1`}
+                    >
+                      <IconPlus size={11} /> Crear Solicitud
+                    </button>
+                  )}
+                </div>
               </div>
-            )}
-          </div>
 
-          <div className="hidden md:grid min-w-0 p-2 border-b grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,9rem)_minmax(0,1.4fr)_auto] gap-4 bg-white items-end shrink-0">
-            {renderFilterFields(instrFilterAnchorRef)}
-            {showCreateRequest && onCreateRequest && (
-              <div className="flex justify-end pb-0.5">
-                <button
-                  type="button"
-                  onClick={onCreateRequest}
-                  className={`${accentPrimary} text-white px-3 py-1.5 rounded text-xs font-bold flex items-center gap-1`}
-                >
-                  <IconPlus size={12} /> Crear Solicitud
-                </button>
+              <div className="hidden md:grid min-w-0 p-2 border-b grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,9rem)_minmax(0,1.4fr)_auto] gap-4 bg-white items-end shrink-0">
+                {renderFilterFields(instrFilterAnchorRef)}
+                {showCreateRequest && onCreateRequest && (
+                  <div className="flex justify-end pb-0.5">
+                    <button
+                      type="button"
+                      onClick={onCreateRequest}
+                      className={`${accentPrimary} text-white px-3 py-1.5 rounded text-xs font-bold flex items-center gap-1`}
+                    >
+                      <IconPlus size={12} /> Crear Solicitud
+                    </button>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
 
-          <div className="relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable]">
-            {renderResultsBody()}
-          </div>
+              <div className="relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable]">
+                {renderResultsBody()}
+              </div>
+            </>
+          )}
 
           {mode === "toggle" && (
             <div className="p-2 border-t bg-slate-50 text-[10px] text-slate-500 shrink-0 flex justify-between items-center">

@@ -8,6 +8,7 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 
 - [x] Tabla `imslp_catalog` + RLS (migración `20261205022920_imslp_catalog.sql`)
 - [x] UI Repertorio: botón **IMSLP** → `ImslpCatalogView`
+- [x] UI Agregar obra (`RepertoireWorkPickerModal`): botón **Explorar IMSLP** → mismo `ImslpCatalogView` embebido; **Elegir** si ya hay obra OFRN/solicitud; **Solicitar** crea Solicitud y auto-agrega a la selección multi-select; volver con **← Buscar obra**
 - [x] Service: `fetchImslpCatalog` + `solicitarImslpCatalogRow` (fecha_esperada null, tags sugeridos, mail archivista)
 - [x] Script sync pasada A (`scripts/sync-imslp-orchestra-catalog.mjs`)
 - [x] Pasada A ejecutada (2026-12-05): **5132** filas en `imslp_catalog`; **906** compositores nuevos; mails de progreso a `ofrn.archivo@gmail.com` cada 150; match OFRN inicial ~20; 5131/5132 con `id_compositor`
@@ -49,6 +50,8 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 
 | Tema | Decisión |
 |------|----------|
+| Entrada Agregar obra | Botón **Explorar IMSLP** en el header del modal Buscar Obra (y en mobile junto a Crear Solicitud). Embebe `ImslpCatalogView` con `backLabel=← Buscar obra`, `onPickObra`, `autoPickAfterSolicitar`, `portalZClass=z-[10050]` (sobre el overlay del picker). Footer **Agregar (n)** sigue visible. |
+| Pick desde IMSLP | Si la fila tiene `id_obra_ofrn` o `id_obra_solicitada` → **Elegir** / **Elegida** (toggle multi-select). Tras **Solicitar** exitoso → auto-add a pendientes. Comentario de obra: `Solicitada desde catálogo IMSLP (Agregar obra).` |
 | Roles Solicitar | `isEditor` \|\| `isArchivista` |
 | Confirmación Solicitar | Modal portal `z-[100]`: resumen obra + **elegir edición preferida** (radio sobre `editions` de Pass B/C) → solo entonces crea Solicitud + mail. Cancelar no envía. |
 | Edición preferida | Queda en `obras.observaciones` (`Edición preferida: …`). Si no hay ediciones parseadas, se puede confirmar igual con link IMSLP. |
