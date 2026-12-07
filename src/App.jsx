@@ -167,6 +167,9 @@ const FimbaEdicionConsultaEntry = lazy(() =>
   import("./views/Fimba/FimbaEdicionConsultaEntry"),
 );
 const FimbaLoginPage = lazy(() => import("./views/Fimba/FimbaLoginPage"));
+const ContratacionCuestionarioPage = lazy(() =>
+  import("./views/Public/ContratacionCuestionarioPage"),
+);
 const StagePlotOfrnStandalonePage = lazy(() =>
   import("./views/Escenario/StagePlotOfrnStandalonePage"),
 );
@@ -1955,6 +1958,14 @@ export default function App() {
                 element={
                   <LazyRoute>
                     <StagePlotOfrnStandalonePage />
+                  </LazyRoute>
+                }
+              />
+              <Route
+                path="/contratacion/q/:token"
+                element={
+                  <LazyRoute>
+                    <ContratacionCuestionarioPage />
                   </LazyRoute>
                 }
               />
