@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Plantilla · decisiones de contratación</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #fff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --accent: #0f766e;
+      --accent-soft: #f0fdfa;
+      --warn-bg: #fffbeb;
+      --warn: #92400e;
+      --bad: #be123c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 1.25rem 1rem 3rem;
+    }
+    .wrap { max-width: 42rem; margin: 0 auto; }
+    header {
+      margin-bottom: 1.25rem;
+    }
+    header h1 {
+      margin: 0.15rem 0 0.35rem;
+      font-size: 1.35rem;
+    }
+    .eyebrow {
+      margin: 0;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+    .muted { color: var(--muted); font-size: 0.9rem; line-height: 1.4; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 0.9rem;
+      padding: 1rem 1.05rem;
+      margin-bottom: 0.85rem;
+    }
+    .card.inactive { opacity: 0.55; }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 0.55rem;
+    }
+    input[type="text"], input[type="number"], textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 0.6rem;
+      padding: 0.55rem 0.7rem;
+      font: inherit;
+      background: #fff;
+    }
+    textarea { min-height: 2.6rem; resize: vertical; }
+    .title-input {
+      font-weight: 800;
+      font-size: 0.98rem;
+    }
+    .label {
+      display: block;
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0.65rem 0 0.25rem;
+    }
+    .opts { margin-top: 0.35rem; }
+    .opt {
+      display: flex;
+      gap: 0.4rem;
+      align-items: center;
+      margin-bottom: 0.35rem;
+    }
+    .opt input[type="text"] { flex: 1; }
+    .opt.hidden input[type="text"] {
+      text-decoration: line-through;
+      color: #94a3b8;
+      background: #f8fafc;
+    }
+    button, .btn {
+      border: 1px solid var(--line);
+      background: #fff;
+      border-radius: 0.55rem;
+      padding: 0.4rem 0.65rem;
+      font: inherit;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      color: #334155;
+    }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    button.ghost { background: transparent; }
+    button.danger { color: var(--bad); border-color: #fecdd3; }
+    .dias {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.75rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--line);
+    }
+    .dias input {
+      width: 5rem;
+      background: var(--warn-bg);
+      border-color: #fde68a;
+      color: var(--warn);
+      font-weight: 800;
+    }
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 1.1rem;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #fff;
+      padding: 0.55rem 0.9rem;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s;
+      z-index: 20;
+    }
+    .toast.show { opacity: 1; }
+    .center {
+      min-height: 50vh;
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+    }
+    .err {
+      background: #fff1f2;
+      color: var(--bad);
+      border: 1px solid #fecdd3;
+      border-radius: 0.9rem;
+      padding: 1rem;
+      font-weight: 700;
+    }
+    .add-box {
+      display: flex;
+      gap: 0.4rem;
+      margin-top: 0.45rem;
+    }
+    .add-box input { flex: 1; }
+    .new-q {
+      border-style: dashed;
+      background: var(--accent-soft);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap" id="app">
+    <div class="center">Cargando plantilla…</div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const API =
+      "https://muxrbuivopnawnxlcjxq.supabase.co/functions/v1/gestion-cuestionario-plantilla";
+    const params = new URLSearchParams(location.search);
+    const token = params.get("t") || params.get("token") || "";
+    const app = document.getElementById("app");
+    let preguntas = [];
+    let editor = "";
+
+    async function api(body) {
+      const res = await fetch(API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, ...body }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok === false) {
+        throw new Error(data.error || data.message || `Error ${res.status}`);
+      }
+      return data;
+    }
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.remove("show"), 1800);
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    async function load() {
+      if (!token) {
+        app.innerHTML = `<div class="err">Falta el token en el link (?t=…).</div>`;
+        return;
+      }
+      try {
+        const data = await api({ action: "list" });
+        preguntas = data.preguntas || [];
+        editor = data.editor || "";
+        render();
+      } catch (err) {
+        app.innerHTML = `<div class="err">${escapeHtml(
+          err.message === "unauthorized"
+            ? "Este link no es válido."
+            : err.message || "No se pudo cargar",
+        )}</div>`;
+      }
+    }
+
+    function render() {
+      app.innerHTML = `
+        <header>
+          <p class="eyebrow">Plantilla de contratación</p>
+          <h1>Preguntas y opciones</h1>
+          <p class="muted">
+            Editá y listo: los cambios quedan guardados al salir de cada campo.
+            ${editor ? `Acceso: ${escapeHtml(editor)}.` : ""}
+          </p>
+        </header>
+
+        ${preguntas.map(preguntaCard).join("")}
+
+        <section class="card new-q">
+          <p class="label" style="margin-top:0">Nueva pregunta</p>
+          <input id="nq-titulo" type="text" placeholder="Título (ej. Aéreos)" />
+          <input id="nq-enunciado" type="text" placeholder="Enunciado / pregunta" style="margin-top:0.35rem" />
+          <div class="dias" style="border:0;padding-top:0.5rem;margin-top:0.5rem">
+            <span class="muted" style="font-size:0.8rem;font-weight:700">Días antes</span>
+            <input id="nq-dias" type="number" min="0" value="30" />
+            <button class="primary" type="button" id="nq-add">Agregar</button>
+          </div>
+        </section>
+      `;
+
+      document.getElementById("nq-add").onclick = async () => {
+        const titulo = document.getElementById("nq-titulo").value.trim();
+        const enunciado =
+          document.getElementById("nq-enunciado").value.trim() || titulo;
+        const dias_antes = Number(document.getElementById("nq-dias").value);
+        if (!titulo) return toast("Falta el título");
+        try {
+          await api({ action: "create_pregunta", titulo, enunciado, dias_antes });
+          toast("Pregunta agregada");
+          await load();
+        } catch (err) {
+          toast(err.message || "Error");
+        }
+      };
+    }
+
+    function preguntaCard(p) {
+      const opts = (p.opciones || [])
+        .map(
+          (o) => `
+          <div class="opt ${o.activa ? "" : "hidden"}" data-opcion="${o.id}">
+            <input type="text" value="${escapeHtml(o.etiqueta)}"
+              onblur="saveOpcion(${o.id}, this.value)" />
+            <button type="button" class="ghost"
+              onclick="toggleOpcion(${o.id}, ${o.activa ? "false" : "true"})">
+              ${o.activa ? "Ocultar" : "Mostrar"}
+            </button>
+            <button type="button" class="danger" onclick="borrarOpcion(${o.id})">×</button>
+          </div>`,
+        )
+        .join("");
+
+      return `
+        <section class="card ${p.activa ? "" : "inactive"}" data-pregunta="${p.id}">
+          <div class="row">
+            <input class="title-input" type="text" value="${escapeHtml(p.titulo)}"
+              onblur="savePregunta(${p.id}, { titulo: this.value })" style="flex:1;min-width:12rem" />
+            <button type="button" class="ghost"
+              onclick="savePregunta(${p.id}, { activa: ${p.activa ? "false" : "true"} })">
+              ${p.activa ? "Desactivar" : "Reactivar"}
+            </button>
+          </div>
+          <textarea onblur="savePregunta(${p.id}, { enunciado: this.value })">${escapeHtml(p.enunciado)}</textarea>
+
+          <p class="label">Opciones</p>
+          <div class="opts">${opts || '<p class="muted">Sin opciones fijas (usa texto libre).</p>'}</div>
+          <div class="add-box">
+            <input id="add-${p.id}" type="text" placeholder="Nueva opción…" />
+            <button type="button" class="primary" onclick="addOpcion(${p.id})">+ Opción</button>
+          </div>
+
+          <div class="dias">
+            <span class="muted" style="font-size:0.8rem;font-weight:700">
+              Días antes <span style="font-weight:500">(plazo máximo previos al inicio de gira)</span>
+            </span>
+            <input type="number" min="0" value="${Number(p.dias_antes) || 0}"
+              onblur="savePregunta(${p.id}, { dias_antes: Number(this.value) || 0 })" />
+          </div>
+        </section>
+      `;
+    }
+
+    async function savePregunta(id, patch) {
+      try {
+        if (patch.titulo != null && !String(patch.titulo).trim()) return;
+        if (patch.enunciado != null && !String(patch.enunciado).trim()) return;
+        await api({ action: "update_pregunta", id, ...patch });
+        toast("Guardado");
+        if (patch.activa != null) await load();
+        else {
+          const p = preguntas.find((x) => x.id === id);
+          if (p) Object.assign(p, patch);
+        }
+      } catch (err) {
+        toast(err.message || "Error");
+      }
+    }
+
+    async function saveOpcion(id, etiqueta) {
+      const v = String(etiqueta || "").trim();
+      if (!v) return;
+      try {
+        await api({ action: "update_opcion", id, etiqueta: v });
+        toast("Opción guardada");
+      } catch (err) {
+        toast(err.message || "Error");
+      }
+    }
+
+    async function toggleOpcion(id, activa) {
+      try {
+        await api({ action: "update_opcion", id, activa: !!activa });
+        toast(activa ? "Opción visible" : "Opción oculta");
+        await load();
+      } catch (err) {
+        toast(err.message || "Error");
+      }
+    }
+
+    async function borrarOpcion(id) {
+      if (!confirm("¿Eliminar esta opción?")) return;
+      try {
+        await api({ action: "delete_opcion", id });
+        toast("Eliminada");
+        await load();
+      } catch (err) {
+        toast(err.message || "Error");
+      }
+    }
+
+    async function addOpcion(idPregunta) {
+      const input = document.getElementById(`add-${idPregunta}`);
+      const etiqueta = (input?.value || "").trim();
+      if (!etiqueta) return;
+      try {
+        await api({
+          action: "create_opcion",
+          id_pregunta: idPregunta,
+          etiqueta,
+        });
+        toast("Opción agregada");
+        await load();
+      } catch (err) {
+        toast(err.message || "Error");
+      }
+    }
+
+    window.savePregunta = savePregunta;
+    window.saveOpcion = saveOpcion;
+    window.toggleOpcion = toggleOpcion;
+    window.borrarOpcion = borrarOpcion;
+    window.addOpcion = addOpcion;
+
+    load();
+  </script>
+</body>
+</html>
