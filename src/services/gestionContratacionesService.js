@@ -422,3 +422,172 @@ export async function deletePago(id) {
     "deletePago",
   );
 }
+
+/* ---------- Cuestionario de contratación ---------- */
+
+export async function listCuestionarioPreguntas({ includeInactivas = false } = {}) {
+  let q = supabase
+    .from("gestion_cuestionario_preguntas")
+    .select(
+      `*,
+      opciones:gestion_cuestionario_opciones(*)`,
+    )
+    .order("orden", { ascending: true });
+  if (!includeInactivas) q = q.eq("activa", true);
+  const data = await throwIfError(await q, "listCuestionarioPreguntas");
+  return (data || []).map((p) => ({
+    ...p,
+    opciones: [...(p.opciones || [])]
+      .filter((o) => includeInactivas || o.activa)
+      .sort((a, b) => (a.orden || 0) - (b.orden || 0) || a.id - b.id),
+  }));
+}
+
+export async function createCuestionarioPregunta(row) {
+  return throwIfError(
+    await supabase
+      .from("gestion_cuestionario_preguntas")
+      .insert([row])
+      .select()
+      .single(),
+    "createCuestionarioPregunta",
+  );
+}
+
+export async function updateCuestionarioPregunta(id, patch) {
+  return throwIfError(
+    await supabase
+      .from("gestion_cuestionario_preguntas")
+      .update({ ...patch, updated_at: new Date().toISOString() })
+      .eq("id", id)
+      .select()
+      .single(),
+    "updateCuestionarioPregunta",
+  );
+}
+
+export async function createCuestionarioOpcion(row) {
+  return throwIfError(
+    await supabase
+      .from("gestion_cuestionario_opciones")
+      .insert([row])
+      .select()
+      .single(),
+    "createCuestionarioOpcion",
+  );
+}
+
+export async function updateCuestionarioOpcion(id, patch) {
+  return throwIfError(
+    await supabase
+      .from("gestion_cuestionario_opciones")
+      .update(patch)
+      .eq("id", id)
+      .select()
+      .single(),
+    "updateCuestionarioOpcion",
+  );
+}
+
+export async function deleteCuestionarioOpcion(id) {
+  return throwIfError(
+    await supabase.from("gestion_cuestionario_opciones").delete().eq("id", id),
+    "deleteCuestionarioOpcion",
+  );
+}
+
+export async function getCuestionarioInstanciaByContratacion(idContratacion) {
+  const { data, error } = await supabase
+    .from("gestion_cuestionario_instancias")
+    .select("*")
+    .eq("id_contratacion", idContratacion)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+export async function ensureCuestionarioInstancia({
+  idContratacion,
+  fechaReferencia,
+}) {
+  const existing = await getCuestionarioInstanciaByContratacion(idContratacion);
+  if (existing) {
+    if (
+      fechaReferencia &&
+      String(existing.fecha_referencia).slice(0, 10) !==
+        String(fechaReferencia).slice(0, 10)
+    ) {
+      return throwIfError(
+        await supabase
+          .from("gestion_cuestionario_instancias")
+          .update({
+            fecha_referencia: String(fechaReferencia).slice(0, 10),
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", existing.id)
+          .select()
+          .single(),
+        "updateCuestionarioInstanciaFecha",
+      );
+    }
+    return existing;
+  }
+  return throwIfError(
+    await supabase
+      .from("gestion_cuestionario_instancias")
+      .insert([
+        {
+          id_contratacion: idContratacion,
+          fecha_referencia: String(fechaReferencia).slice(0, 10),
+        },
+      ])
+      .select()
+      .single(),
+    "createCuestionarioInstancia",
+  );
+}
+
+export async function listRespuestasCuestionario(idInstancia) {
+  return throwIfError(
+    await supabase
+      .from("gestion_cuestionario_respuestas")
+      .select(
+        `*,
+        gestion_cuestionario_preguntas(id, codigo, titulo),
+        gestion_cuestionario_opciones(id, etiqueta)`,
+      )
+      .eq("id_instancia", idInstancia)
+      .order("id", { ascending: true }),
+    "listRespuestasCuestionario",
+  );
+}
+
+export async function getCuestionarioPublicoByToken(token) {
+  const { data, error } = await supabase.rpc("gestion_cuestionario_public_get", {
+    p_token: token,
+  });
+  if (error) throw error;
+  return data;
+}
+
+export async function saveCuestionarioPublicoByToken(token, respuestas) {
+  const { data, error } = await supabase.rpc("gestion_cuestionario_public_save", {
+    p_token: token,
+    p_respuestas: respuestas,
+  });
+  if (error) throw error;
+  return data;
+}
+
+export function cuestionarioPublicUrl(token, origin = window.location.origin) {
+  return `${origin}/contratacion/q/${token}`;
+}
+
+/** Fecha límite = fecha_referencia − dias_antes (ISO date string). */
+export function cuestionarioFechaLimite(fechaReferencia, diasAntes) {
+  if (!fechaReferencia) return null;
+  const d = new Date(`${String(fechaReferencia).slice(0, 10)}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return null;
+  d.setDate(d.getDate() - (Number(diasAntes) || 0));
+  return d.toISOString().slice(0, 10);
+}

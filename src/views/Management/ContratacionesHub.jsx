@@ -55,13 +55,21 @@ import {
   updatePago,
   deletePago,
   listGirasElegiblesGestion,
+  ensureCuestionarioInstancia,
+  getCuestionarioInstanciaByContratacion,
+  listRespuestasCuestionario,
+  cuestionarioPublicUrl,
+  cuestionarioFechaLimite,
+  listCuestionarioPreguntas,
 } from "../../services/gestionContratacionesService";
+import CuestionarioCatalogPanel from "./CuestionarioCatalogPanel";
 
 const TABS = [
   { id: "fondos", label: "Fondos / cobros" },
   { id: "cuentas", label: "Cuentas / R" },
   { id: "expedientes", label: "Expedientes" },
   { id: "contrataciones", label: "Contrataciones" },
+  { id: "cuestionario", label: "Cuestionario" },
   { id: "pagos", label: "Pagos / Gastos" },
   { id: "productores", label: "Productores" },
 ];
@@ -822,6 +830,7 @@ export default function ContratacionesHub() {
             }}
           />
         )}
+        {tab === "cuestionario" && <CuestionarioCatalogPanel />}
         {tab === "contrataciones" && (
           <ContratacionesPanel
             rows={contrataciones}
@@ -4074,9 +4083,165 @@ function ContratacionesPanel({
                 onRegistrarAereoComoGasto={onRegistrarAereoComoGasto}
               />
             )}
+
+            <CuestionarioLinkBlock contratacion={selected} />
           </div>
         )}
       </HubDetailModal>
+    </div>
+  );
+}
+
+function CuestionarioLinkBlock({ contratacion }) {
+  const [instancia, setInstancia] = useState(null);
+  const [resumen, setResumen] = useState([]);
+  const [preguntas, setPreguntas] = useState([]);
+  const [busy, setBusy] = useState(false);
+
+  const fechaRef =
+    contratacion?.giras_integrantes?.programas?.fecha_desde ||
+    contratacion?.gestion_expedientes?.programas?.fecha_desde ||
+    null;
+
+  const reload = useCallback(async () => {
+    if (!contratacion?.id) return;
+    try {
+      const [inst, cats] = await Promise.all([
+        getCuestionarioInstanciaByContratacion(contratacion.id),
+        listCuestionarioPreguntas({ includeInactivas: false }),
+      ]);
+      setInstancia(inst || null);
+      setPreguntas(cats || []);
+      if (inst?.id) {
+        const rows = await listRespuestasCuestionario(inst.id);
+        setResumen(rows || []);
+      } else {
+        setResumen([]);
+      }
+    } catch (err) {
+      console.warn(err);
+    }
+  }, [contratacion?.id]);
+
+  useEffect(() => {
+    reload();
+  }, [reload]);
+
+  const url = instancia?.token
+    ? cuestionarioPublicUrl(instancia.token)
+    : null;
+
+  const respondidas = new Set(
+    (resumen || []).map((r) => String(r.id_pregunta)),
+  );
+
+  return (
+    <div className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-wide text-indigo-700">
+            Cuestionario de decisiones
+          </p>
+          <p className="mt-0.5 text-xs text-indigo-900/80">
+            Link único para que respondan moneda, aéreos, hotel, etc. Cada
+            pregunta tiene plazo en días previos al inicio de gira.
+          </p>
+          {fechaRef ? (
+            <p className="mt-1 text-[11px] text-slate-600">
+              Fecha de referencia:{" "}
+              <span className="font-bold">{formatFechaCorta(fechaRef)}</span>
+            </p>
+          ) : (
+            <p className="mt-1 text-[11px] font-bold text-amber-800">
+              Falta fecha de gira para calcular plazos.
+            </p>
+          )}
+        </div>
+        <button
+          type="button"
+          disabled={busy || !fechaRef}
+          className="inline-flex items-center gap-1 rounded-lg bg-indigo-700 px-2.5 py-1.5 text-[10px] font-bold text-white disabled:opacity-50"
+          onClick={async () => {
+            setBusy(true);
+            try {
+              const inst = await ensureCuestionarioInstancia({
+                idContratacion: contratacion.id,
+                fechaReferencia: fechaRef,
+              });
+              setInstancia(inst);
+              const link = cuestionarioPublicUrl(inst.token);
+              try {
+                await navigator.clipboard.writeText(link);
+                toast.success("Link generado y copiado");
+              } catch {
+                toast.success("Link generado");
+              }
+              reload();
+            } catch (err) {
+              toast.error(err?.message || "No se pudo generar el link");
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {busy ? (
+            <IconLoader size={12} className="animate-spin" />
+          ) : (
+            <IconExternalLink size={12} />
+          )}
+          {instancia ? "Copiar link" : "Generar link"}
+        </button>
+      </div>
+
+      {url && (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <a
+            href={url}
+            target="_blank"
+            rel="noreferrer"
+            className="truncate text-xs font-medium text-indigo-700 underline"
+          >
+            {url}
+          </a>
+          <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-slate-600">
+            {instancia?.estado || "abierto"}
+          </span>
+        </div>
+      )}
+
+      {instancia && preguntas.length > 0 && (
+        <ul className="mt-2 space-y-1 border-t border-indigo-100 pt-2">
+          {preguntas.map((p) => {
+            const lim = cuestionarioFechaLimite(
+              instancia.fecha_referencia,
+              p.dias_antes,
+            );
+            const ok = respondidas.has(String(p.id));
+            const resp = (resumen || []).find(
+              (r) => String(r.id_pregunta) === String(p.id),
+            );
+            return (
+              <li
+                key={p.id}
+                className="flex flex-wrap items-baseline justify-between gap-1 text-[11px]"
+              >
+                <span className={ok ? "text-emerald-800" : "text-slate-700"}>
+                  {ok ? "✓ " : "○ "}
+                  <span className="font-semibold">{p.titulo}</span>
+                  {resp?.gestion_cuestionario_opciones?.etiqueta
+                    ? ` · ${resp.gestion_cuestionario_opciones.etiqueta}`
+                    : resp?.texto
+                      ? ` · ${resp.texto}`
+                      : ""}
+                </span>
+                <span className="tabular-nums text-slate-500">
+                  límite {formatFechaCorta(lim)} ({p.dias_antes}d)
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }
