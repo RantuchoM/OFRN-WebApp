@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cuestionario de contratación</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --accent: #4f46e5;
+      --accent-soft: #eef2ff;
+      --ok: #065f46;
+      --ok-bg: #ecfdf5;
+      --warn: #92400e;
+      --warn-bg: #fffbeb;
+      --bad: #9f1239;
+      --bad-bg: #fff1f2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: linear-gradient(#e2e8f0, var(--bg));
+      color: var(--text);
+      min-height: 100vh;
+      padding: 1.25rem;
+    }
+    .wrap { max-width: 40rem; margin: 0 auto; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+      padding: 1.1rem 1.15rem;
+      margin-bottom: 0.85rem;
+      box-shadow: 0 1px 2px rgb(15 23 42 / 4%);
+    }
+    h1 { font-size: 1.25rem; margin: 0.2rem 0 0.35rem; }
+    .eyebrow {
+      font-size: 0.65rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin: 0;
+    }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+    .badge {
+      display: inline-block;
+      margin-top: 0.5rem;
+      padding: 0.25rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      background: var(--ok-bg);
+      color: var(--ok);
+    }
+    .q-title { font-size: 0.95rem; font-weight: 800; margin: 0; }
+    .q-ask { margin: 0.25rem 0 0.7rem; color: #334155; font-size: 0.92rem; }
+    .plazo {
+      display: inline-block;
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 0.25rem 0.5rem;
+      border-radius: 0.5rem;
+      background: #f8fafc;
+      color: #475569;
+      margin-bottom: 0.6rem;
+    }
+    .plazo.urgente { background: var(--warn-bg); color: var(--warn); }
+    .plazo.vencido { background: var(--bad-bg); color: var(--bad); }
+    .opt {
+      display: flex;
+      gap: 0.6rem;
+      align-items: flex-start;
+      border: 1px solid var(--line);
+      border-radius: 0.75rem;
+      padding: 0.7rem 0.8rem;
+      margin-bottom: 0.4rem;
+      cursor: pointer;
+    }
+    .opt:hover { background: #f8fafc; }
+    .opt.selected {
+      border-color: #818cf8;
+      background: var(--accent-soft);
+      font-weight: 600;
+    }
+    .opt input { margin-top: 0.15rem; }
+    label.detail {
+      display: block;
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-top: 0.55rem;
+    }
+    textarea {
+      width: 100%;
+      margin-top: 0.3rem;
+      border: 1px solid var(--line);
+      border-radius: 0.75rem;
+      padding: 0.65rem 0.75rem;
+      font: inherit;
+      resize: vertical;
+      min-height: 2.8rem;
+    }
+    .bar {
+      position: sticky;
+      bottom: 0.75rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: center;
+      justify-content: space-between;
+      background: rgb(255 255 255 / 95%);
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+      padding: 0.75rem 0.9rem;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 8px 24px rgb(15 23 42 / 8%);
+    }
+    button {
+      border: 0;
+      border-radius: 0.75rem;
+      background: var(--accent);
+      color: white;
+      font-weight: 700;
+      font-size: 0.9rem;
+      padding: 0.7rem 1rem;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.55; cursor: default; }
+    .err {
+      background: var(--bad-bg);
+      color: var(--bad);
+      border: 1px solid #fecdd3;
+      border-radius: 1rem;
+      padding: 1rem;
+      font-weight: 700;
+    }
+    .center {
+      min-height: 60vh;
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap" id="app">
+    <div class="center">Cargando cuestionario…</div>
+  </div>
+
+  <script>
+    // Sin claves en el HTML: proxy Edge Function (service role en el servidor).
+    const API =
+      "https://muxrbuivopnawnxlcjxq.supabase.co/functions/v1/gestion-cuestionario-public";
+
+    const params = new URLSearchParams(location.search);
+    const token = params.get("t") || params.get("token") || "";
+
+    const app = document.getElementById("app");
+    let payload = null;
+    let answers = {};
+
+    function fmt(iso) {
+      if (!iso) return "—";
+      const d = String(iso).slice(0, 10);
+      const [y, m, day] = d.split("-");
+      return y && m && day ? `${day}/${m}/${y}` : d;
+    }
+
+    function daysUntil(iso) {
+      if (!iso) return null;
+      const target = new Date(String(iso).slice(0, 10) + "T12:00:00");
+      const today = new Date();
+      today.setHours(12, 0, 0, 0);
+      return Math.round((target - today) / 86400000);
+    }
+
+    async function api(body) {
+      const res = await fetch(API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const text = await res.text();
+      let data;
+      try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+      if (!res.ok) {
+        throw new Error(
+          (data && (data.error || data.message)) || text || `Error ${res.status}`,
+        );
+      }
+      return data;
+    }
+
+    function setAnswer(preguntaId, patch, redraw) {
+      answers[preguntaId] = { ...(answers[preguntaId] || {}), ...patch };
+      if (redraw !== false) render();
+    }
+
+    function pendientes() {
+      return (payload.preguntas || []).filter((p) => {
+        const a = answers[p.id] || {};
+        if ((p.opciones || []).length) return !a.id_opcion;
+        return !(a.texto || "").trim();
+      });
+    }
+
+    function render() {
+      if (!payload) return;
+      const inst = payload.instancia || {};
+      const cerrado = inst.estado === "cerrado";
+      const pend = pendientes().length;
+
+      app.innerHTML = `
+        <div class="card">
+          <p class="eyebrow">Contratación · decisiones</p>
+          <h1>${escapeHtml(inst.artista || "Artista invitado")}</h1>
+          <p class="muted">
+            ${escapeHtml(inst.gira || "Gira")}
+            ${inst.fecha_referencia ? ` · inicio ${fmt(inst.fecha_referencia)}` : ""}
+          </p>
+          ${inst.estado === "respondido"
+            ? `<span class="badge">Ya hay respuestas guardadas${inst.respondido_at ? ` · ${fmt(inst.respondido_at)}` : ""}</span>`
+            : ""}
+          ${cerrado ? `<p class="muted" style="color:var(--bad);font-weight:700;margin-top:0.6rem">Este cuestionario está cerrado.</p>` : ""}
+        </div>
+        ${(payload.preguntas || []).map((p) => questionHtml(p, cerrado)).join("")}
+        ${cerrado ? "" : `
+          <div class="bar">
+            <span class="muted" style="font-size:0.8rem">
+              ${pend ? `Faltan ${pend} respuesta(s)` : "Todas las preguntas tienen respuesta"}
+            </span>
+            <button id="saveBtn" type="button">Guardar respuestas</button>
+          </div>
+        `}
+      `;
+
+      if (!cerrado) {
+        document.getElementById("saveBtn").onclick = save;
+      }
+    }
+
+    function questionHtml(p, cerrado) {
+      const a = answers[p.id] || { id_opcion: null, texto: "" };
+      const dias = daysUntil(p.fecha_limite);
+      let plazoClass = "";
+      let plazoExtra = "";
+      if (dias != null && dias < 0) {
+        plazoClass = "vencido";
+        plazoExtra = ` · vencido hace ${Math.abs(dias)} d`;
+      } else if (dias != null && dias <= 7) {
+        plazoClass = "urgente";
+        plazoExtra = ` · faltan ${dias} d`;
+      } else if (dias != null) {
+        plazoExtra = ` · faltan ${dias} d`;
+      }
+
+      const opciones = (p.opciones || []).map((o) => {
+        const selected = String(a.id_opcion) === String(o.id);
+        return `
+          <label class="opt ${selected ? "selected" : ""}">
+            <input
+              type="radio"
+              name="q-${p.id}"
+              ${selected ? "checked" : ""}
+              ${cerrado ? "disabled" : ""}
+              onchange="setAnswer(${p.id}, { id_opcion: ${o.id} })"
+            />
+            <span>${escapeHtml(o.etiqueta)}</span>
+          </label>
+        `;
+      }).join("");
+
+      const needsText = p.permite_texto || !(p.opciones || []).length;
+      const textBlock = needsText ? `
+        <label class="detail">
+          ${p.opciones && p.opciones.length ? "Detalle / nota" : "Respuesta"}
+          <textarea
+            ${cerrado ? "disabled" : ""}
+            placeholder="${p.codigo === "monto" ? "Ej. US$ 1.300 / € 2.000" : "Opcional"}"
+            oninput="setAnswer(${p.id}, { texto: this.value }, false)"
+          >${escapeHtml(a.texto || "")}</textarea>
+        </label>
+      ` : "";
+
+      return `
+        <section class="card">
+          <h2 class="q-title">${escapeHtml(p.titulo)}</h2>
+          <p class="q-ask">${escapeHtml(p.enunciado)}</p>
+          <div class="plazo ${plazoClass}">Plazo: ${fmt(p.fecha_limite)}${plazoExtra}</div>
+          ${opciones}
+          ${textBlock}
+        </section>
+      `;
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    async function load() {
+      if (!token) {
+        app.innerHTML = `<div class="err">Falta el token en el link (?t=…).</div>`;
+        return;
+      }
+      try {
+        const data = await api({ action: "get", token });
+        if (!data || !data.ok) {
+          app.innerHTML = `<div class="err">${
+            data && data.error === "not_found"
+              ? "Este enlace no es válido o ya no existe."
+              : "No se pudo abrir el cuestionario."
+          }</div>`;
+          return;
+        }
+        payload = data;
+        answers = {};
+        for (const p of data.preguntas || []) {
+          answers[p.id] = {
+            id_opcion: p.respuesta && p.respuesta.id_opcion != null ? p.respuesta.id_opcion : null,
+            texto: (p.respuesta && p.respuesta.texto) || "",
+          };
+        }
+        render();
+      } catch (err) {
+        app.innerHTML = `<div class="err">${escapeHtml(err.message || "Error al cargar")}</div>`;
+      }
+    }
+
+    async function save() {
+      const btn = document.getElementById("saveBtn");
+      if (btn) btn.disabled = true;
+      try {
+        const respuestas = Object.entries(answers).map(([id, v]) => ({
+          id_pregunta: Number(id),
+          id_opcion: v.id_opcion || null,
+          texto: v.texto || null,
+        }));
+        const data = await api({
+          action: "save",
+          token,
+          respuestas,
+        });
+        if (!data || !data.ok) {
+          alert(data && data.error === "cerrado" ? "El cuestionario está cerrado" : "No se pudo guardar");
+          return;
+        }
+        payload = data;
+        for (const p of data.preguntas || []) {
+          answers[p.id] = {
+            id_opcion: p.respuesta && p.respuesta.id_opcion != null ? p.respuesta.id_opcion : null,
+            texto: (p.respuesta && p.respuesta.texto) || "",
+          };
+        }
+        render();
+        alert("Respuestas guardadas");
+      } catch (err) {
+        alert(err.message || "Error al guardar");
+      } finally {
+        const b = document.getElementById("saveBtn");
+        if (b) b.disabled = false;
+      }
+    }
+
+    // Expose for inline handlers
+    window.setAnswer = setAnswer;
+    load();
+  </script>
+</body>
+</html>
