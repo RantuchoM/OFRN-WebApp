@@ -152,14 +152,12 @@ function PreguntaCard({ pregunta, onChanged }) {
   const [titulo, setTitulo] = useState(pregunta.titulo || "");
   const [enunciado, setEnunciado] = useState(pregunta.enunciado || "");
   const [dias, setDias] = useState(pregunta.dias_antes ?? 30);
-  const [orden, setOrden] = useState(pregunta.orden ?? 0);
   const [nuevaOpcion, setNuevaOpcion] = useState("");
 
   useEffect(() => {
     setTitulo(pregunta.titulo || "");
     setEnunciado(pregunta.enunciado || "");
     setDias(pregunta.dias_antes ?? 30);
-    setOrden(pregunta.orden ?? 0);
   }, [pregunta]);
 
   const persistPregunta = async (patch) => {
@@ -207,40 +205,7 @@ function PreguntaCard({ pregunta, onChanged }) {
           />
           <p className="text-[10px] text-slate-400">Código: {pregunta.codigo}</p>
         </div>
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="text-[10px] font-bold uppercase text-slate-500">
-            Días antes
-            <input
-              type="number"
-              min={0}
-              value={dias}
-              onChange={(e) => setDias(Number(e.target.value))}
-              onBlur={() => {
-                if (Number(dias) !== Number(pregunta.dias_antes)) {
-                  persistPregunta({
-                    dias_antes: Number.isFinite(Number(dias))
-                      ? Number(dias)
-                      : 0,
-                  });
-                }
-              }}
-              className="mt-0.5 block w-20 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1.5 text-sm font-bold text-amber-900"
-            />
-          </label>
-          <label className="text-[10px] font-bold uppercase text-slate-500">
-            Orden
-            <input
-              type="number"
-              value={orden}
-              onChange={(e) => setOrden(Number(e.target.value))}
-              onBlur={() => {
-                if (Number(orden) !== Number(pregunta.orden)) {
-                  persistPregunta({ orden: Number(orden) || 0 });
-                }
-              }}
-              className="mt-0.5 block w-16 rounded-lg border border-slate-200 px-2 py-1.5 text-sm"
-            />
-          </label>
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             className={`rounded-lg border px-2.5 py-1.5 text-[10px] font-bold ${
@@ -357,6 +322,31 @@ function PreguntaCard({ pregunta, onChanged }) {
             + Opción
           </button>
         </div>
+      </div>
+
+      <div className="mt-3 border-t border-slate-100 pt-2">
+        <label className="text-[10px] font-bold uppercase text-slate-500">
+          Días antes
+          <span className="ml-1 font-normal normal-case text-slate-400">
+            (plazo máximo previos al inicio de gira)
+          </span>
+          <input
+            type="number"
+            min={0}
+            value={dias}
+            onChange={(e) => setDias(Number(e.target.value))}
+            onBlur={() => {
+              if (Number(dias) !== Number(pregunta.dias_antes)) {
+                persistPregunta({
+                  dias_antes: Number.isFinite(Number(dias))
+                    ? Number(dias)
+                    : 0,
+                });
+              }
+            }}
+            className="mt-1 block w-28 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1.5 text-sm font-bold text-amber-900"
+          />
+        </label>
       </div>
     </div>
   );
