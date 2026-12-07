@@ -59,7 +59,8 @@ Constantes: `FONDOS_MODALIDAD_EXTERNA`, `FONDOS_CAJA`, `isFondoModalidadExterna`
 - **Cuestionario de decisiones** (director/solista): catálogo editable + link público por contratación.
   - Plazo por pregunta: `fecha_limite = fecha_referencia − dias_antes`.
   - Aéreos (opciones seed): artista (en cachet) \| orquesta aparte \| organización externa.
-  - Público: `/contratacion/q/:token` vía RPCs `gestion_cuestionario_public_get` / `_save` (sin login).
+  - Público (respuesta): HTML estático `public/contratacion-cuestionario.html?t=<token>` (sin build React; catálogo vivo). Habla con Edge Function `gestion-cuestionario-public` (sin JWT en el HTML). Ruta React `/contratacion/q/:token` queda como alternativa.
+  - RPCs: `gestion_cuestionario_public_get` / `_save` (vía EF).
   - Staff: tab **Cuestionario** (editar catálogo) + bloque en modal de contratación (generar/copiar link + checklist de respuestas).
 
 ## UI
@@ -80,7 +81,8 @@ Constantes: `FONDOS_MODALIDAD_EXTERNA`, `FONDOS_CAJA`, `isFondoModalidadExterna`
 | Servicio | `src/services/gestionContratacionesService.js` |
 | Vista hub | `src/views/Management/ContratacionesHub.jsx` |
 | Catálogo cuestionario | `src/views/Management/CuestionarioCatalogPanel.jsx` |
-| Formulario público | `src/views/Public/ContratacionCuestionarioPage.jsx` |
+| Formulario público HTML | `public/contratacion-cuestionario.html` |
+| Formulario público React (alt.) | `src/views/Public/ContratacionCuestionarioPage.jsx` |
 | Migraciones | … `20261207003301_gestion_cuestionario_contratacion.sql` |
 
 ## Checklist

@@ -579,8 +579,9 @@ export async function saveCuestionarioPublicoByToken(token, respuestas) {
   return data;
 }
 
+/** HTML estático en /public (sin depender del build de React para el contenido). */
 export function cuestionarioPublicUrl(token, origin = window.location.origin) {
-  return `${origin}/contratacion/q/${token}`;
+  return `${origin}/contratacion-cuestionario.html?t=${encodeURIComponent(token)}`;
 }
 
 /** Fecha límite = fecha_referencia − dias_antes (ISO date string). */
