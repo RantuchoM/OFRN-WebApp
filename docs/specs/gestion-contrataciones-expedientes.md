@@ -61,6 +61,7 @@ Constantes: `FONDOS_MODALIDAD_EXTERNA`, `FONDOS_CAJA`, `isFondoModalidadExterna`
   - Aéreos (opciones seed): artista (en cachet) \| orquesta aparte \| organización externa.
   - Público (respuesta): HTML estático `public/contratacion-cuestionario.html?t=<token>` (sin build React; catálogo vivo). Habla con Edge Function `gestion-cuestionario-public` (sin JWT en el HTML). Ruta React `/contratacion/q/:token` queda como alternativa.
   - RPCs: `gestion_cuestionario_public_get` / `_save` (vía EF).
+  - Plantilla jefe (HTML estático): `public/contratacion-plantilla.html?t=<token>` vía Edge Function `gestion-cuestionario-plantilla` (entrar, editar, listo).
   - Staff: tab **Cuestionario** (editar catálogo) + bloque en modal de contratación (generar/copiar link + checklist de respuestas).
 
 ## UI
@@ -82,6 +83,7 @@ Constantes: `FONDOS_MODALIDAD_EXTERNA`, `FONDOS_CAJA`, `isFondoModalidadExterna`
 | Vista hub | `src/views/Management/ContratacionesHub.jsx` |
 | Catálogo cuestionario | `src/views/Management/CuestionarioCatalogPanel.jsx` |
 | Formulario público HTML | `public/contratacion-cuestionario.html` |
+| Plantilla jefe HTML | `public/contratacion-plantilla.html` |
 | Formulario público React (alt.) | `src/views/Public/ContratacionCuestionarioPage.jsx` |
 | Migraciones | … `20261207003301_gestion_cuestionario_contratacion.sql` |
 
