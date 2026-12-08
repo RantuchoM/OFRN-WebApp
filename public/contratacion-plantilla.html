@@ -210,6 +210,45 @@
       place-items: center;
       color: var(--muted);
     }
+    .resp-box {
+      margin: 0 0 0.85rem;
+      padding: 0.65rem 0.75rem;
+      border: 1px dashed var(--line);
+      border-radius: 0.7rem;
+      background: #f8fafc;
+      position: relative;
+    }
+    .resp-box .current {
+      font-size: 0.86rem;
+      font-weight: 700;
+      margin: 0.2rem 0 0.45rem;
+    }
+    .resp-box .current.empty { color: var(--muted); font-weight: 600; }
+    .person-drop {
+      position: absolute;
+      left: 0.75rem;
+      right: 0.75rem;
+      z-index: 5;
+      margin-top: 0.2rem;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 0.55rem;
+      max-height: 12rem;
+      overflow: auto;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+    }
+    .person-drop button {
+      display: block;
+      width: 100%;
+      text-align: left;
+      border: 0;
+      border-radius: 0;
+      border-bottom: 1px solid var(--line);
+      padding: 0.5rem 0.65rem;
+      background: #fff;
+    }
+    .person-drop button:last-child { border-bottom: 0; }
+    .person-drop button:hover { background: var(--accent-soft); }
     .err {
       background: #fff1f2;
       color: var(--bad);
@@ -377,6 +416,7 @@
           <p class="muted">
             Estas preguntas valen para <strong>todas las giras</strong> (no se arman por gira).
             Abrí de a una categoría. Cada ítem tiene <strong>días antes</strong> del inicio.
+            El <strong>responsable</strong> de cada categoría es opcional (default global; en Gestión se puede cambiar por gira).
             ${editor ? `Acceso: ${escapeHtml(editor)}.` : ""}
           </p>
         </header>
@@ -486,8 +526,10 @@
         <p class="muted" style="margin:0 0 0.75rem;font-size:0.85rem">${escapeHtml(
           cat?.hint || "",
         )}</p>
+        ${responsableBox(cat)}
         ${catBody(catId)}
       `;
+      bindResponsable(catId);
       const addBtn = document.getElementById(`nq-add-${catId}`);
       if (addBtn) {
         addBtn.onclick = async () => {
@@ -519,6 +561,112 @@
             preguntas = data.preguntas || [];
             cats = data.categorias || cats;
             render();
+          } catch (err) {
+            toast(err.message || "Error");
+          }
+        };
+      }
+    }
+
+    function responsableBox(cat) {
+      if (!cat) return "";
+      const label = cat.responsable_label || "";
+      const has = cat.id_responsable != null;
+      return `
+        <div class="resp-box" id="resp-${cat.id}">
+          <p class="label" style="margin-top:0">Responsable (opcional · default global)</p>
+          <p class="current ${has ? "" : "empty"}" id="resp-cur-${cat.id}">
+            ${has ? escapeHtml(label) : "Sin asignar — se puede fijar por gira en Gestión"}
+          </p>
+          <div class="row" style="margin:0;justify-content:flex-start">
+            <input id="resp-q-${cat.id}" type="text" placeholder="Buscar persona…"
+              autocomplete="off" style="flex:1;min-width:10rem" />
+            ${
+              has
+                ? `<button type="button" class="ghost" id="resp-clear-${cat.id}">Quitar</button>`
+                : ""
+            }
+          </div>
+          <div class="person-drop" id="resp-drop-${cat.id}" hidden></div>
+        </div>
+      `;
+    }
+
+    function bindResponsable(catId) {
+      const input = document.getElementById(`resp-q-${catId}`);
+      const drop = document.getElementById(`resp-drop-${catId}`);
+      const clearBtn = document.getElementById(`resp-clear-${catId}`);
+      if (!input || !drop) return;
+      let timer = null;
+      const hide = () => {
+        drop.hidden = true;
+        drop.innerHTML = "";
+      };
+      input.addEventListener("input", () => {
+        clearTimeout(timer);
+        const q = input.value.trim();
+        if (q.length < 2) {
+          hide();
+          return;
+        }
+        timer = setTimeout(async () => {
+          try {
+            const data = await api({ action: "search_personas", q });
+            const personas = data.personas || [];
+            if (!personas.length) {
+              drop.innerHTML =
+                '<p class="muted" style="padding:0.5rem 0.65rem;margin:0">Sin resultados</p>';
+              drop.hidden = false;
+              return;
+            }
+            drop.innerHTML = personas
+              .map(
+                (p) =>
+                  `<button type="button" data-id="${p.id}" data-label="${escapeHtml(
+                    p.label,
+                  )}">${escapeHtml(p.label)}</button>`,
+              )
+              .join("");
+            drop.hidden = false;
+            drop.querySelectorAll("button[data-id]").forEach((btn) => {
+              btn.onclick = async () => {
+                try {
+                  const data2 = await api({
+                    action: "update_categoria",
+                    codigo: catId,
+                    id_responsable: Number(btn.dataset.id),
+                  });
+                  const cat = data2.categoria;
+                  const idx = cats.findIndex((c) => c.id === catId);
+                  if (idx >= 0) cats[idx] = { ...cats[idx], ...cat };
+                  toast("Responsable guardado");
+                  input.value = "";
+                  hide();
+                  bindCatBody(catId);
+                } catch (err) {
+                  toast(err.message || "Error");
+                }
+              };
+            });
+          } catch (err) {
+            toast(err.message || "Error buscando");
+          }
+        }, 220);
+      });
+      input.addEventListener("blur", () => setTimeout(hide, 180));
+      if (clearBtn) {
+        clearBtn.onclick = async () => {
+          try {
+            const data = await api({
+              action: "update_categoria",
+              codigo: catId,
+              id_responsable: null,
+            });
+            const cat = data.categoria;
+            const idx = cats.findIndex((c) => c.id === catId);
+            if (idx >= 0) cats[idx] = { ...cats[idx], ...cat };
+            toast("Responsable quitado");
+            bindCatBody(catId);
           } catch (err) {
             toast(err.message || "Error");
           }

@@ -185,3 +185,29 @@ export function mapaCategoriasGira(categorias = MAPA_DECISIONES_CATEGORIAS) {
     (c) => (c.ambito || (c.id === "artista" ? "artista" : "gira")) === "gira",
   );
 }
+
+/**
+ * Responsable efectivo: override de instancia (gira) gana al default de categoría (plantilla).
+ * @returns {{ id: number|null, label: string|null, fuente: 'gira'|'plantilla'|null }}
+ */
+export function mapaResponsableEfectivo(categoria, instancia) {
+  const idInst =
+    instancia?.id_responsable != null ? Number(instancia.id_responsable) : null;
+  if (idInst != null && Number.isFinite(idInst)) {
+    return {
+      id: idInst,
+      label: instancia?.responsable_label || null,
+      fuente: "gira",
+    };
+  }
+  const idCat =
+    categoria?.id_responsable != null ? Number(categoria.id_responsable) : null;
+  if (idCat != null && Number.isFinite(idCat)) {
+    return {
+      id: idCat,
+      label: categoria?.responsable_label || null,
+      fuente: "plantilla",
+    };
+  }
+  return { id: null, label: null, fuente: null };
+}

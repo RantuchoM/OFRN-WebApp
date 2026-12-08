@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { IconLoader, IconPlus, IconTrash } from "../../components/ui/Icons";
+import SearchableSelect from "../../components/ui/SearchableSelect";
 import {
   MAPA_DECISIONES_CATEGORIAS,
   mapaCategoriaLabel,
@@ -12,11 +13,13 @@ import {
   createCuestionarioPregunta,
   createCuestionarioCategoria,
   updateCuestionarioPregunta,
+  updateCuestionarioCategoria,
   createCuestionarioOpcion,
   updateCuestionarioOpcion,
   deleteCuestionarioOpcion,
   deleteCuestionarioPregunta,
   deleteCuestionarioCategoria,
+  listIntegrantesPicker,
 } from "../../services/gestionContratacionesService";
 import MapaLogisticaGiraPanel from "./MapaLogisticaGiraPanel";
 
@@ -43,16 +46,19 @@ export default function CuestionarioCatalogPanel() {
   const [nuevaTipo, setNuevaTipo] = useState("decision");
   const [nuevaCatEtiqueta, setNuevaCatEtiqueta] = useState("");
   const [nuevaCatHint, setNuevaCatHint] = useState("");
+  const [personas, setPersonas] = useState([]);
 
   const reload = async () => {
     setLoading(true);
     try {
-      const [rows, cats] = await Promise.all([
+      const [rows, cats, people] = await Promise.all([
         listCuestionarioPreguntas({ includeInactivas: true }),
         listCuestionarioCategorias({ includeInactivas: true }),
+        listIntegrantesPicker({ limit: 800 }),
       ]);
       setPreguntas(rows || []);
       setCategorias(cats?.length ? cats : MAPA_DECISIONES_CATEGORIAS);
+      setPersonas(people || []);
     } catch (err) {
       toast.error(err?.message || "No se pudo cargar el catálogo");
     } finally {
@@ -119,8 +125,9 @@ export default function CuestionarioCatalogPanel() {
             : las mismas preguntas/categorías aplican a todas.{" "}
             <span className="font-bold">Artista / expediente</span> se responde
             por contratación; el seguimiento operativo (checks) de logística se
-            carga por gira en la otra pestaña. Podés crear/eliminar categorías y
-            preguntas con confirmación.
+            carga por gira en la otra pestaña. El{" "}
+            <span className="font-bold">responsable</span> de cada categoría es
+            opcional (default global; por gira se puede override).
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
@@ -170,6 +177,54 @@ export default function CuestionarioCatalogPanel() {
               </button>
             )}
           </div>
+
+          {(() => {
+            const catActiva = catsActivas.find((c) => c.id === filtroCat);
+            if (!catActiva) return null;
+            return (
+              <div className="rounded-xl border border-slate-200 bg-white p-3">
+                <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                  Responsable default (plantilla · opcional)
+                </p>
+                <div className="max-w-md">
+                  <SearchableSelect
+                    options={personas}
+                    value={catActiva.id_responsable ?? null}
+                    onChange={async (v) => {
+                      try {
+                        const updated = await updateCuestionarioCategoria(
+                          filtroCat,
+                          {
+                            id_responsable:
+                              v == null || v === "" ? null : v,
+                          },
+                        );
+                        setCategorias((prev) =>
+                          (prev || []).map((c) =>
+                            c.id === filtroCat ? { ...c, ...updated } : c,
+                          ),
+                        );
+                        toast.success(
+                          updated.id_responsable
+                            ? "Responsable de plantilla guardado"
+                            : "Responsable quitado",
+                        );
+                      } catch (err) {
+                        toast.error(
+                          err?.message || "No se pudo guardar el responsable",
+                        );
+                      }
+                    }}
+                    placeholder="Sin responsable"
+                    className="w-full"
+                  />
+                </div>
+                <p className="mt-1 text-[10px] text-slate-500">
+                  En cada gira se puede override desde Seguimiento logística.
+                </p>
+              </div>
+            );
+          })()}
 
           <div className="rounded-xl border border-dashed border-slate-300 bg-white p-3">
             <p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-slate-500">

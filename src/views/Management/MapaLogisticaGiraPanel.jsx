@@ -1,7 +1,12 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { IconLoader } from "../../components/ui/Icons";
-import { MAPA_LOGISTICA_CATEGORIAS, mapaCategoriasGira } from "../../constants/gestionContrataciones";
+import SearchableSelect from "../../components/ui/SearchableSelect";
+import {
+  MAPA_LOGISTICA_CATEGORIAS,
+  mapaCategoriasGira,
+  mapaResponsableEfectivo,
+} from "../../constants/gestionContrataciones";
 import {
   listCuestionarioPreguntas,
   listCuestionarioCategorias,
@@ -9,6 +14,8 @@ import {
   ensureCuestionarioInstanciaGira,
   listRespuestasCuestionario,
   upsertCuestionarioRespuesta,
+  updateCuestionarioInstanciaResponsable,
+  listIntegrantesPicker,
   cuestionarioFechaLimite,
 } from "../../services/gestionContratacionesService";
 
@@ -31,6 +38,7 @@ export default function MapaLogisticaGiraPanel() {
   const [giras, setGiras] = useState([]);
   const [preguntas, setPreguntas] = useState([]);
   const [categorias, setCategorias] = useState(MAPA_LOGISTICA_CATEGORIAS);
+  const [personas, setPersonas] = useState([]);
   const [idGira, setIdGira] = useState("");
   const [byCat, setByCat] = useState({});
   const [savingKey, setSavingKey] = useState("");
@@ -63,15 +71,17 @@ export default function MapaLogisticaGiraPanel() {
     (async () => {
       setLoading(true);
       try {
-        const [gs, qs, cats] = await Promise.all([
+        const [gs, qs, cats, people] = await Promise.all([
           listGirasElegiblesGestion(),
           listCuestionarioPreguntas({ includeInactivas: false }),
           listCuestionarioCategorias({ includeInactivas: false }),
+          listIntegrantesPicker({ limit: 800 }),
         ]);
         if (!alive) return;
         setGiras(gs || []);
         setPreguntas(qs || []);
         setCategorias(cats?.length ? cats : MAPA_LOGISTICA_CATEGORIAS);
+        setPersonas(people || []);
         if (!idGira && gs?.[0]?.id) setIdGira(String(gs[0].id));
       } catch (err) {
         toast.error(err?.message || "No se pudo cargar el mapa de logística");
@@ -118,6 +128,42 @@ export default function MapaLogisticaGiraPanel() {
     };
   }, [gira?.id, gira?.fecha_desde, catsGira]);
 
+  const saveResponsableGira = async (catId, idResponsable) => {
+    const block = byCat[catId];
+    if (!block?.instancia?.id) return;
+    const key = `${catId}:responsable`;
+    setSavingKey(key);
+    try {
+      const saved = await updateCuestionarioInstanciaResponsable(
+        block.instancia.id,
+        idResponsable,
+      );
+      const persona = (personas || []).find(
+        (p) => String(p.id) === String(saved.id_responsable),
+      );
+      setByCat((prev) => ({
+        ...prev,
+        [catId]: {
+          ...prev[catId],
+          instancia: {
+            ...prev[catId].instancia,
+            id_responsable: saved.id_responsable,
+            responsable_label: persona?.label || null,
+          },
+        },
+      }));
+      toast.success(
+        idResponsable == null
+          ? "Usando responsable de plantilla"
+          : "Responsable de gira guardado",
+      );
+    } catch (err) {
+      toast.error(err?.message || "No se pudo guardar el responsable");
+    } finally {
+      setSavingKey("");
+    }
+  };
+
   const saveRespuesta = async (catId, pregunta, patch) => {
     const block = byCat[catId];
     if (!block?.instancia?.id) return;
@@ -163,7 +209,9 @@ export default function MapaLogisticaGiraPanel() {
         <span className="font-bold">plantilla global</span> (iguales para todas
         las giras). Acá marcás el estado operativo de{" "}
         <span className="font-bold">esta gira</span>: pedido enviado, recibido,
-        confirmado (fecha, check, nota) y proveedor.
+        confirmado (fecha, check, nota) y proveedor. El{" "}
+        <span className="font-bold">responsable</span> se puede fijar por gira;
+        si no, vale el default de la plantilla.
       </div>
 
       <label className="block text-xs font-bold text-slate-600">
@@ -192,13 +240,60 @@ export default function MapaLogisticaGiraPanel() {
             const qs = preguntasPorCat[cat.id] || [];
             const block = byCat[cat.id];
             const fechaRef = block?.instancia?.fecha_referencia;
+            const efectivo = mapaResponsableEfectivo(cat, block?.instancia);
+            const overrideId =
+              block?.instancia?.id_responsable != null
+                ? Number(block.instancia.id_responsable)
+                : null;
+            const busyResp = savingKey === `${cat.id}:responsable`;
+            const placeholderResp = cat.id_responsable
+              ? `Plantilla: ${cat.responsable_label || "asignado"}`
+              : "Sin responsable (opcional)";
             return (
               <section
                 key={cat.id}
                 className="rounded-xl border border-slate-200 bg-white p-3"
               >
                 <h3 className="text-sm font-bold text-slate-800">{cat.label}</h3>
-                <p className="mb-3 text-[11px] text-slate-500">{cat.hint}</p>
+                <p className="mb-2 text-[11px] text-slate-500">{cat.hint}</p>
+                <div className="mb-3 rounded-lg border border-slate-100 bg-slate-50/70 p-2">
+                  <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                    Responsable de esta gira
+                  </p>
+                  <SearchableSelect
+                    options={personas}
+                    value={overrideId}
+                    onChange={(v) => {
+                      if (busyResp || !block?.instancia?.id) return;
+                      saveResponsableGira(
+                        cat.id,
+                        v == null || v === "" ? null : v,
+                      );
+                    }}
+                    placeholder={placeholderResp}
+                    className="w-full"
+                  />
+                  <p className="mt-1 text-[10px] text-slate-500">
+                    {efectivo.fuente === "gira"
+                      ? "Override de esta gira"
+                      : efectivo.fuente === "plantilla"
+                        ? `Usando plantilla: ${efectivo.label || "—"}`
+                        : "Sin responsable"}
+                    {overrideId != null ? (
+                      <>
+                        {" · "}
+                        <button
+                          type="button"
+                          className="font-bold text-teal-800 underline"
+                          disabled={busyResp}
+                          onClick={() => saveResponsableGira(cat.id, null)}
+                        >
+                          Volver a plantilla
+                        </button>
+                      </>
+                    ) : null}
+                  </p>
+                </div>
                 <div className="space-y-3">
                   {qs.map((p) => {
                     const r = block?.respuestas?.[p.id];

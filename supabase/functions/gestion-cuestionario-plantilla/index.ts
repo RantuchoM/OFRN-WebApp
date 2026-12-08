@@ -106,6 +106,63 @@ Deno.serve(async (req) => {
       return json({ ok: true, categoria: mapCategoria(data) });
     }
 
+    if (action === "update_categoria") {
+      const codigo = String(body?.codigo || body?.id || "").trim();
+      if (!codigo) return json({ ok: false, error: "codigo_required" }, 400);
+      const patch: Record<string, unknown> = {
+        updated_at: new Date().toISOString(),
+      };
+      if (body?.etiqueta != null) {
+        const etiqueta = String(body.etiqueta).trim();
+        if (!etiqueta) return json({ ok: false, error: "missing_etiqueta" }, 400);
+        patch.etiqueta = etiqueta;
+      }
+      if (body?.hint != null) patch.hint = String(body.hint).trim() || null;
+      if ("id_responsable" in (body || {})) {
+        if (body.id_responsable === null || body.id_responsable === "") {
+          patch.id_responsable = null;
+        } else {
+          const idResp = Number(body.id_responsable);
+          if (!Number.isFinite(idResp) || idResp <= 0) {
+            return json({ ok: false, error: "id_responsable_invalido" }, 400);
+          }
+          patch.id_responsable = idResp;
+        }
+      }
+      if (Object.keys(patch).length <= 1) {
+        return json({ ok: false, error: "nothing_to_update" }, 400);
+      }
+      const { data, error } = await supabase
+        .from("gestion_cuestionario_categorias")
+        .update(patch)
+        .eq("codigo", codigo)
+        .select(
+          "codigo, etiqueta, hint, orden, activa, ambito, id_responsable, responsable:integrantes!gestion_cuestionario_categorias_id_responsable_fkey(id, apellido, nombre)",
+        )
+        .single();
+      if (error) throw error;
+      return json({ ok: true, categoria: mapCategoria(data) });
+    }
+
+    if (action === "search_personas") {
+      const q = String(body?.q || "").trim().replace(/[%_,]/g, " ").slice(0, 60);
+      if (q.length < 2) return json({ ok: true, personas: [] });
+      const { data, error } = await supabase
+        .from("integrantes")
+        .select("id, apellido, nombre")
+        .or(`apellido.ilike.%${q}%,nombre.ilike.%${q}%`)
+        .order("apellido", { ascending: true })
+        .limit(25);
+      if (error) throw error;
+      return json({
+        ok: true,
+        personas: (data || []).map((p: { id: number; apellido?: string; nombre?: string }) => ({
+          id: p.id,
+          label: personaLabel(p),
+        })),
+      });
+    }
+
     if (action === "delete_categoria") {
       const codigo = String(body?.codigo || body?.id || "").trim();
       if (!codigo) return json({ ok: false, error: "codigo_required" }, 400);
@@ -218,11 +275,28 @@ Deno.serve(async (req) => {
         for (const r of resps || []) {
           byPregunta[String(r.id_pregunta)] = r;
         }
+        const idRespInst =
+          inst.id_responsable != null ? Number(inst.id_responsable) : null;
+        let responsableInstLabel = "";
+        if (idRespInst) {
+          const { data: per } = await supabase
+            .from("integrantes")
+            .select("id, apellido, nombre")
+            .eq("id", idRespInst)
+            .maybeSingle();
+          responsableInstLabel = personaLabel(per);
+        }
         logistica[cat.id] = {
           instancia: {
             id: inst.id,
             categoria: cat.id,
             fecha_referencia: fechaRef,
+            id_responsable: idRespInst,
+            responsable_label: responsableInstLabel || null,
+          },
+          responsable_default: {
+            id: cat.id_responsable ?? null,
+            label: cat.responsable_label || null,
           },
           preguntas: (preguntas || []).filter((p) => p.categoria === cat.id),
           respuestas: byPregunta,
@@ -569,6 +643,11 @@ function slugCodigo(texto: string) {
     .slice(0, 40);
 }
 
+function personaLabel(p?: { apellido?: string | null; nombre?: string | null } | null) {
+  if (!p) return "";
+  return [p.apellido, p.nombre].filter(Boolean).join(", ").trim();
+}
+
 function mapCategoria(row: {
   codigo: string;
   etiqueta: string;
@@ -576,7 +655,21 @@ function mapCategoria(row: {
   orden?: number;
   activa?: boolean;
   ambito?: string;
+  id_responsable?: number | null;
+  responsable?:
+    | { id?: number; apellido?: string | null; nombre?: string | null }
+    | { id?: number; apellido?: string | null; nombre?: string | null }[]
+    | null;
 }) {
+  const resp = Array.isArray(row.responsable)
+    ? row.responsable[0]
+    : row.responsable;
+  const idResp =
+    row.id_responsable != null
+      ? Number(row.id_responsable)
+      : resp?.id != null
+        ? Number(resp.id)
+        : null;
   return {
     id: row.codigo,
     codigo: row.codigo,
@@ -586,6 +679,8 @@ function mapCategoria(row: {
     orden: row.orden || 0,
     activa: row.activa !== false,
     ambito: row.ambito || "gira",
+    id_responsable: idResp,
+    responsable_label: personaLabel(resp) || null,
   };
 }
 
@@ -596,7 +691,9 @@ async function listCategorias(
 ) {
   let q = supabase
     .from("gestion_cuestionario_categorias")
-    .select("codigo, etiqueta, hint, orden, activa, ambito")
+    .select(
+      "codigo, etiqueta, hint, orden, activa, ambito, id_responsable, responsable:integrantes!gestion_cuestionario_categorias_id_responsable_fkey(id, apellido, nombre)",
+    )
     .order("orden", { ascending: true });
   if (!opts.includeInactivas) q = q.eq("activa", true);
   if (opts.ambito) q = q.eq("ambito", opts.ambito);
