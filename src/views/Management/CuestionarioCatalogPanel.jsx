@@ -1,6 +1,10 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { IconLoader, IconPlus, IconTrash } from "../../components/ui/Icons";
+import {
+  MAPA_DECISIONES_CATEGORIAS,
+  mapaCategoriaLabel,
+} from "../../constants/gestionContrataciones";
 import {
   listCuestionarioPreguntas,
   createCuestionarioPregunta,
@@ -9,6 +13,7 @@ import {
   updateCuestionarioOpcion,
   deleteCuestionarioOpcion,
 } from "../../services/gestionContratacionesService";
+import MapaLogisticaGiraPanel from "./MapaLogisticaGiraPanel";
 
 function slugCodigo(titulo) {
   return String(titulo || "")
@@ -23,9 +28,12 @@ function slugCodigo(titulo) {
 export default function CuestionarioCatalogPanel() {
   const [loading, setLoading] = useState(true);
   const [preguntas, setPreguntas] = useState([]);
+  const [vista, setVista] = useState("catalogo");
+  const [filtroCat, setFiltroCat] = useState("artista");
   const [nuevaTitulo, setNuevaTitulo] = useState("");
   const [nuevaEnunciado, setNuevaEnunciado] = useState("");
   const [nuevaDias, setNuevaDias] = useState(30);
+  const [nuevaTipo, setNuevaTipo] = useState("decision");
 
   const reload = async () => {
     setLoading(true);
@@ -43,107 +51,184 @@ export default function CuestionarioCatalogPanel() {
     reload();
   }, []);
 
-  if (loading && !preguntas.length) {
+  const visibles = useMemo(
+    () => (preguntas || []).filter((p) => p.categoria === filtroCat),
+    [preguntas, filtroCat],
+  );
+
+  if (loading && !preguntas.length && vista === "catalogo") {
     return (
       <div className="flex items-center gap-2 py-8 text-slate-500">
         <IconLoader size={16} className="animate-spin" />
-        Cargando catálogo…
+        Cargando mapa de decisiones…
       </div>
     );
   }
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-xs text-slate-600">
-        Editá las preguntas, opciones y el plazo máximo (
-        <span className="font-bold">días antes</span> de la fecha de inicio de
-        la gira). Desde cada contratación se genera un link único para que
-        respondan el formulario.
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
+            vista === "catalogo"
+              ? "bg-slate-800 text-white"
+              : "border border-slate-200 bg-white text-slate-600"
+          }`}
+          onClick={() => setVista("catalogo")}
+        >
+          Catálogo / plantilla
+        </button>
+        <button
+          type="button"
+          className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
+            vista === "logistica"
+              ? "bg-slate-800 text-white"
+              : "border border-slate-200 bg-white text-slate-600"
+          }`}
+          onClick={() => setVista("logistica")}
+        >
+          Seguimiento logística (gira)
+        </button>
       </div>
 
-      <div className="rounded-xl border border-dashed border-slate-300 bg-white p-3">
-        <p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-slate-500">
-          Nueva pregunta
-        </p>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          <input
-            value={nuevaTitulo}
-            onChange={(e) => setNuevaTitulo(e.target.value)}
-            placeholder="Título (ej. Aéreos)"
-            className="rounded-lg border border-slate-200 px-2.5 py-2 text-sm"
-          />
-          <input
-            value={nuevaEnunciado}
-            onChange={(e) => setNuevaEnunciado(e.target.value)}
-            placeholder="Enunciado / pregunta"
-            className="rounded-lg border border-slate-200 px-2.5 py-2 text-sm sm:col-span-2"
-          />
-          <div className="flex gap-2">
-            <input
-              type="number"
-              min={0}
-              value={nuevaDias}
-              onChange={(e) => setNuevaDias(Number(e.target.value))}
-              className="w-24 rounded-lg border border-slate-200 px-2.5 py-2 text-sm"
-              title="Días antes"
-            />
-            <button
-              type="button"
-              className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white"
-              onClick={async () => {
-                const titulo = nuevaTitulo.trim();
-                const enunciado = nuevaEnunciado.trim() || titulo;
-                if (!titulo) {
-                  toast.error("Falta el título");
-                  return;
-                }
-                const codigo = `${slugCodigo(titulo) || "pregunta"}_${Date.now()
-                  .toString(36)
-                  .slice(-4)}`;
-                const maxOrden = Math.max(
-                  0,
-                  ...(preguntas || []).map((p) => Number(p.orden) || 0),
-                );
-                try {
-                  await createCuestionarioPregunta({
-                    codigo,
-                    titulo,
-                    enunciado,
-                    dias_antes: Number.isFinite(nuevaDias) ? nuevaDias : 30,
-                    orden: maxOrden + 10,
-                    permite_texto: true,
-                  });
-                  setNuevaTitulo("");
-                  setNuevaEnunciado("");
-                  setNuevaDias(30);
-                  toast.success("Pregunta creada");
-                  reload();
-                } catch (err) {
-                  toast.error(err?.message || "No se pudo crear");
-                }
-              }}
-            >
-              <IconPlus size={14} />
-              Agregar
-            </button>
+      {vista === "logistica" ? (
+        <MapaLogisticaGiraPanel />
+      ) : (
+        <>
+          <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-xs text-slate-600">
+            Mapa de decisiones en 4 categorías:{" "}
+            <span className="font-bold">Artista / expediente</span> (link por
+            contratación) y logística de orquesta{" "}
+            <span className="font-bold">Transporte · Comida · Hotelería</span>{" "}
+            (seguimiento por gira: pedido enviado / recibido / confirmado +
+            proveedor).
           </div>
-        </div>
-      </div>
 
-      <div className="space-y-3">
-        {(preguntas || []).map((p) => (
-          <PreguntaCard
-            key={p.id}
-            pregunta={p}
-            onChanged={reload}
-          />
-        ))}
-        {!preguntas?.length && (
-          <p className="py-6 text-center text-sm text-slate-400">
-            Sin preguntas en el catálogo.
-          </p>
-        )}
-      </div>
+          <div className="flex flex-wrap gap-1.5">
+            {MAPA_DECISIONES_CATEGORIAS.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold ${
+                  filtroCat === c.id
+                    ? "bg-teal-700 text-white"
+                    : "border border-slate-200 bg-white text-slate-600"
+                }`}
+                onClick={() => {
+                  setFiltroCat(c.id);
+                  setNuevaTipo(c.id === "artista" ? "decision" : "hito");
+                }}
+                title={c.hint}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="rounded-xl border border-dashed border-slate-300 bg-white p-3">
+            <p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-slate-500">
+              Nueva pregunta · {mapaCategoriaLabel(filtroCat)}
+            </p>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+              <input
+                value={nuevaTitulo}
+                onChange={(e) => setNuevaTitulo(e.target.value)}
+                placeholder="Título"
+                className="rounded-lg border border-slate-200 px-2.5 py-2 text-sm"
+              />
+              <input
+                value={nuevaEnunciado}
+                onChange={(e) => setNuevaEnunciado(e.target.value)}
+                placeholder="Enunciado / pregunta"
+                className="rounded-lg border border-slate-200 px-2.5 py-2 text-sm sm:col-span-2"
+              />
+              <select
+                value={nuevaTipo}
+                onChange={(e) => setNuevaTipo(e.target.value)}
+                className="rounded-lg border border-slate-200 px-2.5 py-2 text-sm"
+              >
+                {filtroCat === "artista" ? (
+                  <option value="decision">Decisión (opciones)</option>
+                ) : (
+                  <>
+                    <option value="hito">Hito (check + fecha + nota)</option>
+                    <option value="proveedor">Proveedor</option>
+                  </>
+                )}
+              </select>
+              <div className="flex gap-2">
+                <input
+                  type="number"
+                  min={0}
+                  value={nuevaDias}
+                  onChange={(e) => setNuevaDias(Number(e.target.value))}
+                  className="w-20 rounded-lg border border-slate-200 px-2.5 py-2 text-sm"
+                  title="Días antes"
+                />
+                <button
+                  type="button"
+                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white"
+                  onClick={async () => {
+                    const titulo = nuevaTitulo.trim();
+                    const enunciado = nuevaEnunciado.trim() || titulo;
+                    if (!titulo) {
+                      toast.error("Falta el título");
+                      return;
+                    }
+                    const codigo = `${filtroCat}_${slugCodigo(titulo) || "item"}_${Date.now()
+                      .toString(36)
+                      .slice(-4)}`;
+                    const maxOrden = Math.max(
+                      0,
+                      ...(preguntas || []).map((p) => Number(p.orden) || 0),
+                    );
+                    const tipo =
+                      filtroCat === "artista"
+                        ? "decision"
+                        : nuevaTipo === "proveedor"
+                          ? "proveedor"
+                          : "hito";
+                    try {
+                      await createCuestionarioPregunta({
+                        codigo,
+                        titulo,
+                        enunciado,
+                        dias_antes: Number.isFinite(nuevaDias) ? nuevaDias : 30,
+                        orden: maxOrden + 10,
+                        permite_texto: tipo !== "hito",
+                        categoria: filtroCat,
+                        tipo,
+                      });
+                      setNuevaTitulo("");
+                      setNuevaEnunciado("");
+                      setNuevaDias(30);
+                      toast.success("Pregunta creada");
+                      reload();
+                    } catch (err) {
+                      toast.error(err?.message || "No se pudo crear");
+                    }
+                  }}
+                >
+                  <IconPlus size={14} />
+                  Agregar
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            {visibles.map((p) => (
+              <PreguntaCard key={p.id} pregunta={p} onChanged={reload} />
+            ))}
+            {!visibles.length && (
+              <p className="py-6 text-center text-sm text-slate-400">
+                Sin ítems en {mapaCategoriaLabel(filtroCat)}.
+              </p>
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -153,6 +238,7 @@ function PreguntaCard({ pregunta, onChanged }) {
   const [enunciado, setEnunciado] = useState(pregunta.enunciado || "");
   const [dias, setDias] = useState(pregunta.dias_antes ?? 30);
   const [nuevaOpcion, setNuevaOpcion] = useState("");
+  const esDecision = pregunta.tipo === "decision" || !pregunta.tipo;
 
   useEffect(() => {
     setTitulo(pregunta.titulo || "");
@@ -180,6 +266,14 @@ function PreguntaCard({ pregunta, onChanged }) {
     >
       <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="rounded bg-teal-50 px-1.5 py-0.5 text-[10px] font-bold uppercase text-teal-800">
+              {mapaCategoriaLabel(pregunta.categoria)}
+            </span>
+            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-slate-600">
+              {pregunta.tipo || "decision"}
+            </span>
+          </div>
           <input
             value={titulo}
             onChange={(e) => setTitulo(e.target.value)}
@@ -217,112 +311,122 @@ function PreguntaCard({ pregunta, onChanged }) {
           >
             {pregunta.activa ? "Desactivar" : "Reactivar"}
           </button>
-          <label className="flex items-center gap-1 text-[10px] font-bold text-slate-600">
-            <input
-              type="checkbox"
-              checked={Boolean(pregunta.permite_texto)}
-              onChange={(e) =>
-                persistPregunta({ permite_texto: e.target.checked })
-              }
-            />
-            Texto libre
-          </label>
+          {esDecision && (
+            <label className="flex items-center gap-1 text-[10px] font-bold text-slate-600">
+              <input
+                type="checkbox"
+                checked={Boolean(pregunta.permite_texto)}
+                onChange={(e) =>
+                  persistPregunta({ permite_texto: e.target.checked })
+                }
+              />
+              Texto libre
+            </label>
+          )}
         </div>
       </div>
 
-      <div className="space-y-1 border-t border-slate-100 pt-2">
-        <p className="text-[10px] font-bold uppercase text-slate-500">
-          Opciones
-        </p>
-        {(pregunta.opciones || []).map((o) => (
-          <div key={o.id} className="flex items-center gap-2">
-            <input
-              defaultValue={o.etiqueta}
-              onBlur={async (e) => {
-                const v = e.target.value.trim();
-                if (v && v !== o.etiqueta) {
+      {esDecision ? (
+        <div className="space-y-1 border-t border-slate-100 pt-2">
+          <p className="text-[10px] font-bold uppercase text-slate-500">
+            Opciones
+          </p>
+          {(pregunta.opciones || []).map((o) => (
+            <div key={o.id} className="flex items-center gap-2">
+              <input
+                defaultValue={o.etiqueta}
+                onBlur={async (e) => {
+                  const v = e.target.value.trim();
+                  if (v && v !== o.etiqueta) {
+                    try {
+                      await updateCuestionarioOpcion(o.id, { etiqueta: v });
+                      toast.success("Opción actualizada");
+                      onChanged();
+                    } catch (err) {
+                      toast.error(err?.message || "Error");
+                    }
+                  }
+                }}
+                className={`min-w-0 flex-1 rounded border px-2 py-1 text-xs ${
+                  o.activa
+                    ? "border-slate-200"
+                    : "border-slate-100 bg-slate-50 text-slate-400 line-through"
+                }`}
+              />
+              <button
+                type="button"
+                className="text-[10px] font-bold text-slate-500"
+                onClick={async () => {
                   try {
-                    await updateCuestionarioOpcion(o.id, { etiqueta: v });
-                    toast.success("Opción actualizada");
+                    await updateCuestionarioOpcion(o.id, { activa: !o.activa });
                     onChanged();
                   } catch (err) {
                     toast.error(err?.message || "Error");
                   }
-                }
-              }}
-              className={`min-w-0 flex-1 rounded border px-2 py-1 text-xs ${
-                o.activa
-                  ? "border-slate-200"
-                  : "border-slate-100 bg-slate-50 text-slate-400 line-through"
-              }`}
+                }}
+              >
+                {o.activa ? "Ocultar" : "Mostrar"}
+              </button>
+              <button
+                type="button"
+                className="text-rose-500"
+                title="Eliminar"
+                onClick={async () => {
+                  try {
+                    await deleteCuestionarioOpcion(o.id);
+                    toast.success("Opción eliminada");
+                    onChanged();
+                  } catch (err) {
+                    toast.error(err?.message || "Error");
+                  }
+                }}
+              >
+                <IconTrash size={12} />
+              </button>
+            </div>
+          ))}
+          <div className="flex gap-2 pt-1">
+            <input
+              value={nuevaOpcion}
+              onChange={(e) => setNuevaOpcion(e.target.value)}
+              placeholder="Nueva opción…"
+              className="min-w-0 flex-1 rounded border border-slate-200 px-2 py-1 text-xs"
             />
             <button
               type="button"
-              className="text-[10px] font-bold text-slate-500"
+              className="rounded bg-slate-700 px-2 py-1 text-[10px] font-bold text-white"
               onClick={async () => {
+                const etiqueta = nuevaOpcion.trim();
+                if (!etiqueta) return;
+                const maxOrden = Math.max(
+                  0,
+                  ...(pregunta.opciones || []).map((o) => Number(o.orden) || 0),
+                );
                 try {
-                  await updateCuestionarioOpcion(o.id, { activa: !o.activa });
+                  await createCuestionarioOpcion({
+                    id_pregunta: pregunta.id,
+                    etiqueta,
+                    orden: maxOrden + 1,
+                  });
+                  setNuevaOpcion("");
+                  toast.success("Opción agregada");
                   onChanged();
                 } catch (err) {
                   toast.error(err?.message || "Error");
                 }
               }}
             >
-              {o.activa ? "Ocultar" : "Mostrar"}
-            </button>
-            <button
-              type="button"
-              className="text-rose-500"
-              title="Eliminar"
-              onClick={async () => {
-                try {
-                  await deleteCuestionarioOpcion(o.id);
-                  toast.success("Opción eliminada");
-                  onChanged();
-                } catch (err) {
-                  toast.error(err?.message || "Error");
-                }
-              }}
-            >
-              <IconTrash size={12} />
+              + Opción
             </button>
           </div>
-        ))}
-        <div className="flex gap-2 pt-1">
-          <input
-            value={nuevaOpcion}
-            onChange={(e) => setNuevaOpcion(e.target.value)}
-            placeholder="Nueva opción…"
-            className="min-w-0 flex-1 rounded border border-slate-200 px-2 py-1 text-xs"
-          />
-          <button
-            type="button"
-            className="rounded bg-slate-700 px-2 py-1 text-[10px] font-bold text-white"
-            onClick={async () => {
-              const etiqueta = nuevaOpcion.trim();
-              if (!etiqueta) return;
-              const maxOrden = Math.max(
-                0,
-                ...(pregunta.opciones || []).map((o) => Number(o.orden) || 0),
-              );
-              try {
-                await createCuestionarioOpcion({
-                  id_pregunta: pregunta.id,
-                  etiqueta,
-                  orden: maxOrden + 1,
-                });
-                setNuevaOpcion("");
-                toast.success("Opción agregada");
-                onChanged();
-              } catch (err) {
-                toast.error(err?.message || "Error");
-              }
-            }}
-          >
-            + Opción
-          </button>
         </div>
-      </div>
+      ) : (
+        <p className="border-t border-slate-100 pt-2 text-[11px] text-slate-500">
+          {pregunta.tipo === "proveedor"
+            ? "Campo de texto para el proveedor (se completa en el seguimiento por gira)."
+            : "Hito con check, fecha y nota opcional (seguimiento por gira)."}
+        </p>
+      )}
 
       <div className="mt-3 border-t border-slate-100 pt-2">
         <label className="text-[10px] font-bold uppercase text-slate-500">

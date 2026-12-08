@@ -47,7 +47,7 @@ Deno.serve(async (req) => {
       const { data: preguntas, error } = await supabase
         .from("gestion_cuestionario_preguntas")
         .select(
-          "id, codigo, titulo, enunciado, orden, dias_antes, activa, permite_texto, opciones:gestion_cuestionario_opciones(id, etiqueta, orden, activa)",
+          "id, codigo, titulo, enunciado, orden, dias_antes, activa, permite_texto, categoria, tipo, opciones:gestion_cuestionario_opciones(id, etiqueta, orden, activa)",
         )
         .order("orden", { ascending: true });
       if (error) throw error;
@@ -70,6 +70,8 @@ Deno.serve(async (req) => {
       if (body?.permite_texto != null) {
         patch.permite_texto = Boolean(body.permite_texto);
       }
+      if (body?.categoria != null) patch.categoria = String(body.categoria);
+      if (body?.tipo != null) patch.tipo = String(body.tipo);
       patch.updated_at = new Date().toISOString();
       const { data, error } = await supabase
         .from("gestion_cuestionario_preguntas")
@@ -132,6 +134,8 @@ Deno.serve(async (req) => {
       const titulo = String(body?.titulo || "").trim();
       const enunciado = String(body?.enunciado || titulo).trim();
       const dias = Number(body?.dias_antes);
+      const categoria = String(body?.categoria || "artista").trim() || "artista";
+      const tipo = String(body?.tipo || "decision").trim() || "decision";
       if (!titulo) return json({ ok: false, error: "missing_titulo" }, 400);
       const codigo =
         String(body?.codigo || "").trim() ||
@@ -151,7 +155,9 @@ Deno.serve(async (req) => {
             enunciado,
             dias_antes: Number.isFinite(dias) ? dias : 30,
             orden,
-            permite_texto: true,
+            permite_texto: tipo !== "hito",
+            categoria,
+            tipo,
           },
         ])
         .select()

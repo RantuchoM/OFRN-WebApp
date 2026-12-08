@@ -69,7 +69,7 @@ const TABS = [
   { id: "cuentas", label: "Cuentas / R" },
   { id: "expedientes", label: "Expedientes" },
   { id: "contrataciones", label: "Contrataciones" },
-  { id: "cuestionario", label: "Cuestionario" },
+  { id: "cuestionario", label: "Mapa decisiones" },
   { id: "pagos", label: "Pagos / Gastos" },
   { id: "productores", label: "Productores" },
 ];
@@ -4111,7 +4111,11 @@ function CuestionarioLinkBlock({ contratacion }) {
         listCuestionarioPreguntas({ includeInactivas: false }),
       ]);
       setInstancia(inst || null);
-      setPreguntas(cats || []);
+      setPreguntas(
+        (cats || []).filter(
+          (p) => !p.categoria || p.categoria === "artista",
+        ),
+      );
       if (inst?.id) {
         const rows = await listRespuestasCuestionario(inst.id);
         setResumen(rows || []);

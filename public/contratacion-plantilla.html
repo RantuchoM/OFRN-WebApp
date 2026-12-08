@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Plantilla · decisiones de contratación</title>
+  <title>Plantilla · mapa de decisiones</title>
   <style>
     :root {
       --bg: #f8fafc;
@@ -167,6 +167,33 @@
       border-style: dashed;
       background: var(--accent-soft);
     }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin: 0.85rem 0 1rem;
+    }
+    .tabs button {
+      border-radius: 999px;
+      padding: 0.35rem 0.75rem;
+    }
+    .tabs button.on {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 0.65rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      background: #f0fdfa;
+      color: #0f766e;
+      border-radius: 0.35rem;
+      padding: 0.15rem 0.4rem;
+      margin-right: 0.35rem;
+    }
   </style>
 </head>
 <body>
@@ -183,6 +210,13 @@
     const app = document.getElementById("app");
     let preguntas = [];
     let editor = "";
+    let categoria = "artista";
+    const CATS = [
+      { id: "artista", label: "Artista / expediente" },
+      { id: "transporte", label: "Transporte" },
+      { id: "comida", label: "Comida" },
+      { id: "hoteleria", label: "Hotelería" },
+    ];
 
     async function api(body) {
       const res = await fetch(API, {
@@ -233,22 +267,44 @@
     }
 
     function render() {
+      const visibles = preguntas.filter(
+        (p) => (p.categoria || "artista") === categoria,
+      );
+      const catLabel =
+        CATS.find((c) => c.id === categoria)?.label || categoria;
       app.innerHTML = `
         <header>
-          <p class="eyebrow">Plantilla de contratación</p>
-          <h1>Preguntas y opciones</h1>
+          <p class="eyebrow">Mapa de decisiones</p>
+          <h1>Plantilla por categoría</h1>
           <p class="muted">
-            Editá y listo: los cambios quedan guardados al salir de cada campo.
+            Artista/expediente + Transporte, Comida y Hotelería (orquesta/gira).
+            Guardado al salir de cada campo.
             ${editor ? `Acceso: ${escapeHtml(editor)}.` : ""}
           </p>
         </header>
 
-        ${preguntas.map(preguntaCard).join("")}
+        <div class="tabs">
+          ${CATS.map(
+            (c) => `
+            <button type="button" class="${c.id === categoria ? "on" : ""}"
+              onclick="setCategoria('${c.id}')">${escapeHtml(c.label)}</button>`,
+          ).join("")}
+        </div>
+
+        ${visibles.map(preguntaCard).join("") || `<p class="muted">Sin ítems en ${escapeHtml(catLabel)}.</p>`}
 
         <section class="card new-q">
-          <p class="label" style="margin-top:0">Nueva pregunta</p>
-          <input id="nq-titulo" type="text" placeholder="Título (ej. Aéreos)" />
+          <p class="label" style="margin-top:0">Nueva · ${escapeHtml(catLabel)}</p>
+          <input id="nq-titulo" type="text" placeholder="Título" />
           <input id="nq-enunciado" type="text" placeholder="Enunciado / pregunta" style="margin-top:0.35rem" />
+          ${
+            categoria === "artista"
+              ? ""
+              : `<select id="nq-tipo" style="margin-top:0.35rem;width:100%;border:1px solid var(--line);border-radius:0.6rem;padding:0.55rem 0.7rem;font:inherit">
+                  <option value="hito">Hito (check + fecha + nota)</option>
+                  <option value="proveedor">Proveedor</option>
+                </select>`
+          }
           <div class="dias" style="border:0;padding-top:0.5rem;margin-top:0.5rem">
             <span class="muted" style="font-size:0.8rem;font-weight:700">Días antes</span>
             <input id="nq-dias" type="number" min="0" value="30" />
@@ -262,9 +318,21 @@
         const enunciado =
           document.getElementById("nq-enunciado").value.trim() || titulo;
         const dias_antes = Number(document.getElementById("nq-dias").value);
+        const tipoEl = document.getElementById("nq-tipo");
+        const tipo =
+          categoria === "artista"
+            ? "decision"
+            : tipoEl?.value || "hito";
         if (!titulo) return toast("Falta el título");
         try {
-          await api({ action: "create_pregunta", titulo, enunciado, dias_antes });
+          await api({
+            action: "create_pregunta",
+            titulo,
+            enunciado,
+            dias_antes,
+            categoria,
+            tipo,
+          });
           toast("Pregunta agregada");
           await load();
         } catch (err) {
@@ -273,7 +341,14 @@
       };
     }
 
+    function setCategoria(id) {
+      categoria = id;
+      render();
+    }
+
     function preguntaCard(p) {
+      const tipo = p.tipo || "decision";
+      const esDecision = tipo === "decision";
       const opts = (p.opciones || [])
         .map(
           (o) => `
@@ -289,25 +364,37 @@
         )
         .join("");
 
+      const cuerpo = esDecision
+        ? `
+          <p class="label">Opciones</p>
+          <div class="opts">${opts || '<p class="muted">Sin opciones fijas (usa texto libre).</p>'}</div>
+          <div class="add-box">
+            <input id="add-${p.id}" type="text" placeholder="Nueva opción…" />
+            <button type="button" class="primary" onclick="addOpcion(${p.id})">+ Opción</button>
+          </div>`
+        : `<p class="muted" style="margin:0.5rem 0 0;font-size:0.85rem">
+            ${
+              tipo === "proveedor"
+                ? "Campo de proveedor (se completa en el seguimiento por gira)."
+                : "Hito: check + fecha + nota (seguimiento por gira)."
+            }
+          </p>`;
+
       return `
         <section class="card ${p.activa ? "" : "inactive"}" data-pregunta="${p.id}">
           <div class="row">
-            <input class="title-input" type="text" value="${escapeHtml(p.titulo)}"
-              onblur="savePregunta(${p.id}, { titulo: this.value })" style="flex:1;min-width:12rem" />
+            <div style="flex:1;min-width:12rem">
+              <span class="badge">${escapeHtml(tipo)}</span>
+              <input class="title-input" type="text" value="${escapeHtml(p.titulo)}"
+                onblur="savePregunta(${p.id}, { titulo: this.value })" style="width:100%;margin-top:0.25rem" />
+            </div>
             <button type="button" class="ghost"
               onclick="savePregunta(${p.id}, { activa: ${p.activa ? "false" : "true"} })">
               ${p.activa ? "Desactivar" : "Reactivar"}
             </button>
           </div>
           <textarea onblur="savePregunta(${p.id}, { enunciado: this.value })">${escapeHtml(p.enunciado)}</textarea>
-
-          <p class="label">Opciones</p>
-          <div class="opts">${opts || '<p class="muted">Sin opciones fijas (usa texto libre).</p>'}</div>
-          <div class="add-box">
-            <input id="add-${p.id}" type="text" placeholder="Nueva opción…" />
-            <button type="button" class="primary" onclick="addOpcion(${p.id})">+ Opción</button>
-          </div>
-
+          ${cuerpo}
           <div class="dias">
             <span class="muted" style="font-size:0.8rem;font-weight:700">
               Días antes <span style="font-weight:500">(plazo máximo previos al inicio de gira)</span>
@@ -389,6 +476,7 @@
     window.toggleOpcion = toggleOpcion;
     window.borrarOpcion = borrarOpcion;
     window.addOpcion = addOpcion;
+    window.setCategoria = setCategoria;
 
     load();
   </script>

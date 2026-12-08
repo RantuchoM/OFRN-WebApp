@@ -538,12 +538,93 @@ export async function ensureCuestionarioInstancia({
       .insert([
         {
           id_contratacion: idContratacion,
+          categoria: "artista",
           fecha_referencia: String(fechaReferencia).slice(0, 10),
         },
       ])
       .select()
       .single(),
     "createCuestionarioInstancia",
+  );
+}
+
+export async function getCuestionarioInstanciaGira(idGira, categoria) {
+  const { data, error } = await supabase
+    .from("gestion_cuestionario_instancias")
+    .select("*")
+    .eq("id_gira", idGira)
+    .eq("categoria", categoria)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+export async function ensureCuestionarioInstanciaGira({
+  idGira,
+  categoria,
+  fechaReferencia,
+}) {
+  const existing = await getCuestionarioInstanciaGira(idGira, categoria);
+  if (existing) {
+    if (
+      fechaReferencia &&
+      String(existing.fecha_referencia).slice(0, 10) !==
+        String(fechaReferencia).slice(0, 10)
+    ) {
+      return throwIfError(
+        await supabase
+          .from("gestion_cuestionario_instancias")
+          .update({
+            fecha_referencia: String(fechaReferencia).slice(0, 10),
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", existing.id)
+          .select()
+          .single(),
+        "updateCuestionarioInstanciaGiraFecha",
+      );
+    }
+    return existing;
+  }
+  return throwIfError(
+    await supabase
+      .from("gestion_cuestionario_instancias")
+      .insert([
+        {
+          id_gira: idGira,
+          categoria,
+          fecha_referencia: String(fechaReferencia).slice(0, 10),
+        },
+      ])
+      .select()
+      .single(),
+    "createCuestionarioInstanciaGira",
+  );
+}
+
+/** Upsert respuesta de hito/proveedor (staff, logística de gira). */
+export async function upsertCuestionarioRespuesta({
+  idInstancia,
+  idPregunta,
+  patch,
+}) {
+  const row = {
+    id_instancia: idInstancia,
+    id_pregunta: idPregunta,
+    respondido_at: new Date().toISOString(),
+    ...patch,
+  };
+  return throwIfError(
+    await supabase
+      .from("gestion_cuestionario_respuestas")
+      .upsert(row, { onConflict: "id_instancia,id_pregunta" })
+      .select(
+        `*,
+        gestion_cuestionario_preguntas(id, codigo, titulo, tipo, categoria),
+        gestion_cuestionario_opciones(id, etiqueta)`,
+      )
+      .single(),
+    "upsertCuestionarioRespuesta",
   );
 }
 
