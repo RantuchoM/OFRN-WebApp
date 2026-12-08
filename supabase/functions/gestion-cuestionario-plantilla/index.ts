@@ -133,7 +133,7 @@ Deno.serve(async (req) => {
           id_expediente,
           giras_integrantes!inner(
             id, id_gira, funcion, rol,
-            integrantes(id, apellido, nombre)
+            integrantes!giras_integrantes_id_integrante_fkey(id, apellido, nombre)
           )`,
         )
         .eq("giras_integrantes.id_gira", idGira);
