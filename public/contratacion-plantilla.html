@@ -328,17 +328,6 @@
         .replace(/"/g, "&quot;");
     }
 
-    function fechaLimite(fechaRef, diasAntes) {
-      if (!fechaRef) return null;
-      if (diasAntes == null || diasAntes === "") return null;
-      const n = Number(diasAntes);
-      if (!Number.isFinite(n)) return null;
-      const d = new Date(`${String(fechaRef).slice(0, 10)}T12:00:00`);
-      if (Number.isNaN(d.getTime())) return null;
-      d.setDate(d.getDate() - n);
-      return d.toISOString().slice(0, 10);
-    }
-
     function catsActivas() {
       return (cats || []).filter((c) => c.activa !== false);
     }
@@ -580,7 +569,7 @@
     function preguntaCard(p, catId) {
       const tipo = p.tipo || "decision";
       const esDecision = tipo === "decision";
-      const lim = null;
+      const sinPlazo = p.dias_antes == null;
       const opts = (p.opciones || [])
         .map(
           (o) => `
@@ -610,8 +599,8 @@
         : `<p class="muted" style="margin:0.45rem 0 0;font-size:0.84rem">
             ${
               tipo === "proveedor"
-                ? "Campo de proveedor (se completa en el seguimiento de cada gira)."
-                : "Hito: check, fecha y nota (se completa en el seguimiento de cada gira)."
+                ? "Campo de proveedor (el seguimiento operativo se marca por gira en Gestión)."
+                : "Hito: check, fecha y nota (el seguimiento operativo se marca por gira en Gestión)."
             }
           </p>`;
 
@@ -637,20 +626,20 @@
             p.enunciado,
           )}</textarea>
           ${cuerpo}
-          <div class="dias${p.dias_antes == null ? " incomplete" : ""}">
+          <div class="dias${sinPlazo ? " incomplete" : ""}">
             <span style="font-size:0.8rem;font-weight:800;color:${
-              p.dias_antes == null ? "#c2410c" : "var(--muted)"
+              sinPlazo ? "#c2410c" : "var(--muted)"
             }">
               Días antes de la gira
             </span>
             <input type="number" min="0" value="${
-              p.dias_antes == null ? "" : Number(p.dias_antes)
+              sinPlazo ? "" : Number(p.dias_antes)
             }" placeholder="Obligatorio"
               onblur="savePregunta(${p.id}, { dias_antes: this.value === '' ? null : Number(this.value) })" />
             ${
-              lim
-                ? `<span class="plazo">Límite ${escapeHtml(lim)}</span>`
-                : `<span class="incomplete-tag">Incompleto</span>`
+              sinPlazo
+                ? `<span class="incomplete-tag">Incompleto</span>`
+                : `<span class="plazo">${Number(p.dias_antes)} días antes</span>`
             }
           </div>
         </section>
@@ -667,8 +656,8 @@
         toast("Guardado");
         const data = await api({ action: "list" });
         preguntas = data.preguntas || [];
-        if (patch.dias_antes != null && idGira) await loadMapa();
-        else render();
+        cats = data.categorias || cats;
+        render();
       } catch (err) {
         toast(err.message || "Error");
       }
