@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { IconLoader } from "../../components/ui/Icons";
-import { MAPA_LOGISTICA_CATEGORIAS } from "../../constants/gestionContrataciones";
+import { MAPA_LOGISTICA_CATEGORIAS, mapaCategoriasGira } from "../../constants/gestionContrataciones";
 import {
   listCuestionarioPreguntas,
+  listCuestionarioCategorias,
   listGirasElegiblesGestion,
   ensureCuestionarioInstanciaGira,
   listRespuestasCuestionario,
@@ -29,6 +30,7 @@ export default function MapaLogisticaGiraPanel() {
   const [loading, setLoading] = useState(true);
   const [giras, setGiras] = useState([]);
   const [preguntas, setPreguntas] = useState([]);
+  const [categorias, setCategorias] = useState(MAPA_LOGISTICA_CATEGORIAS);
   const [idGira, setIdGira] = useState("");
   const [byCat, setByCat] = useState({});
   const [savingKey, setSavingKey] = useState("");
@@ -38,9 +40,14 @@ export default function MapaLogisticaGiraPanel() {
     [giras, idGira],
   );
 
+  const catsGira = useMemo(
+    () => mapaCategoriasGira(categorias?.length ? categorias : MAPA_LOGISTICA_CATEGORIAS),
+    [categorias],
+  );
+
   const preguntasPorCat = useMemo(() => {
     const map = {};
-    for (const cat of MAPA_LOGISTICA_CATEGORIAS) {
+    for (const cat of catsGira) {
       map[cat.id] = (preguntas || [])
         .filter((p) => p.categoria === cat.id && p.activa)
         .sort(
@@ -49,20 +56,22 @@ export default function MapaLogisticaGiraPanel() {
         );
     }
     return map;
-  }, [preguntas]);
+  }, [preguntas, catsGira]);
 
   useEffect(() => {
     let alive = true;
     (async () => {
       setLoading(true);
       try {
-        const [gs, qs] = await Promise.all([
+        const [gs, qs, cats] = await Promise.all([
           listGirasElegiblesGestion(),
           listCuestionarioPreguntas({ includeInactivas: false }),
+          listCuestionarioCategorias({ includeInactivas: false }),
         ]);
         if (!alive) return;
         setGiras(gs || []);
         setPreguntas(qs || []);
+        setCategorias(cats?.length ? cats : MAPA_LOGISTICA_CATEGORIAS);
         if (!idGira && gs?.[0]?.id) setIdGira(String(gs[0].id));
       } catch (err) {
         toast.error(err?.message || "No se pudo cargar el mapa de logística");
@@ -86,7 +95,7 @@ export default function MapaLogisticaGiraPanel() {
       try {
         const fechaRef = String(gira.fecha_desde || "").slice(0, 10);
         const next = {};
-        for (const cat of MAPA_LOGISTICA_CATEGORIAS) {
+        for (const cat of catsGira) {
           const inst = await ensureCuestionarioInstanciaGira({
             idGira: gira.id,
             categoria: cat.id,
@@ -107,7 +116,7 @@ export default function MapaLogisticaGiraPanel() {
     return () => {
       alive = false;
     };
-  }, [gira?.id, gira?.fecha_desde]);
+  }, [gira?.id, gira?.fecha_desde, catsGira]);
 
   const saveRespuesta = async (catId, pregunta, patch) => {
     const block = byCat[catId];
@@ -177,7 +186,7 @@ export default function MapaLogisticaGiraPanel() {
         </p>
       ) : (
         <div className="grid gap-3 lg:grid-cols-3">
-          {MAPA_LOGISTICA_CATEGORIAS.map((cat) => {
+          {catsGira.map((cat) => {
             const qs = preguntasPorCat[cat.id] || [];
             const block = byCat[cat.id];
             const fechaRef = block?.instancia?.fecha_referencia;

@@ -294,29 +294,7 @@
     const token = params.get("t") || params.get("token") || "";
     const app = document.getElementById("app");
 
-    const CATS = [
-      {
-        id: "artista",
-        label: "Artista / expediente",
-        hint: "Decisiones por contratación (link público por artista).",
-      },
-      {
-        id: "transporte",
-        label: "Transporte",
-        hint: "Pedido y confirmación del transporte de la orquesta.",
-      },
-      {
-        id: "comida",
-        label: "Comida",
-        hint: "Pedido y confirmación de comidas de la orquesta.",
-      },
-      {
-        id: "hoteleria",
-        label: "Hotelería",
-        hint: "Pedido y confirmación de hotelería de la orquesta.",
-      },
-    ];
-
+    let cats = [];
     let preguntas = [];
     let editor = "";
     let openCat = ""; // ninguna abierta al inicio
@@ -355,10 +333,17 @@
 
     function fechaLimite(fechaRef, diasAntes) {
       if (!fechaRef) return null;
+      if (diasAntes == null || diasAntes === "") return null;
+      const n = Number(diasAntes);
+      if (!Number.isFinite(n)) return null;
       const d = new Date(`${String(fechaRef).slice(0, 10)}T12:00:00`);
       if (Number.isNaN(d.getTime())) return null;
-      d.setDate(d.getDate() - (Number(diasAntes) || 0));
+      d.setDate(d.getDate() - n);
       return d.toISOString().slice(0, 10);
+    }
+
+    function catsActivas() {
+      return (cats || []).filter((c) => c.activa !== false);
     }
 
     function giraLabel(g) {
@@ -401,6 +386,7 @@
           api({ action: "list_giras" }),
         ]);
         preguntas = listData.preguntas || [];
+        cats = listData.categorias || [];
         editor = listData.editor || "";
         giras = girasData.giras || [];
         if (!idGira && giras[0]?.id) idGira = String(giras[0].id);
@@ -440,7 +426,7 @@
           <p class="eyebrow">Mapa de decisiones</p>
           <h1>Plantilla y seguimiento</h1>
           <p class="muted">
-            Un solo link para las cuatro categorías. Abrí de a una.
+            Abrí de a una categoría. Podés agregar categorías nuevas abajo.
             Cada ítem tiene <strong>días antes</strong> de la gira.
             ${editor ? `Acceso: ${escapeHtml(editor)}.` : ""}
           </p>
@@ -479,15 +465,48 @@
           }
         </section>
 
-        ${CATS.map((c) => accordionCat(c)).join("")}
+        ${catsActivas().map((c) => accordionCat(c)).join("")}
+
+        <section class="card new-q">
+          <p class="label" style="margin-top:0">Nueva categoría</p>
+          <p class="muted" style="margin:0 0 0.55rem;font-size:0.82rem">
+            Para dejar plasmadas cosas nuevas a las que estar atento (ámbito gira).
+          </p>
+          <input id="nc-etiqueta" type="text" placeholder="Nombre (ej. Seguros, Visas…)" />
+          <input id="nc-hint" type="text" placeholder="Descripción breve (opcional)"
+            style="margin-top:0.35rem" />
+          <div style="margin-top:0.55rem">
+            <button class="primary" type="button" id="nc-add">Agregar categoría</button>
+          </div>
+        </section>
       `;
 
       const sel = document.getElementById("gira-select");
       if (sel) {
         sel.onchange = async () => {
           idGira = sel.value;
-          app.querySelector(".center") || null;
           await loadMapa();
+        };
+      }
+
+      const ncAdd = document.getElementById("nc-add");
+      if (ncAdd) {
+        ncAdd.onclick = async () => {
+          const etiqueta = document.getElementById("nc-etiqueta").value.trim();
+          const hint = document.getElementById("nc-hint").value.trim();
+          if (!etiqueta) return toast("Falta el nombre");
+          try {
+            const data = await api({
+              action: "create_categoria",
+              etiqueta,
+              hint,
+            });
+            toast("Categoría creada");
+            openCat = data.categoria?.id || "";
+            await load();
+          } catch (err) {
+            toast(err.message || "Error");
+          }
         };
       }
 
@@ -520,6 +539,7 @@
       const n = countActivas(c.id);
       const incompletos = countIncompletos(c.id);
       const open = openCat === c.id;
+      const canDeleteCat = c.id !== "artista" && c.ambito !== "artista";
       return `
         <details class="acc" data-cat="${c.id}" ${open ? "open" : ""}>
           <summary>
@@ -532,6 +552,13 @@
                   : ""
               }
             </span>
+            ${
+              canDeleteCat
+                ? `<button type="button" class="danger" onclick="event.preventDefault(); event.stopPropagation(); borrarCategoria('${escapeHtml(
+                    c.id,
+                  )}', '${escapeHtml(c.label)}')">Eliminar</button>`
+                : ""
+            }
           </summary>
           <div class="acc-body" id="body-${c.id}">
             <p class="muted" style="margin:0 0 0.75rem;font-size:0.85rem">${escapeHtml(
@@ -546,7 +573,7 @@
     function bindCatBody(catId) {
       const body = document.getElementById(`body-${catId}`);
       if (!body) return;
-      const cat = CATS.find((c) => c.id === catId);
+      const cat = catsActivas().find((c) => c.id === catId);
       body.innerHTML = `
         <p class="muted" style="margin:0 0 0.75rem;font-size:0.85rem">${escapeHtml(
           cat?.hint || "",
@@ -582,6 +609,7 @@
             toast("Agregado");
             const data = await api({ action: "list" });
             preguntas = data.preguntas || [];
+            cats = data.categorias || cats;
             if (idGira) await loadMapa();
             else render();
           } catch (err) {
@@ -687,6 +715,10 @@
             <button type="button" class="ghost"
               onclick="savePregunta(${p.id}, { activa: ${p.activa ? "false" : "true"} })">
               ${p.activa ? "Desactivar" : "Reactivar"}
+            </button>
+            <button type="button" class="danger"
+              onclick="borrarPregunta(${p.id}, '${escapeHtml(p.titulo)}')">
+              Eliminar
             </button>
           </div>
           <textarea onblur="savePregunta(${p.id}, { enunciado: this.value })">${escapeHtml(
@@ -893,7 +925,52 @@
         toast("Eliminada");
         const data = await api({ action: "list" });
         preguntas = data.preguntas || [];
+        cats = data.categorias || cats;
         render();
+      } catch (err) {
+        toast(err.message || "Error");
+      }
+    }
+
+    async function borrarPregunta(id, titulo) {
+      const nombre = titulo || "esta pregunta";
+      if (
+        !confirm(
+          `¿Eliminar la pregunta «${nombre}»?\nSe borran también sus opciones y respuestas.`,
+        )
+      ) {
+        return;
+      }
+      try {
+        await api({ action: "delete_pregunta", id });
+        toast("Pregunta eliminada");
+        if (openCat === "") {
+          /* keep collapsed */
+        }
+        await load();
+      } catch (err) {
+        toast(err.message || "Error");
+      }
+    }
+
+    async function borrarCategoria(codigo, etiqueta) {
+      if (codigo === "artista") {
+        toast("La categoría Artista no se puede eliminar");
+        return;
+      }
+      const nombre = etiqueta || codigo;
+      if (
+        !confirm(
+          `¿Eliminar la categoría «${nombre}»?\nSe borran todas sus preguntas, respuestas e instancias de gira.`,
+        )
+      ) {
+        return;
+      }
+      try {
+        await api({ action: "delete_categoria", codigo });
+        toast("Categoría eliminada");
+        if (openCat === codigo) openCat = "";
+        await load();
       } catch (err) {
         toast(err.message || "Error");
       }
@@ -964,6 +1041,8 @@
     window.saveOpcion = saveOpcion;
     window.toggleOpcion = toggleOpcion;
     window.borrarOpcion = borrarOpcion;
+    window.borrarPregunta = borrarPregunta;
+    window.borrarCategoria = borrarCategoria;
     window.addOpcion = addOpcion;
     window.saveLogistica = saveLogistica;
     window.ensureArtista = ensureArtista;

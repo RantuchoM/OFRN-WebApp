@@ -9,7 +9,6 @@ const corsHeaders = {
 };
 
 const GIRA_MIN_DATE = "2026-11-05";
-const LOGISTICA = ["transporte", "comida", "hoteleria"] as const;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -47,12 +46,15 @@ Deno.serve(async (req) => {
     }
 
     if (action === "list") {
-      const { data: preguntas, error } = await supabase
-        .from("gestion_cuestionario_preguntas")
-        .select(
-          "id, codigo, titulo, enunciado, orden, dias_antes, activa, permite_texto, categoria, tipo, opciones:gestion_cuestionario_opciones(id, etiqueta, orden, activa)",
-        )
-        .order("orden", { ascending: true });
+      const [{ data: preguntas, error }, cats] = await Promise.all([
+        supabase
+          .from("gestion_cuestionario_preguntas")
+          .select(
+            "id, codigo, titulo, enunciado, orden, dias_antes, activa, permite_texto, categoria, tipo, opciones:gestion_cuestionario_opciones(id, etiqueta, orden, activa)",
+          )
+          .order("orden", { ascending: true }),
+        listCategorias(supabase, { includeInactivas: true }),
+      ]);
       if (error) throw error;
       const rows = (preguntas || []).map((p) => ({
         ...p,
@@ -60,7 +62,93 @@ Deno.serve(async (req) => {
           (a, b) => (a.orden || 0) - (b.orden || 0) || a.id - b.id,
         ),
       }));
-      return json({ ok: true, editor: tok.nombre, preguntas: rows });
+      return json({
+        ok: true,
+        editor: tok.nombre,
+        preguntas: rows,
+        categorias: cats,
+      });
+    }
+
+    if (action === "create_categoria") {
+      const etiqueta = String(body?.etiqueta || "").trim();
+      const hint = String(body?.hint || "").trim();
+      if (!etiqueta) return json({ ok: false, error: "missing_etiqueta" }, 400);
+      let codigo = String(body?.codigo || "").trim();
+      if (!codigo) codigo = slugCodigo(etiqueta);
+      if (!codigo) return json({ ok: false, error: "codigo_invalido" }, 400);
+      if (codigo === "artista") {
+        return json({ ok: false, error: "codigo_reservado" }, 400);
+      }
+
+      const { data: last } = await supabase
+        .from("gestion_cuestionario_categorias")
+        .select("orden")
+        .order("orden", { ascending: false })
+        .limit(1);
+      const orden = (last?.[0]?.orden || 0) + 10;
+
+      const { data, error } = await supabase
+        .from("gestion_cuestionario_categorias")
+        .insert([
+          {
+            codigo,
+            etiqueta,
+            hint: hint || `Seguimiento de ${etiqueta} para la gira.`,
+            orden,
+            ambito: "gira",
+            activa: true,
+          },
+        ])
+        .select()
+        .single();
+      if (error) throw error;
+      return json({ ok: true, categoria: mapCategoria(data) });
+    }
+
+    if (action === "delete_categoria") {
+      const codigo = String(body?.codigo || body?.id || "").trim();
+      if (!codigo) return json({ ok: false, error: "codigo_required" }, 400);
+      if (codigo === "artista") {
+        return json({ ok: false, error: "categoria_protegida" }, 400);
+      }
+      const { data: cat, error: catErr } = await supabase
+        .from("gestion_cuestionario_categorias")
+        .select("codigo, etiqueta")
+        .eq("codigo", codigo)
+        .maybeSingle();
+      if (catErr) throw catErr;
+      if (!cat) return json({ ok: false, error: "not_found" }, 404);
+
+      const { error: delPreg } = await supabase
+        .from("gestion_cuestionario_preguntas")
+        .delete()
+        .eq("categoria", codigo);
+      if (delPreg) throw delPreg;
+
+      const { error: delInst } = await supabase
+        .from("gestion_cuestionario_instancias")
+        .delete()
+        .eq("categoria", codigo);
+      if (delInst) throw delInst;
+
+      const { error: delCat } = await supabase
+        .from("gestion_cuestionario_categorias")
+        .delete()
+        .eq("codigo", codigo);
+      if (delCat) throw delCat;
+      return json({ ok: true, deleted: codigo });
+    }
+
+    if (action === "delete_pregunta") {
+      const id = Number(body?.id);
+      if (!id) return json({ ok: false, error: "id_required" }, 400);
+      const { error } = await supabase
+        .from("gestion_cuestionario_preguntas")
+        .delete()
+        .eq("id", id);
+      if (error) throw error;
+      return json({ ok: true, deleted: id });
     }
 
     if (action === "list_giras") {
@@ -97,19 +185,30 @@ Deno.serve(async (req) => {
         return json({ ok: false, error: "gira_sin_fecha" }, 400);
       }
 
+      const catsGira = await listCategorias(supabase, {
+        ambito: "gira",
+        includeInactivas: false,
+      });
+      const catCodes = catsGira.map((c) => c.id);
+
       const { data: preguntas, error: pregErr } = await supabase
         .from("gestion_cuestionario_preguntas")
         .select(
           "id, codigo, titulo, enunciado, orden, dias_antes, activa, permite_texto, categoria, tipo",
         )
         .eq("activa", true)
-        .in("categoria", [...LOGISTICA])
+        .in("categoria", catCodes.length ? catCodes : ["__none__"])
         .order("orden", { ascending: true });
       if (pregErr) throw pregErr;
 
       const logistica: Record<string, unknown> = {};
-      for (const cat of LOGISTICA) {
-        const inst = await ensureInstanciaGira(supabase, idGira, cat, fechaRef);
+      for (const cat of catsGira) {
+        const inst = await ensureInstanciaGira(
+          supabase,
+          idGira,
+          cat.id,
+          fechaRef,
+        );
         const { data: resps, error: rErr } = await supabase
           .from("gestion_cuestionario_respuestas")
           .select("id, id_pregunta, hecho, fecha, nota, texto, respondido_at")
@@ -119,9 +218,13 @@ Deno.serve(async (req) => {
         for (const r of resps || []) {
           byPregunta[String(r.id_pregunta)] = r;
         }
-        logistica[cat] = {
-          instancia: { id: inst.id, categoria: cat, fecha_referencia: fechaRef },
-          preguntas: (preguntas || []).filter((p) => p.categoria === cat),
+        logistica[cat.id] = {
+          instancia: {
+            id: inst.id,
+            categoria: cat.id,
+            fecha_referencia: fechaRef,
+          },
+          preguntas: (preguntas || []).filter((p) => p.categoria === cat.id),
           respuestas: byPregunta,
         };
       }
@@ -176,6 +279,7 @@ Deno.serve(async (req) => {
       return json({
         ok: true,
         gira,
+        categorias_gira: catsGira,
         logistica,
         artistas,
         preguntas_artista_total: await countPreguntasArtista(supabase),
@@ -255,7 +359,16 @@ Deno.serve(async (req) => {
         .eq("id", idInstancia)
         .maybeSingle();
       if (iErr) throw iErr;
-      if (!inst || !LOGISTICA.includes(inst.categoria as typeof LOGISTICA[number])) {
+      if (!inst || inst.categoria === "artista") {
+        return json({ ok: false, error: "instancia_invalida" }, 400);
+      }
+      const { data: catRow, error: catErr } = await supabase
+        .from("gestion_cuestionario_categorias")
+        .select("codigo, ambito, activa")
+        .eq("codigo", inst.categoria)
+        .maybeSingle();
+      if (catErr) throw catErr;
+      if (!catRow?.activa || catRow.ambito !== "gira") {
         return json({ ok: false, error: "instancia_invalida" }, 400);
       }
 
@@ -444,6 +557,52 @@ async function countPreguntasArtista(
     .eq("activa", true)
     .eq("categoria", "artista");
   return count || 0;
+}
+
+function slugCodigo(texto: string) {
+  return String(texto || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_|_$/g, "")
+    .slice(0, 40);
+}
+
+function mapCategoria(row: {
+  codigo: string;
+  etiqueta: string;
+  hint?: string | null;
+  orden?: number;
+  activa?: boolean;
+  ambito?: string;
+}) {
+  return {
+    id: row.codigo,
+    codigo: row.codigo,
+    label: row.etiqueta,
+    etiqueta: row.etiqueta,
+    hint: row.hint || "",
+    orden: row.orden || 0,
+    activa: row.activa !== false,
+    ambito: row.ambito || "gira",
+  };
+}
+
+async function listCategorias(
+  // deno-lint-ignore no-explicit-any
+  supabase: any,
+  opts: { ambito?: string; includeInactivas?: boolean } = {},
+) {
+  let q = supabase
+    .from("gestion_cuestionario_categorias")
+    .select("codigo, etiqueta, hint, orden, activa, ambito")
+    .order("orden", { ascending: true });
+  if (!opts.includeInactivas) q = q.eq("activa", true);
+  if (opts.ambito) q = q.eq("ambito", opts.ambito);
+  const { data, error } = await q;
+  if (error) throw error;
+  return (data || []).map(mapCategoria);
 }
 
 async function ensureInstanciaGira(

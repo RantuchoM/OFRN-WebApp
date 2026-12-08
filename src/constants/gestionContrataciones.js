@@ -137,29 +137,34 @@ export function isComisionBelowThreshold(montoComision, montoBrutoFacturar) {
 }
 
 /**
- * Categorías del mapa de decisiones.
- * `artista` = por contratación/expediente; el resto = logística de la orquesta por gira.
+ * Categorías seed del mapa (fallback UI).
+ * La fuente viva es `gestion_cuestionario_categorias` (el jefe puede agregar más).
+ * `artista` = por contratación; el resto = seguimiento por gira.
  */
 export const MAPA_DECISIONES_CATEGORIAS = [
   {
     id: "artista",
     label: "Artista / expediente",
     hint: "Decisiones por artista invitado (link público por contratación).",
+    ambito: "artista",
   },
   {
     id: "transporte",
     label: "Transporte",
     hint: "Pedido y confirmación del transporte de la orquesta para la gira.",
+    ambito: "gira",
   },
   {
     id: "comida",
     label: "Comida",
     hint: "Pedido y confirmación de comidas de la orquesta para la gira.",
+    ambito: "gira",
   },
   {
     id: "hoteleria",
     label: "Hotelería",
     hint: "Pedido y confirmación de hotelería de la orquesta para la gira.",
+    ambito: "gira",
   },
 ];
 
@@ -167,9 +172,16 @@ export const MAPA_LOGISTICA_CATEGORIAS = MAPA_DECISIONES_CATEGORIAS.filter(
   (c) => c.id !== "artista",
 );
 
-export function mapaCategoriaLabel(id) {
+export function mapaCategoriaLabel(id, categorias = MAPA_DECISIONES_CATEGORIAS) {
   return (
-    MAPA_DECISIONES_CATEGORIAS.find((c) => c.id === id)?.label ||
+    (categorias || []).find((c) => c.id === id || c.codigo === id)?.label ||
+    (categorias || []).find((c) => c.id === id || c.codigo === id)?.etiqueta ||
     String(id || "")
+  );
+}
+
+export function mapaCategoriasGira(categorias = MAPA_DECISIONES_CATEGORIAS) {
+  return (categorias || []).filter(
+    (c) => (c.ambito || (c.id === "artista" ? "artista" : "gira")) === "gira",
   );
 }
