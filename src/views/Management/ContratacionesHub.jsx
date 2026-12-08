@@ -4238,8 +4238,16 @@ function CuestionarioLinkBlock({ contratacion }) {
                       ? ` · ${resp.texto}`
                       : ""}
                 </span>
-                <span className="tabular-nums text-slate-500">
-                  límite {formatFechaCorta(lim)} ({p.dias_antes}d)
+                <span
+                  className={`tabular-nums ${
+                    lim
+                      ? "text-slate-500"
+                      : "rounded border border-orange-300 bg-orange-50 px-1.5 py-0.5 font-bold text-orange-800"
+                  }`}
+                >
+                  {lim
+                    ? `límite ${formatFechaCorta(lim)} (${p.dias_antes}d)`
+                    : "plazo incompleto"}
                 </span>
               </li>
             );

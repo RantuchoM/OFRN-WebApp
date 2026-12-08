@@ -665,11 +665,14 @@ export function cuestionarioPublicUrl(token, origin = window.location.origin) {
   return `${origin}/contratacion-cuestionario.html?t=${encodeURIComponent(token)}`;
 }
 
-/** Fecha límite = fecha_referencia − dias_antes (ISO date string). */
+/** Fecha límite = fecha_referencia − dias_antes (ISO date string). Sin días = sin límite. */
 export function cuestionarioFechaLimite(fechaReferencia, diasAntes) {
   if (!fechaReferencia) return null;
+  if (diasAntes == null || diasAntes === "") return null;
+  const n = Number(diasAntes);
+  if (!Number.isFinite(n)) return null;
   const d = new Date(`${String(fechaReferencia).slice(0, 10)}T12:00:00`);
   if (Number.isNaN(d.getTime())) return null;
-  d.setDate(d.getDate() - (Number(diasAntes) || 0));
+  d.setDate(d.getDate() - n);
   return d.toISOString().slice(0, 10);
 }

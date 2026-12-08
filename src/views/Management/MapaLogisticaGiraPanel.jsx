@@ -220,9 +220,13 @@ export default function MapaLogisticaGiraPanel() {
                             }}
                             className="mt-1 w-full rounded border border-slate-200 bg-white px-2 py-1.5 text-sm"
                           />
-                          {lim && (
+                          {lim ? (
                             <p className="mt-1 text-[10px] text-slate-400">
                               Plazo {lim} ({p.dias_antes}d)
+                            </p>
+                          ) : (
+                            <p className="mt-1 inline-flex rounded border border-orange-300 bg-orange-50 px-1.5 py-0.5 text-[10px] font-bold text-orange-800">
+                              Plazo incompleto
                             </p>
                           )}
                         </div>
@@ -300,9 +304,13 @@ export default function MapaLogisticaGiraPanel() {
                               className="mt-0.5 block w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs"
                             />
                           </label>
-                          {lim && (
+                          {lim ? (
                             <p className="text-[10px] text-slate-400">
                               Plazo {lim} ({p.dias_antes}d)
+                            </p>
+                          ) : (
+                            <p className="inline-flex rounded border border-orange-300 bg-orange-50 px-1.5 py-0.5 text-[10px] font-bold text-orange-800">
+                              Plazo incompleto
                             </p>
                           )}
                         </div>

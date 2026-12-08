@@ -62,11 +62,11 @@ Constantes: `FONDOS_MODALIDAD_EXTERNA`, `FONDOS_CAJA`, `isFondoModalidadExterna`
   3. **Comida** — igual estructura a nivel gira.
   4. **Hotelería** — igual estructura a nivel gira.
   - Hitos de logística: check + fecha + nota opcional; campo Proveedor por categoría.
-  - Plazo por pregunta: `fecha_limite = fecha_referencia − dias_antes`.
+  - Plazo por pregunta: `dias_antes` nullable (en blanco hasta cargarlo; UI en **naranja incompleto** para obligar al jefe a definirlo); si hay valor, `fecha_limite = fecha_referencia − dias_antes`.
   - Aéreos (seed artista): artista (en cachet) \| orquesta aparte \| organización externa.
-  - Público (solo artista): HTML `public/contratacion-cuestionario.html?t=<token>` vía EF `gestion-cuestionario-public`.
+  - Público artista: HTML `public/contratacion-cuestionario.html?t=<token>` vía EF `gestion-cuestionario-public`.
   - RPCs: `gestion_cuestionario_public_get` / `_save` (filtran `categoria = artista`).
-  - Plantilla jefe: `public/contratacion-plantilla.html?t=<token>` (tabs por categoría) vía EF `gestion-cuestionario-plantilla`.
+  - Link único del mapa: `public/contratacion-plantilla.html?t=<token>` (acordeón de 4 categorías colapsadas; plantilla + seguimiento por gira) vía EF `gestion-cuestionario-plantilla`.
   - Staff: tab **Mapa decisiones** → catálogo + **Seguimiento logística (gira)**; modal de contratación sigue con link/checklist artista.
 
 ## UI

@@ -32,7 +32,7 @@ export default function CuestionarioCatalogPanel() {
   const [filtroCat, setFiltroCat] = useState("artista");
   const [nuevaTitulo, setNuevaTitulo] = useState("");
   const [nuevaEnunciado, setNuevaEnunciado] = useState("");
-  const [nuevaDias, setNuevaDias] = useState(30);
+  const [nuevaDias, setNuevaDias] = useState("");
   const [nuevaTipo, setNuevaTipo] = useState("decision");
 
   const reload = async () => {
@@ -162,9 +162,10 @@ export default function CuestionarioCatalogPanel() {
                   type="number"
                   min={0}
                   value={nuevaDias}
-                  onChange={(e) => setNuevaDias(Number(e.target.value))}
+                  onChange={(e) => setNuevaDias(e.target.value)}
                   className="w-20 rounded-lg border border-slate-200 px-2.5 py-2 text-sm"
                   title="Días antes"
+                  placeholder="—"
                 />
                 <button
                   type="button"
@@ -189,12 +190,16 @@ export default function CuestionarioCatalogPanel() {
                         : nuevaTipo === "proveedor"
                           ? "proveedor"
                           : "hito";
+                    const diasNum = Number(nuevaDias);
                     try {
                       await createCuestionarioPregunta({
                         codigo,
                         titulo,
                         enunciado,
-                        dias_antes: Number.isFinite(nuevaDias) ? nuevaDias : 30,
+                        dias_antes:
+                          nuevaDias === "" || !Number.isFinite(diasNum)
+                            ? null
+                            : diasNum,
                         orden: maxOrden + 10,
                         permite_texto: tipo !== "hito",
                         categoria: filtroCat,
@@ -202,7 +207,7 @@ export default function CuestionarioCatalogPanel() {
                       });
                       setNuevaTitulo("");
                       setNuevaEnunciado("");
-                      setNuevaDias(30);
+                      setNuevaDias("");
                       toast.success("Pregunta creada");
                       reload();
                     } catch (err) {
@@ -236,14 +241,16 @@ export default function CuestionarioCatalogPanel() {
 function PreguntaCard({ pregunta, onChanged }) {
   const [titulo, setTitulo] = useState(pregunta.titulo || "");
   const [enunciado, setEnunciado] = useState(pregunta.enunciado || "");
-  const [dias, setDias] = useState(pregunta.dias_antes ?? 30);
+  const [dias, setDias] = useState(
+    pregunta.dias_antes == null ? "" : String(pregunta.dias_antes),
+  );
   const [nuevaOpcion, setNuevaOpcion] = useState("");
   const esDecision = pregunta.tipo === "decision" || !pregunta.tipo;
 
   useEffect(() => {
     setTitulo(pregunta.titulo || "");
     setEnunciado(pregunta.enunciado || "");
-    setDias(pregunta.dias_antes ?? 30);
+    setDias(pregunta.dias_antes == null ? "" : String(pregunta.dias_antes));
   }, [pregunta]);
 
   const persistPregunta = async (patch) => {
@@ -428,27 +435,52 @@ function PreguntaCard({ pregunta, onChanged }) {
         </p>
       )}
 
-      <div className="mt-3 border-t border-slate-100 pt-2">
-        <label className="text-[10px] font-bold uppercase text-slate-500">
+      <div
+        className={`mt-3 border-t pt-2 ${
+          pregunta.dias_antes == null
+            ? "rounded-lg border border-orange-300 bg-orange-50 px-2.5 pb-2.5"
+            : "border-slate-100"
+        }`}
+      >
+        <label
+          className={`text-[10px] font-bold uppercase ${
+            pregunta.dias_antes == null ? "text-orange-800" : "text-slate-500"
+          }`}
+        >
           Días antes
-          <span className="ml-1 font-normal normal-case text-slate-400">
-            (plazo máximo previos al inicio de gira)
+          <span
+            className={`ml-1 font-normal normal-case ${
+              pregunta.dias_antes == null
+                ? "text-orange-700"
+                : "text-slate-400"
+            }`}
+          >
+            {pregunta.dias_antes == null
+              ? "(incompleto — definir plazo)"
+              : "(plazo máximo previos al inicio de gira)"}
           </span>
           <input
             type="number"
             min={0}
             value={dias}
-            onChange={(e) => setDias(Number(e.target.value))}
+            placeholder="Obligatorio"
+            onChange={(e) => setDias(e.target.value)}
             onBlur={() => {
-              if (Number(dias) !== Number(pregunta.dias_antes)) {
-                persistPregunta({
-                  dias_antes: Number.isFinite(Number(dias))
-                    ? Number(dias)
-                    : 0,
-                });
+              const next =
+                dias === "" || !Number.isFinite(Number(dias))
+                  ? null
+                  : Number(dias);
+              const prev =
+                pregunta.dias_antes == null ? null : Number(pregunta.dias_antes);
+              if (next !== prev) {
+                persistPregunta({ dias_antes: next });
               }
             }}
-            className="mt-1 block w-28 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1.5 text-sm font-bold text-amber-900"
+            className={`mt-1 block w-28 rounded-lg border px-2 py-1.5 text-sm font-bold ${
+              pregunta.dias_antes == null
+                ? "border-orange-400 bg-orange-100 text-orange-900 ring-2 ring-orange-300/60"
+                : "border-amber-200 bg-amber-50 text-amber-900"
+            }`}
           />
         </label>
       </div>
