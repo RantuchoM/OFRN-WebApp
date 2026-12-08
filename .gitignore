@@ -32,5 +32,8 @@ __pycache__/
 *.pyc
 supabase/.temp/
 
+# Checkpoint sync IMSLP Category:For orchestra
+scripts/.cache/
+
 .vercel
 .env*

@@ -6,6 +6,10 @@ import {
   ensureImslpCatalogCache,
   upsertImslpRowInCache,
 } from "../utils/repertoireDailyCache";
+import {
+  buildImslpWorkUrl,
+  parseImslpPageTitle,
+} from "../utils/imslpInstrDetail";
 
 function buildSolicitudTitulo(row) {
   if (row?.titulo_programa && String(row.titulo_programa).trim()) {
@@ -420,4 +424,229 @@ export async function solicitarImslpCatalogRow(supabase, row, user, opts = {}) {
     });
 
   return { obraId, already: false };
+}
+
+function foldText(s) {
+  return String(s || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function stripHtmlText(html) {
+  return String(html || "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Extrae el page title IMSLP desde una URL o slug.
+ * @param {string} raw
+ * @returns {string|null}
+ */
+export function parseImslpWikiPageTitleFromUrl(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return null;
+  let path = s;
+  const urlMatch = s.match(/imslp\.org\/wiki\/([^#?\s]+)/i);
+  if (urlMatch) path = urlMatch[1];
+  else if (/^https?:\/\//i.test(s)) return null;
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    // keep raw path
+  }
+  const title = path.replace(/_/g, " ").trim();
+  if (!title || /^(Special|Category|File|Template|Help|User):/i.test(title)) {
+    return null;
+  }
+  return title;
+}
+
+function inferGenreBucketFromTitle(workTitle) {
+  const t = foldText(workTitle);
+  if (/\bsymphon/.test(t)) return "Symphonies";
+  if (/\bconcerto|\bconcerti|\bconcertante/.test(t)) return "Concertante";
+  if (
+    /\boverture|\bouverture|\bobertura|\bsuite|\bvariation|\bserenade|\bcaprice|\bfantasia|\brhapsod|\bjota\b/.test(
+      t,
+    )
+  ) {
+    return "Overtures/Suites";
+  }
+  return "Miscellaneous";
+}
+
+const BUCKET_IMPORT_TAGS = {
+  Symphonies: ["Sinfonía", "IMSLP"],
+  "Overtures/Suites": ["Obertura", "IMSLP"],
+  Miscellaneous: ["Instrumental", "IMSLP"],
+  Concertante: ["Concierto", "IMSLP"],
+  "String Orchestra": ["Cámara", "IMSLP"],
+  "Vocal/Choral": ["Coral", "IMSLP"],
+};
+
+/**
+ * Escape hatch: inserta (o reutiliza) una fila Pass A mínima desde URL IMSLP.
+ * Sin fetch al wiki (CORS); has_parts=true asumido; enriched_at null.
+ * @returns {{ row: object, already: boolean }}
+ */
+export async function importImslpCatalogFromUrl(supabase, rawUrl) {
+  if (!supabase) throw new Error("Cliente Supabase inválido");
+  const pageTitle = parseImslpWikiPageTitleFromUrl(rawUrl);
+  if (!pageTitle) {
+    throw new Error("Pegá un link de página de obra IMSLP (imslp.org/wiki/…).");
+  }
+
+  const { data: existing, error: exErr } = await supabase
+    .from("imslp_catalog")
+    .select(IMSLP_CATALOG_SELECT)
+    .eq("imslp_page_title", pageTitle)
+    .maybeSingle();
+  if (exErr) throw exErr;
+  if (existing) {
+    await upsertImslpRowInCache(existing);
+    return { row: existing, already: true };
+  }
+
+  const meta = parseImslpPageTitle(pageTitle);
+  const genre_bucket = inferGenreBucketFromTitle(meta.workTitle || pageTitle);
+  const tagNames = BUCKET_IMPORT_TAGS[genre_bucket] || ["IMSLP"];
+
+  const { data: tags, error: tagErr } = await supabase
+    .from("palabras_clave")
+    .select("id, tag")
+    .in("tag", [...new Set(["IMSLP", ...tagNames])]);
+  if (tagErr) throw tagErr;
+  const tagByName = new Map((tags || []).map((t) => [t.tag, t.id]));
+  for (const name of tagNames) {
+    if (tagByName.has(name)) continue;
+    const { data: created, error } = await supabase
+      .from("palabras_clave")
+      .insert({ tag: name })
+      .select("id, tag")
+      .single();
+    if (error) throw error;
+    tagByName.set(created.tag, created.id);
+  }
+  const suggested_tag_ids = [
+    ...new Set(tagNames.map((n) => tagByName.get(n)).filter(Boolean)),
+  ];
+
+  let id_compositor = null;
+  let id_pais = null;
+  if (meta.composerApellido) {
+    const { data: comps, error: cErr } = await supabase
+      .from("compositores")
+      .select("id, apellido, nombre, id_pais")
+      .ilike("apellido", meta.composerApellido);
+    if (cErr) throw cErr;
+    const a = foldText(meta.composerApellido);
+    const n = foldText(meta.composerNombre);
+    const same = (comps || []).filter((c) => foldText(c.apellido) === a);
+    let hit = null;
+    if (same.length) {
+      hit = n
+        ? same.find((c) => foldText(c.nombre) === n) ||
+          same.find(
+            (c) =>
+              foldText(c.nombre).includes(n) || n.includes(foldText(c.nombre)),
+          ) ||
+          same[0]
+        : same[0];
+    }
+    if (!hit) {
+      const { data: inserted, error: insErr } = await supabase
+        .from("compositores")
+        .insert({
+          apellido: meta.composerApellido,
+          nombre: meta.composerNombre || null,
+        })
+        .select("id, apellido, nombre, id_pais")
+        .single();
+      if (insErr) throw insErr;
+      hit = inserted;
+    }
+    id_compositor = hit?.id ?? null;
+    id_pais = hit?.id_pais ?? null;
+  }
+
+  let id_obra_ofrn = null;
+  let id_obra_solicitada = null;
+  const tFold = foldText(meta.workTitle);
+  const aFold = foldText(meta.composerApellido);
+  if (tFold.length >= 3) {
+    const { data: obras, error: oErr } = await supabase
+      .from("obras")
+      .select(
+        "id, titulo, estado, obras_compositores ( rol, compositores ( apellido ) )",
+      )
+      .ilike("titulo", `%${meta.workTitle}%`)
+      .limit(40);
+    if (oErr) throw oErr;
+    const hits = (obras || []).filter((o) => {
+      const ot = foldText(stripHtmlText(o.titulo));
+      if (!ot.includes(tFold) && !tFold.includes(ot)) return false;
+      if (!aFold) return true;
+      return (o.obras_compositores || [])
+        .filter((x) => x.rol === "compositor" || !x.rol)
+        .some((x) => foldText(x.compositores?.apellido) === aFold);
+    });
+    const oficial = hits.find((o) => o.estado !== "Solicitud") || hits[0];
+    if (oficial) {
+      if (oficial.estado === "Solicitud") id_obra_solicitada = oficial.id;
+      else id_obra_ofrn = oficial.id;
+    }
+    const solicitud = hits.find((o) => o.estado === "Solicitud");
+    if (solicitud && !id_obra_solicitada) id_obra_solicitada = solicitud.id;
+  }
+
+  const now = new Date().toISOString();
+  const payload = {
+    imslp_page_title: pageTitle,
+    imslp_url: buildImslpWorkUrl(pageTitle),
+    work_title: meta.workTitle || pageTitle,
+    composer_label: meta.composerLabel || "",
+    composer_apellido: meta.composerApellido || null,
+    composer_nombre: meta.composerNombre || null,
+    genre_bucket,
+    has_parts: true,
+    has_full_score: false,
+    suggested_tag_ids,
+    id_compositor,
+    id_pais,
+    id_obra_ofrn,
+    id_obra_solicitada,
+    scraped_at: now,
+    updated_at: now,
+  };
+
+  const { data: inserted, error: insCatErr } = await supabase
+    .from("imslp_catalog")
+    .insert(payload)
+    .select(IMSLP_CATALOG_SELECT)
+    .single();
+  if (insCatErr) {
+    // Carrera: otro cliente insertó el mismo título
+    if (insCatErr.code === "23505") {
+      const { data: again, error } = await supabase
+        .from("imslp_catalog")
+        .select(IMSLP_CATALOG_SELECT)
+        .eq("imslp_page_title", pageTitle)
+        .maybeSingle();
+      if (error) throw error;
+      if (again) {
+        await upsertImslpRowInCache(again);
+        return { row: again, already: true };
+      }
+    }
+    throw insCatErr;
+  }
+
+  await upsertImslpRowInCache(inserted);
+  return { row: inserted, already: false };
 }

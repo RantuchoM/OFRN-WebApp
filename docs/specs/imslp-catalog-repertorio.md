@@ -34,6 +34,13 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 - [x] Cache + delta (2026-12-05): `obras.updated_at` + triggers (`20261205132502_obras_updated_at.sql`); IndexedDB `repertoireDailyCache` compartido por Archivo, IMSLP, Agregar obra y CommandPalette. Reentrada = solo `updated_at > last_sync` (**sin** full por día calendario). Full solo vacío / `CACHE_SCHEMA` distinto / `forceFull` / caducidad larga opcional (`CACHE_MAX_AGE_MS`, 30d). Invalidación en logout (`clearRepertoireCaches`). Chip `+N nuevas` desde último acceso.
 - [x] Vientos residual (2026-12-05): prosa con Violin/Viola → `Str` en Pass B + UI `rowSuggestsStrings` (cello/bass solos de banda **no** cuentan). Backfill orquestal Bakalian etc.
 - [x] Auditoría Winds (2026-12-05): `/str/` ya no matchea «orchestra». Movidas a `Miscellaneous` (fuera de pestaña Vientos): Tyers *La Fiancée*, Stobbe *Souvenir de Kaaterskill*, Sibelius *Press Celebrations*, Halvorsen *Bojarenes*. Limpiados ~40 `instrumentacion` falsas `Str` en bandas.
+- [x] **Ampliar orquesta (2026-12-07):** Pass A listas curadas incompletas (p. ej. *Jota Aragonesa* de Glinka tiene Parts pero no está en `List_of_Orchestra_Pieces_with_Parts_Available/*`). Complemento:
+  - Script `sync-imslp-orchestra-category-catalog.mjs` (+ `lib/orchCategorySyncMain.mjs`) — `Category:For orchestra` + filtro `===Parts===` / `===Scores and Parts===`; skip títulos ya en catálogo y páginas solo `(arr)`; bucket por géneros de la ficha (Caprice/Overture → `Overtures/Suites`). **Reanudable:** `scripts/.cache/imslp-orch-category/` (`done.txt`, `meta.json`, `progress.log`); upsert por lotes; `[REPORT]` cada 100 subidas; fetch timeout 45s + reintentos. Flags `--delay-ms`, `--limit`, `--no-mail`, `--reset-progress`, `--titles=` (separar con `|` / `;`). Smoke: Jota → fila + `id_obra_ofrn` 3932.
+  - UI **Importar URL** (editor/archivista): escape hatch sin fetch wiki (CORS); `importImslpCatalogFromUrl` inserta Pass A mínimo (`enriched_at` null) o reutiliza fila existente + cache IndexedDB.
+  - [x] **Corrida Category Pass A completa (2026-12-07/08):** candidatas **12641**; **upsert nuevas acum. 4390**; noParts ~6972; already ~1298; fail ~29; compositores+ ~1049. Buckets (nuevas): Misc 2176 · Symphonies 1247 · Overtures/Suites 742 · Vocal/Choral 165 · Concertante 63 · String Orch 9.
+  - [x] **Pipeline post-Category (2026-12-08):** `scripts/run-imslp-pipeline-after-b.mjs` encadena B→C→D→E→YouTube. Catálogo total **10713**. `enriched_at` / `audio_enriched_at` / `score_enriched_at` **null=0**. Pass E lote nuevo **4391**: `score_url` **2867**, multi **931**, Sin Score **1524**, fail **0**. YouTube: cuota free agotada tras ~14 búsquedas (+2 links); quedan **~5473** `youtube_searched_at` null → sigue el cron diario (~90/día).
+  - [x] **Cuerdas Category Pass A (2026-12-08):** `sync-imslp-strings-category-catalog.mjs` — `Category:For strings` + Parts; bucket fijo `String Orchestra`; cache `imslp-strings-category/`. Candidatas **1185**; upsert **526** (acum 527); already **185**; noParts **472**; fail **0**; compositores+ **211**. Smoke: *Adagietto for Strings* (Kajanus).
+  - [x] **Pipeline post-Cuerdas (2026-12-08):** B→C→D→E (`run-imslp-pipeline-after-b.mjs --skip-youtube`). Catálogo **11240**; `String Orchestra` **935**; `enriched_at` / `audio_enriched_at` / `score_enriched_at` null=0 (remate E: 3 filas).
 
 ### Conteos pasada A (por `genre_bucket`, post-dedupe)
 
@@ -53,6 +60,9 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 | Entrada Agregar obra | Botón **Explorar IMSLP** en el header del modal Buscar Obra (y en mobile junto a Crear Solicitud). Embebe `ImslpCatalogView` con `batchPickMode`, `backLabel=← Buscar obra`, `portalZClass=z-[10050]`. Footer **Agregar (n)** cuenta Archivo + IMSLP. |
 | Pick batch desde IMSLP | En Agregar obra: **Elegir** / **Elegida** en *todas* las filas (misma estética que el picker: `fixed-indigo`, `IconPlus`/`IconCheck`). Sin **Solicitar** por fila. Al **Agregar**, si hay filas sin obra OFRN → modal **Solicitar y agregar** (lote; edición preferida índice 0) + suma al bloque. Comentario: `Solicitada desde catálogo IMSLP (Agregar obra).` |
 | Roles Solicitar | `isEditor` \|\| `isArchivista` |
+| Importar URL | Mismos roles. Botón en header IMSLP (también en `batchPickMode`). Modal portal: pegar `imslp.org/wiki/…` → insert Pass A mínimo o avisar si ya existía; enfoca/filtra la fila. Sin verificar Parts en vivo (el sync por categoría sí filtra). |
+| Fuentes Pass A orquesta | (1) Listas curadas `List_of_Orchestra_Pieces_with_Parts_Available/*`. (2) `Category:For orchestra` + Parts (`sync-imslp-orchestra-category-catalog.mjs`). (3) Importar URL manual. |
+| Fuentes Pass A cuerdas | (1) Lista curada `…/String_Orchestra`. (2) `Category:For strings` + Parts (`sync-imslp-strings-category-catalog.mjs` → bucket `String Orchestra`). |
 | Confirmación Solicitar | Modal portal `z-[100]`: resumen obra + **elegir edición preferida** (radio sobre `editions` de Pass B/C) → solo entonces crea Solicitud + mail. Cancelar no envía. |
 | Edición preferida | Queda en `obras.observaciones` (`Edición preferida: …`). Si no hay ediciones parseadas, se puede confirmar igual con link IMSLP. |
 | Fecha esperada | siempre `null` al crear desde IMSLP |
@@ -107,7 +117,9 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 - `src/components/repertoire/RepertoireWorkPickerModal.jsx` (Agregar obra)
 - `src/utils/commandPaletteEntitySearch.js` (paleta → mismo cache)
 - `src/utils/imslpInstrDetail.js` + `scripts/lib/imslpInstrDetail.mjs`
-- `scripts/sync-imslp-orchestra-catalog.mjs`
+- `scripts/sync-imslp-orchestra-catalog.mjs` (listas curadas)
+- `scripts/sync-imslp-orchestra-category-catalog.mjs` (Category:For orchestra + Parts)
+- `scripts/sync-imslp-strings-category-catalog.mjs` (Category:For strings → String Orchestra)
 - `scripts/enrich-imslp-catalog-pass-b.mjs` + `scripts/lib/imslpEnrichParse.mjs`
 - `scripts/refine-imslp-catalog-pass-c.mjs` + `scripts/lib/imslpPassC.mjs`
 - `scripts/sync-imslp-wind-quintet-catalog.mjs` (WW5 Pass A)

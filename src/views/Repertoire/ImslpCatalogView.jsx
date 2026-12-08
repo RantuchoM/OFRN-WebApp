@@ -8,6 +8,7 @@ import {
   IconExternalLink,
   IconFileText,
   IconFilter,
+  IconLink,
   IconLoader,
   IconPlay,
   IconPlus,
@@ -25,6 +26,7 @@ import { getInstrumentationFilterLabel } from "../../utils/instrumentationFilter
 import { matchesMultiTokenSearch } from "../../utils/sanitize";
 import {
   fetchImslpCatalog,
+  importImslpCatalogFromUrl,
   listImslpScoreRefs,
   openImslpExternalUrl,
   pickImslpPlayableAudio,
@@ -235,6 +237,7 @@ export default function ImslpCatalogView({
 }) {
   const { user, isEditor, isArchivista } = useAuth();
   const canSolicitar = Boolean(isEditor || isArchivista);
+  const canImportUrl = canSolicitar;
   const batchEnabled =
     Boolean(batchPickMode) && typeof onToggleImslpRow === "function";
   const pickEnabled = !batchEnabled && typeof onPickObra === "function";
@@ -290,6 +293,9 @@ export default function ImslpCatalogView({
   /** Fila con modal de audio abierto (Pass D). */
   const [audioRow, setAudioRow] = useState(null);
   const [scoreRow, setScoreRow] = useState(null);
+  const [importUrlOpen, setImportUrlOpen] = useState(false);
+  const [importUrlValue, setImportUrlValue] = useState("");
+  const [importingUrl, setImportingUrl] = useState(false);
   const resultsScrollRef = useRef(null);
   const lastScrollTopRef = useRef(0);
 
@@ -531,6 +537,62 @@ export default function ImslpCatalogView({
     setSinSolistas(false);
   };
 
+  const closeImportUrl = () => {
+    if (importingUrl) return;
+    setImportUrlOpen(false);
+    setImportUrlValue("");
+  };
+
+  const focusImportedRow = (row) => {
+    if (!row) return;
+    setRows((prev) => {
+      const id = Number(row.id);
+      if (prev.some((r) => Number(r.id) === id)) {
+        return prev.map((r) => (Number(r.id) === id ? { ...r, ...row } : r));
+      }
+      return [row, ...prev];
+    });
+    const bucket = String(row.genre_bucket || "");
+    if (bucket === STRING_BUCKET) setSlice("strings");
+    else if (bucket === WINDS_BUCKET) setSlice("winds");
+    else if (bucket === WIND_QUINTET_BUCKET) setSlice("wind_quintet");
+    else if (bucket === BRASS_1211_BUCKET) setSlice("brass_1211");
+    else if (bucket === PERCUSSION_BUCKET) setSlice("percussion");
+    else setSlice("orchestra");
+    setQTitle(row.work_title || row.composer_apellido || "");
+    setPage(1);
+    setFiltersExpanded(false);
+  };
+
+  const confirmImportUrl = async () => {
+    if (!canImportUrl) {
+      toast.error("Solo archivista o editor pueden importar.");
+      return;
+    }
+    const url = importUrlValue.trim();
+    if (!url) {
+      toast.error("Pegá un link de IMSLP.");
+      return;
+    }
+    setImportingUrl(true);
+    try {
+      const { row, already } = await importImslpCatalogFromUrl(supabase, url);
+      focusImportedRow(row);
+      setImportUrlOpen(false);
+      setImportUrlValue("");
+      if (already) {
+        toast.message(`Ya estaba en el catálogo: ${row.work_title}`);
+      } else {
+        toast.success(`Importada: ${row.work_title}`);
+      }
+    } catch (e) {
+      console.error(e);
+      toast.error(e.message || "No se pudo importar la URL");
+    } finally {
+      setImportingUrl(false);
+    }
+  };
+
   const openSolicitarConfirm = (row) => {
     if (!canSolicitar) {
       toast.error("Solo archivista o editor pueden solicitar.");
@@ -736,6 +798,18 @@ export default function ImslpCatalogView({
             )}
           </button>
 
+          {canImportUrl && (
+            <button
+              type="button"
+              onClick={() => setImportUrlOpen(true)}
+              className="inline-flex h-8 items-center gap-1.5 text-xs font-bold px-2.5 rounded-lg border shrink-0 bg-white border-slate-300 text-slate-600 hover:bg-slate-50"
+              title="Agregar una ficha IMSLP al catálogo pegando su URL"
+            >
+              <IconLink size={14} />
+              Importar URL
+            </button>
+          )}
+
           {activeFilterCount > 0 && (
             <button
               type="button"
@@ -765,8 +839,10 @@ export default function ImslpCatalogView({
                 >
                   {tab.label}
                   <span
-                    className={`ml-1 font-semibold ${
-                      active ? "text-indigo-100" : "text-slate-400"
+                    className={`ml-1.5 inline-flex items-center justify-center rounded px-1 py-px text-[10px] font-bold tabular-nums ${
+                      active
+                        ? "bg-white/20 text-white"
+                        : "text-slate-400"
                     }`}
                   >
                     {n}
@@ -1530,6 +1606,97 @@ export default function ImslpCatalogView({
                     </>
                   );
                 })()}
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+
+      {importUrlOpen &&
+        createPortal(
+          <div
+            className={`fixed inset-0 ${portalZClass} flex items-center justify-center bg-black/50 p-4`}
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) closeImportUrl();
+            }}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="imslp-import-url-title"
+          >
+            <div
+              className="bg-white w-full max-w-md rounded-xl shadow-2xl border border-slate-200 overflow-hidden"
+              onMouseDown={(e) => e.stopPropagation()}
+            >
+              <div className="px-4 py-3 border-b bg-slate-50 flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h3
+                    id="imslp-import-url-title"
+                    className="text-sm font-bold text-slate-800"
+                  >
+                    Importar URL IMSLP
+                  </h3>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Pegá la ficha de la obra (imslp.org/wiki/…). Si ya está, se
+                    muestra; si no, se agrega al catálogo para solicitar.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeImportUrl}
+                  disabled={importingUrl}
+                  className="text-slate-400 hover:text-slate-600 shrink-0 disabled:opacity-40"
+                  aria-label="Cerrar"
+                >
+                  <IconX size={18} />
+                </button>
+              </div>
+              <div className="p-4 space-y-3">
+                <label className="block text-xs font-bold text-slate-600">
+                  URL
+                  <input
+                    type="url"
+                    value={importUrlValue}
+                    onChange={(e) => setImportUrlValue(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        confirmImportUrl();
+                      }
+                    }}
+                    disabled={importingUrl}
+                    placeholder="https://imslp.org/wiki/…"
+                    className="mt-1 w-full h-9 text-sm px-2.5 border border-slate-300 rounded-lg focus:border-indigo-500 outline-none disabled:opacity-60"
+                    autoFocus
+                  />
+                </label>
+              </div>
+              <div className="px-4 py-3 border-t bg-slate-50 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={closeImportUrl}
+                  disabled={importingUrl}
+                  className="h-8 px-3 text-xs font-bold rounded-lg border border-slate-300 text-slate-600 hover:bg-white disabled:opacity-40"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={confirmImportUrl}
+                  disabled={importingUrl || !importUrlValue.trim()}
+                  className="inline-flex h-8 items-center gap-1.5 px-3 text-xs font-bold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-40"
+                >
+                  {importingUrl ? (
+                    <>
+                      <IconLoader size={14} className="animate-spin" />
+                      Importando…
+                    </>
+                  ) : (
+                    <>
+                      <IconLink size={14} />
+                      Importar
+                    </>
+                  )}
+                </button>
               </div>
             </div>
           </div>,

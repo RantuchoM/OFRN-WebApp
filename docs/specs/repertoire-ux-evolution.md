@@ -453,6 +453,22 @@ Optimizar `src/views/Repertoire/RepertoireView.jsx` en pantallas móviles para m
 - [x] PDFs renombrados y sincronizados a Drive
 - [x] Seed ejecutado en Supabase (obra 3536, 6 particellas)
 
+### Glinka — Jota Aragonesa, G. ii3 (2026-12-04)
+- Obra nueva **3932** desde IMSLP Kalmus/Belaieff A1489 (#789976–789991) + alternativas Musik1602 (#1029272–1029276).
+- Carpeta [Drive](https://drive.google.com/open?id=1ypg7pqtvdeoip954NzrfSzkggp2YZWDb) (`ORQUESTA\Glinka, M. - Jota Aragonesa`): **32 PDFs** → **29 particellas** (SCORE + vientos/metales/perc/arpa/cuerdas).
+- Orgánico `2.2.2.2 - 4.2.3.1 - Timp.+3 - Hp - Str`. Alternativas colapsadas en la misma silla: Trompeta Eb/Bb 1–2, Corno Eb 1y3/2y4 + Corno F 1–2, Trombón 2 + clave de Fa.
+- `obras.titulo` `Jota Aragonesa en Mib mayor, G. ii3`; `duracion_segundos` 540 (~9′). Sin YouTube fiable en esta carga.
+
+| Script | Rol |
+|--------|-----|
+| `scripts/lib/glinkaJotaCatalog.mjs` | Splits/crops/wholes + metadata |
+| `scripts/process-glinka-jota-local.mjs` | Split/crop/rename local |
+| `scripts/generate-glinka-jota-sync.mjs` | Genera `supabase/seed_glinka_jota_sync.sql` |
+
+- [x] PDFs canónicos en Drive y seed ejecutado (obra 3932, estado Oficial)
+- [x] Carpeta movida a `ORQUESTA\Glinka, M. - Jota Aragonesa` (mismo id Drive)
+- [x] Agregada al comienzo del programa **207** («Ecos del alma», bloque repertorio 172, `orden = 1`)
+
 ### Dvořák — Sinfonía Nro. 6 en Re mayor, Op. 60 (2026-12-03)
 - Solicitud **obra 3931** completada desde IMSLP (Simrock score #26977 + Orchestra Parts Project).
 - Carpeta [Drive](https://drive.google.com/open?id=1LobFyDEB-w_uPAQsHF0fFqdMy2L25QV-) (`Para acomodar\Dvorak, A. - Sinfonia Nro 6, Op. 60`): **25 particellas** (SCORE sin portada + Fl1/2, Ob1/2, Cl A 1/2, Fg1/2, Corno D 1/2, Corno E 3/4, Tpt D 1/2, Tb1–3, Tuba, Timp, Vn1/2, Va, Vc, Cb).
@@ -1806,3 +1822,18 @@ Había **53** obras sin fila `obras_compositores` con `rol = compositor`. Seed `
 - Reutilizó catálogo existente (p. ej. Muse, Nirvana, Estefan, Toquinho, Entraigas-Gallo, Ligeti/`György Ligeti`, Llamazares, Tradicional*, Varios, Lennon-McCartney, etc.).
 - Altas nuevas: **Jobim, Antônio Carlos**; **de Moraes, Vinicius**; **Redding, Otis**; **Monkeypuzzle** (autor MuseScore de *Treasures of Stone*).
 - Quedan **2** sin compositor confiable: **1183** *A dúo (Chamamé) - Cosquín 2023* (sin autor claro en título/Drive) y **3794** *Partida* (Informativo vacío).
+
+### Completado (2026-12-08) — Kondo *Super Mario Theme Song* [cuarteto de vientos] (obra **3935**)
+
+Fuente: `Downloads` (5 PDFs MuseScore Wind Quartet + 2 `.mscz`). Sin split/crop (partes ya sueltas). `link_drive` directo en [Para acomodar](https://drive.google.com/open?id=1fOz1Z021_8BPFFz50QJHmNNbedORU4Y1) (**no** `copiar_carpeta_a_archivo`). Compositor **Koji Kondo** (id 187); MuseScore sin arranger/meta. Orgánico `1.1.1.1 - 0.0.0.0`. Duración/`link_youtube` = `NULL` (sin fuente fiable del arreglo).
+
+| Artefacto | Rol |
+|-----------|-----|
+| `scripts/lib/kondoMarioCatalog.mjs` | Manifiesto + `driveFolderId` |
+| `scripts/process-kondo-mario-local.mjs` | Downloads → Para acomodar + rename canónico + `.mscz` |
+| `scripts/generate-kondo-mario-sync.mjs` | Seed particellas desde Drive |
+| `supabase/seed_kondo_mario_sync.sql` | INSERT obra + 5 particellas — **aplicado linked** |
+
+- [x] 5 PDFs canónicos + 2 MuseScore en Para acomodar
+- [x] Particellas con `url_archivo` Drive
+- [ ] Duración / YouTube del arreglo (dejar NULL hasta fuente clara)

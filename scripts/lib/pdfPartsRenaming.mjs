@@ -241,6 +241,12 @@ export function normalizeInstrumentLabel(rawName) {
     )
   )
     return "Trompeta D 1y2";
+  if (/\btrompeta\s+eb\s*2\b|\btrompeta\s+es\s*2\b|\btrumpet\s+(?:in\s+)?e[bs]\s*2\b/i.test(name))
+    return "Trompeta Eb 2";
+  if (/\btrompeta\s+eb\s*1\b|\btrompeta\s+es\s*1\b|\btrumpet\s+(?:in\s+)?e[bs]\s*1\b/i.test(name))
+    return "Trompeta Eb 1";
+  if (/\btrompeta\s+eb\b|\btrompeta\s+es\b|\btrumpet\s+(?:in\s+)?e[bs]\b/i.test(name))
+    return "Trompeta Eb";
   if (/\btrompeta\s+f\s*2\b|\btrumpet\s+f\s*2\b/i.test(name)) return "Trompeta F 2";
   if (/\btrompeta\s+f\s*1\b|\btrumpet\s+f\s*1\b/i.test(name)) return "Trompeta F 1";
   if (/\btrompeta\s+f\b|\btrumpet\s+f\b/i.test(name)) return "Trompeta F";
@@ -453,6 +459,8 @@ export function normalizeInstrumentLabel(rawName) {
   if (/\bsnare\b|\btambor\b/i.test(name)) return "Perc Tambor";
   if (/\btriangulo\b|\btriángulo\b|\btriangle\b/i.test(name)) return "Perc Triángulo";
   if (/\btam[- ]?tam\b|\bgong\b/i.test(name)) return "Perc Gong";
+  if (/\bcastagnet/i.test(name) || /\bcasta[nñ]uelas?\b/i.test(name))
+    return "Perc Castañuelas";
   if (/\bcymbals?\b|\bplatillos?\b|\bpiatti\b/i.test(name)) return "Perc Platillo";
   if (/\btubular\s+bells\b|\bcampanas\b/i.test(name)) return "Perc Campanas";
   {

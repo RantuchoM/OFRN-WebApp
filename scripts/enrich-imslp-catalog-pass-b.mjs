@@ -76,6 +76,7 @@ async function imslpParse(pageTitle) {
   url.searchParams.set("redirects", "1");
   const res = await fetch(url, {
     headers: { "User-Agent": UA, Accept: "application/json" },
+    signal: AbortSignal.timeout(45000),
   });
   if (res.status === 429) {
     const err = new Error("IMSLP rate limit 429");
@@ -224,7 +225,13 @@ async function main() {
           parsed = await imslpParse(row.imslp_page_title);
           break;
         } catch (e) {
-          if ((e.code === 429 || /429|timeout|fetch/i.test(String(e))) && attempts < 5) {
+          if (
+            (e.code === 429 ||
+              e?.name === "TimeoutError" ||
+              e?.name === "AbortError" ||
+              /429|timeout|aborted|fetch/i.test(String(e?.message || e))) &&
+            attempts < 5
+          ) {
             const wait = delayMs * attempts * 3;
             console.warn(`[retry] ${row.imslp_page_title} (${attempts}) wait ${wait}ms`);
             await sleep(wait);
