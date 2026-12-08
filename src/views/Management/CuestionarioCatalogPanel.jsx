@@ -5,13 +5,18 @@ import {
   MAPA_DECISIONES_CATEGORIAS,
   mapaCategoriaLabel,
 } from "../../constants/gestionContrataciones";
+import { useConfirmDialog } from "../../hooks/useConfirmDialog";
 import {
   listCuestionarioPreguntas,
+  listCuestionarioCategorias,
   createCuestionarioPregunta,
+  createCuestionarioCategoria,
   updateCuestionarioPregunta,
   createCuestionarioOpcion,
   updateCuestionarioOpcion,
   deleteCuestionarioOpcion,
+  deleteCuestionarioPregunta,
+  deleteCuestionarioCategoria,
 } from "../../services/gestionContratacionesService";
 import MapaLogisticaGiraPanel from "./MapaLogisticaGiraPanel";
 
@@ -26,20 +31,28 @@ function slugCodigo(titulo) {
 }
 
 export default function CuestionarioCatalogPanel() {
+  const { confirm, dialog } = useConfirmDialog();
   const [loading, setLoading] = useState(true);
   const [preguntas, setPreguntas] = useState([]);
+  const [categorias, setCategorias] = useState(MAPA_DECISIONES_CATEGORIAS);
   const [vista, setVista] = useState("catalogo");
   const [filtroCat, setFiltroCat] = useState("artista");
   const [nuevaTitulo, setNuevaTitulo] = useState("");
   const [nuevaEnunciado, setNuevaEnunciado] = useState("");
   const [nuevaDias, setNuevaDias] = useState("");
   const [nuevaTipo, setNuevaTipo] = useState("decision");
+  const [nuevaCatEtiqueta, setNuevaCatEtiqueta] = useState("");
+  const [nuevaCatHint, setNuevaCatHint] = useState("");
 
   const reload = async () => {
     setLoading(true);
     try {
-      const rows = await listCuestionarioPreguntas({ includeInactivas: true });
+      const [rows, cats] = await Promise.all([
+        listCuestionarioPreguntas({ includeInactivas: true }),
+        listCuestionarioCategorias({ includeInactivas: true }),
+      ]);
       setPreguntas(rows || []);
+      setCategorias(cats?.length ? cats : MAPA_DECISIONES_CATEGORIAS);
     } catch (err) {
       toast.error(err?.message || "No se pudo cargar el catálogo");
     } finally {
@@ -50,6 +63,11 @@ export default function CuestionarioCatalogPanel() {
   useEffect(() => {
     reload();
   }, []);
+
+  const catsActivas = useMemo(
+    () => (categorias || []).filter((c) => c.activa !== false),
+    [categorias],
+  );
 
   const visibles = useMemo(
     () => (preguntas || []).filter((p) => p.categoria === filtroCat),
@@ -97,16 +115,14 @@ export default function CuestionarioCatalogPanel() {
       ) : (
         <>
           <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-xs text-slate-600">
-            Mapa de decisiones en 4 categorías:{" "}
-            <span className="font-bold">Artista / expediente</span> (link por
-            contratación) y logística de orquesta{" "}
-            <span className="font-bold">Transporte · Comida · Hotelería</span>{" "}
-            (seguimiento por gira: pedido enviado / recibido / confirmado +
-            proveedor).
+            Mapa de decisiones por categorías.{" "}
+            <span className="font-bold">Artista / expediente</span> es por
+            contratación; el resto es seguimiento por gira. Podés crear
+            categorías nuevas y eliminar preguntas/categorías con confirmación.
           </div>
 
-          <div className="flex flex-wrap gap-1.5">
-            {MAPA_DECISIONES_CATEGORIAS.map((c) => (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {catsActivas.map((c) => (
               <button
                 key={c.id}
                 type="button"
@@ -124,11 +140,84 @@ export default function CuestionarioCatalogPanel() {
                 {c.label}
               </button>
             ))}
+            {filtroCat !== "artista" && (
+              <button
+                type="button"
+                className="rounded-lg border border-rose-200 px-2.5 py-1.5 text-[11px] font-bold text-rose-700"
+                onClick={async () => {
+                  const cat = catsActivas.find((c) => c.id === filtroCat);
+                  const ok = await confirm({
+                    title: "Eliminar categoría",
+                    message: `¿Eliminar «${cat?.label || filtroCat}»? Se borran todas sus preguntas, respuestas e instancias de gira.`,
+                    confirmText: "Eliminar",
+                    destructive: true,
+                  });
+                  if (!ok) return;
+                  try {
+                    await deleteCuestionarioCategoria(filtroCat);
+                    toast.success("Categoría eliminada");
+                    setFiltroCat("artista");
+                    setNuevaTipo("decision");
+                    reload();
+                  } catch (err) {
+                    toast.error(err?.message || "No se pudo eliminar");
+                  }
+                }}
+              >
+                Eliminar categoría
+              </button>
+            )}
           </div>
 
           <div className="rounded-xl border border-dashed border-slate-300 bg-white p-3">
             <p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-slate-500">
-              Nueva pregunta · {mapaCategoriaLabel(filtroCat)}
+              Nueva categoría (gira)
+            </p>
+            <div className="mb-3 grid gap-2 sm:grid-cols-3">
+              <input
+                value={nuevaCatEtiqueta}
+                onChange={(e) => setNuevaCatEtiqueta(e.target.value)}
+                placeholder="Nombre (ej. Seguros)"
+                className="rounded-lg border border-slate-200 px-2.5 py-2 text-sm"
+              />
+              <input
+                value={nuevaCatHint}
+                onChange={(e) => setNuevaCatHint(e.target.value)}
+                placeholder="Descripción breve (opcional)"
+                className="rounded-lg border border-slate-200 px-2.5 py-2 text-sm"
+              />
+              <button
+                type="button"
+                className="inline-flex items-center justify-center gap-1 rounded-lg bg-teal-700 px-3 py-2 text-xs font-bold text-white"
+                onClick={async () => {
+                  const etiqueta = nuevaCatEtiqueta.trim();
+                  if (!etiqueta) {
+                    toast.error("Falta el nombre");
+                    return;
+                  }
+                  try {
+                    const created = await createCuestionarioCategoria({
+                      etiqueta,
+                      hint: nuevaCatHint.trim(),
+                    });
+                    setNuevaCatEtiqueta("");
+                    setNuevaCatHint("");
+                    toast.success("Categoría creada");
+                    await reload();
+                    const code = created?.codigo || slugCodigo(etiqueta);
+                    setFiltroCat(code);
+                    setNuevaTipo("hito");
+                  } catch (err) {
+                    toast.error(err?.message || "No se pudo crear");
+                  }
+                }}
+              >
+                <IconPlus size={14} />
+                Agregar categoría
+              </button>
+            </div>
+            <p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-slate-500">
+              Nueva pregunta · {mapaCategoriaLabel(filtroCat, catsActivas)}
             </p>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
               <input
@@ -224,21 +313,28 @@ export default function CuestionarioCatalogPanel() {
 
           <div className="space-y-3">
             {visibles.map((p) => (
-              <PreguntaCard key={p.id} pregunta={p} onChanged={reload} />
+              <PreguntaCard
+                key={p.id}
+                pregunta={p}
+                categorias={catsActivas}
+                onChanged={reload}
+                onConfirmDelete={confirm}
+              />
             ))}
             {!visibles.length && (
               <p className="py-6 text-center text-sm text-slate-400">
-                Sin ítems en {mapaCategoriaLabel(filtroCat)}.
+                Sin ítems en {mapaCategoriaLabel(filtroCat, catsActivas)}.
               </p>
             )}
           </div>
         </>
       )}
+      {dialog}
     </div>
   );
 }
 
-function PreguntaCard({ pregunta, onChanged }) {
+function PreguntaCard({ pregunta, categorias, onChanged, onConfirmDelete }) {
   const [titulo, setTitulo] = useState(pregunta.titulo || "");
   const [enunciado, setEnunciado] = useState(pregunta.enunciado || "");
   const [dias, setDias] = useState(
@@ -275,7 +371,7 @@ function PreguntaCard({ pregunta, onChanged }) {
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="rounded bg-teal-50 px-1.5 py-0.5 text-[10px] font-bold uppercase text-teal-800">
-              {mapaCategoriaLabel(pregunta.categoria)}
+              {mapaCategoriaLabel(pregunta.categoria, categorias)}
             </span>
             <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-slate-600">
               {pregunta.tipo || "decision"}
@@ -317,6 +413,28 @@ function PreguntaCard({ pregunta, onChanged }) {
             onClick={() => persistPregunta({ activa: !pregunta.activa })}
           >
             {pregunta.activa ? "Desactivar" : "Reactivar"}
+          </button>
+          <button
+            type="button"
+            className="rounded-lg border border-rose-200 px-2.5 py-1.5 text-[10px] font-bold text-rose-700"
+            onClick={async () => {
+              const ok = await onConfirmDelete({
+                title: "Eliminar pregunta",
+                message: `¿Eliminar «${pregunta.titulo}»? Se borran también sus opciones y respuestas.`,
+                confirmText: "Eliminar",
+                destructive: true,
+              });
+              if (!ok) return;
+              try {
+                await deleteCuestionarioPregunta(pregunta.id);
+                toast.success("Pregunta eliminada");
+                onChanged();
+              } catch (err) {
+                toast.error(err?.message || "No se pudo eliminar");
+              }
+            }}
+          >
+            Eliminar
           </button>
           {esDecision && (
             <label className="flex items-center gap-1 text-[10px] font-bold text-slate-600">

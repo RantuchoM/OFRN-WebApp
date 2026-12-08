@@ -66,7 +66,8 @@ Constantes: `FONDOS_MODALIDAD_EXTERNA`, `FONDOS_CAJA`, `isFondoModalidadExterna`
   - Aéreos (seed artista): artista (en cachet) \| orquesta aparte \| organización externa.
   - Público artista: HTML `public/contratacion-cuestionario.html?t=<token>` vía EF `gestion-cuestionario-public`.
   - RPCs: `gestion_cuestionario_public_get` / `_save` (filtran `categoria = artista`).
-  - Link único del mapa: `public/contratacion-plantilla.html?t=<token>` (acordeón de 4 categorías colapsadas; plantilla + seguimiento por gira) vía EF `gestion-cuestionario-plantilla`.
+  - Link único del mapa: `public/contratacion-plantilla.html?t=<token>` (acordeón colapsado; plantilla + seguimiento por gira) vía EF `gestion-cuestionario-plantilla`.
+  - Categorías dinámicas en `gestion_cuestionario_categorias` (crear/eliminar desde plantilla o Gestión; `artista` protegida). Preguntas también eliminables con confirmación.
   - Staff: tab **Mapa decisiones** → catálogo + **Seguimiento logística (gira)**; modal de contratación sigue con link/checklist artista.
 
 ## UI

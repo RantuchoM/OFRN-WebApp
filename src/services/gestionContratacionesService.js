@@ -425,6 +425,100 @@ export async function deletePago(id) {
 
 /* ---------- Cuestionario de contratación ---------- */
 
+export async function listCuestionarioCategorias({
+  includeInactivas = false,
+  ambito = null,
+} = {}) {
+  let q = supabase
+    .from("gestion_cuestionario_categorias")
+    .select("codigo, etiqueta, hint, orden, activa, ambito")
+    .order("orden", { ascending: true });
+  if (!includeInactivas) q = q.eq("activa", true);
+  if (ambito) q = q.eq("ambito", ambito);
+  const data = await throwIfError(await q, "listCuestionarioCategorias");
+  return (data || []).map((c) => ({
+    id: c.codigo,
+    codigo: c.codigo,
+    label: c.etiqueta,
+    etiqueta: c.etiqueta,
+    hint: c.hint || "",
+    orden: c.orden || 0,
+    activa: c.activa !== false,
+    ambito: c.ambito || "gira",
+  }));
+}
+
+export async function createCuestionarioCategoria({
+  etiqueta,
+  hint = "",
+  codigo = null,
+}) {
+  const slug = String(codigo || etiqueta || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_|_$/g, "")
+    .slice(0, 40);
+  if (!slug || slug === "artista") {
+    throw new Error("Código de categoría inválido");
+  }
+  const existing = await listCuestionarioCategorias({ includeInactivas: true });
+  const maxOrden = Math.max(0, ...existing.map((c) => Number(c.orden) || 0));
+  return throwIfError(
+    await supabase
+      .from("gestion_cuestionario_categorias")
+      .insert([
+        {
+          codigo: slug,
+          etiqueta: String(etiqueta || "").trim(),
+          hint: String(hint || "").trim() || null,
+          orden: maxOrden + 10,
+          ambito: "gira",
+          activa: true,
+        },
+      ])
+      .select()
+      .single(),
+    "createCuestionarioCategoria",
+  );
+}
+
+export async function deleteCuestionarioCategoria(codigo) {
+  const code = String(codigo || "").trim();
+  if (!code || code === "artista") {
+    throw new Error("Esta categoría no se puede eliminar");
+  }
+  await throwIfError(
+    await supabase
+      .from("gestion_cuestionario_preguntas")
+      .delete()
+      .eq("categoria", code),
+    "deleteCuestionarioCategoriaPreguntas",
+  );
+  await throwIfError(
+    await supabase
+      .from("gestion_cuestionario_instancias")
+      .delete()
+      .eq("categoria", code),
+    "deleteCuestionarioCategoriaInstancias",
+  );
+  return throwIfError(
+    await supabase
+      .from("gestion_cuestionario_categorias")
+      .delete()
+      .eq("codigo", code),
+    "deleteCuestionarioCategoria",
+  );
+}
+
+export async function deleteCuestionarioPregunta(id) {
+  return throwIfError(
+    await supabase.from("gestion_cuestionario_preguntas").delete().eq("id", id),
+    "deleteCuestionarioPregunta",
+  );
+}
+
 export async function listCuestionarioPreguntas({ includeInactivas = false } = {}) {
   let q = supabase
     .from("gestion_cuestionario_preguntas")
