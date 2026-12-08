@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Plantilla · decisiones de contratación</title>
+  <title>Mapa de decisiones</title>
   <style>
     :root {
       --bg: #f8fafc;
@@ -26,14 +26,9 @@
       min-height: 100vh;
       padding: 1.25rem 1rem 3rem;
     }
-    .wrap { max-width: 42rem; margin: 0 auto; }
-    header {
-      margin-bottom: 1.25rem;
-    }
-    header h1 {
-      margin: 0.15rem 0 0.35rem;
-      font-size: 1.35rem;
-    }
+    .wrap { max-width: 44rem; margin: 0 auto; }
+    header { margin-bottom: 1rem; }
+    header h1 { margin: 0.15rem 0 0.35rem; font-size: 1.35rem; }
     .eyebrow {
       margin: 0;
       font-size: 0.7rem;
@@ -48,9 +43,45 @@
       border: 1px solid var(--line);
       border-radius: 0.9rem;
       padding: 1rem 1.05rem;
-      margin-bottom: 0.85rem;
+      margin-bottom: 0.75rem;
     }
     .card.inactive { opacity: 0.55; }
+    .acc {
+      border: 1px solid var(--line);
+      border-radius: 0.9rem;
+      background: var(--card);
+      margin-bottom: 0.65rem;
+      overflow: hidden;
+    }
+    .acc > summary {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.9rem 1rem;
+      font-weight: 800;
+      user-select: none;
+    }
+    .acc > summary::-webkit-details-marker { display: none; }
+    .acc > summary::after {
+      content: "+";
+      font-size: 1.1rem;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .acc[open] > summary {
+      border-bottom: 1px solid var(--line);
+      background: var(--accent-soft);
+    }
+    .acc[open] > summary::after { content: "−"; color: var(--accent); }
+    .acc-body { padding: 0.85rem 1rem 1rem; }
+    .meta {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
     .row {
       display: flex;
       flex-wrap: wrap;
@@ -59,7 +90,7 @@
       justify-content: space-between;
       margin-bottom: 0.55rem;
     }
-    input[type="text"], input[type="number"], textarea {
+    input[type="text"], input[type="number"], input[type="date"], textarea, select {
       width: 100%;
       border: 1px solid var(--line);
       border-radius: 0.6rem;
@@ -67,11 +98,8 @@
       font: inherit;
       background: #fff;
     }
-    textarea { min-height: 2.6rem; resize: vertical; }
-    .title-input {
-      font-weight: 800;
-      font-size: 0.98rem;
-    }
+    textarea { min-height: 2.4rem; resize: vertical; }
+    .title-input { font-weight: 800; font-size: 0.98rem; }
     .label {
       display: block;
       font-size: 0.68rem;
@@ -93,7 +121,7 @@
       color: #94a3b8;
       background: #f8fafc;
     }
-    button, .btn {
+    button {
       border: 1px solid var(--line);
       background: #fff;
       border-radius: 0.55rem;
@@ -121,10 +149,43 @@
     }
     .dias input {
       width: 5rem;
-      background: var(--warn-bg);
-      border-color: #fde68a;
-      color: var(--warn);
+      background: #fff;
+      border-color: var(--line);
+      color: var(--text);
       font-weight: 800;
+    }
+    .dias.incomplete {
+      background: #fff7ed;
+      border-radius: 0.65rem;
+      padding: 0.55rem 0.65rem;
+      border: 1px solid #fdba74;
+      margin-top: 0.75rem;
+    }
+    .dias.incomplete input {
+      background: #ffedd5;
+      border-color: #fb923c;
+      color: #c2410c;
+      box-shadow: 0 0 0 2px rgba(251, 146, 60, 0.25);
+    }
+    .incomplete-tag {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 800;
+      color: #c2410c;
+      background: #ffedd5;
+      border: 1px solid #fdba74;
+      border-radius: 0.4rem;
+      padding: 0.12rem 0.45rem;
+    }
+    .plazo {
+      display: inline-block;
+      margin-top: 0.35rem;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--warn);
+      background: var(--warn-bg);
+      border-radius: 0.4rem;
+      padding: 0.15rem 0.45rem;
     }
     .toast {
       position: fixed;
@@ -157,21 +218,72 @@
       padding: 1rem;
       font-weight: 700;
     }
-    .add-box {
-      display: flex;
-      gap: 0.4rem;
-      margin-top: 0.45rem;
-    }
+    .add-box { display: flex; gap: 0.4rem; margin-top: 0.45rem; }
     .add-box input { flex: 1; }
     .new-q {
       border-style: dashed;
       background: var(--accent-soft);
+      margin-top: 0.75rem;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 0.65rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      background: #f0fdfa;
+      color: #0f766e;
+      border-radius: 0.35rem;
+      padding: 0.15rem 0.4rem;
+      margin-right: 0.35rem;
+    }
+    .hito {
+      border: 1px solid var(--line);
+      border-radius: 0.7rem;
+      padding: 0.7rem 0.75rem;
+      margin-bottom: 0.55rem;
+      background: #f8fafc;
+    }
+    .hito label.check {
+      display: flex;
+      gap: 0.5rem;
+      align-items: flex-start;
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+    .grid2 {
+      display: grid;
+      gap: 0.45rem;
+      margin-top: 0.45rem;
+    }
+    @media (min-width: 560px) {
+      .grid2 { grid-template-columns: 1fr 1fr; }
+    }
+    .art-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.55rem 0;
+      border-bottom: 1px solid var(--line);
+      font-size: 0.88rem;
+    }
+    .art-row:last-child { border-bottom: 0; }
+    a.link { color: var(--accent); font-weight: 700; word-break: break-all; }
+    .sub {
+      margin: 1rem 0 0.4rem;
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
     }
   </style>
 </head>
 <body>
   <div class="wrap" id="app">
-    <div class="center">Cargando plantilla…</div>
+    <div class="center">Cargando mapa…</div>
   </div>
   <div class="toast" id="toast"></div>
 
@@ -181,8 +293,36 @@
     const params = new URLSearchParams(location.search);
     const token = params.get("t") || params.get("token") || "";
     const app = document.getElementById("app");
+
+    const CATS = [
+      {
+        id: "artista",
+        label: "Artista / expediente",
+        hint: "Decisiones por contratación (link público por artista).",
+      },
+      {
+        id: "transporte",
+        label: "Transporte",
+        hint: "Pedido y confirmación del transporte de la orquesta.",
+      },
+      {
+        id: "comida",
+        label: "Comida",
+        hint: "Pedido y confirmación de comidas de la orquesta.",
+      },
+      {
+        id: "hoteleria",
+        label: "Hotelería",
+        hint: "Pedido y confirmación de hotelería de la orquesta.",
+      },
+    ];
+
     let preguntas = [];
     let editor = "";
+    let openCat = ""; // ninguna abierta al inicio
+    let giras = [];
+    let idGira = "";
+    let mapa = null;
 
     async function api(body) {
       const res = await fetch(API, {
@@ -213,16 +353,62 @@
         .replace(/"/g, "&quot;");
     }
 
+    function fechaLimite(fechaRef, diasAntes) {
+      if (!fechaRef) return null;
+      const d = new Date(`${String(fechaRef).slice(0, 10)}T12:00:00`);
+      if (Number.isNaN(d.getTime())) return null;
+      d.setDate(d.getDate() - (Number(diasAntes) || 0));
+      return d.toISOString().slice(0, 10);
+    }
+
+    function giraLabel(g) {
+      if (!g) return "—";
+      return (
+        g.nomenclador ||
+        g.nombre_gira ||
+        [g.mes_letra, g.zona].filter(Boolean).join(" · ") ||
+        `Gira #${g.id}`
+      );
+    }
+
+    function todayISO() {
+      return new Date().toISOString().slice(0, 10);
+    }
+
+    function countActivas(catId) {
+      return preguntas.filter(
+        (p) => (p.categoria || "artista") === catId && p.activa !== false,
+      ).length;
+    }
+
+    function countIncompletos(catId) {
+      return preguntas.filter(
+        (p) =>
+          (p.categoria || "artista") === catId &&
+          p.activa !== false &&
+          p.dias_antes == null,
+      ).length;
+    }
+
     async function load() {
       if (!token) {
         app.innerHTML = `<div class="err">Falta el token en el link (?t=…).</div>`;
         return;
       }
       try {
-        const data = await api({ action: "list" });
-        preguntas = data.preguntas || [];
-        editor = data.editor || "";
-        render();
+        const [listData, girasData] = await Promise.all([
+          api({ action: "list" }),
+          api({ action: "list_giras" }),
+        ]);
+        preguntas = listData.preguntas || [];
+        editor = listData.editor || "";
+        giras = girasData.giras || [];
+        if (!idGira && giras[0]?.id) idGira = String(giras[0].id);
+        if (idGira) await loadMapa();
+        else {
+          mapa = null;
+          render();
+        }
       } catch (err) {
         app.innerHTML = `<div class="err">${escapeHtml(
           err.message === "unauthorized"
@@ -232,52 +418,233 @@
       }
     }
 
+    async function loadMapa() {
+      if (!idGira) {
+        mapa = null;
+        render();
+        return;
+      }
+      try {
+        mapa = await api({ action: "get_mapa_gira", id_gira: Number(idGira) });
+      } catch (err) {
+        toast(err.message || "No se pudo cargar la gira");
+        mapa = null;
+      }
+      render();
+    }
+
     function render() {
+      const gira = mapa?.gira || giras.find((g) => String(g.id) === String(idGira));
       app.innerHTML = `
         <header>
-          <p class="eyebrow">Plantilla de contratación</p>
-          <h1>Preguntas y opciones</h1>
+          <p class="eyebrow">Mapa de decisiones</p>
+          <h1>Plantilla y seguimiento</h1>
           <p class="muted">
-            Editá y listo: los cambios quedan guardados al salir de cada campo.
+            Un solo link para las cuatro categorías. Abrí de a una.
+            Cada ítem tiene <strong>días antes</strong> de la gira.
             ${editor ? `Acceso: ${escapeHtml(editor)}.` : ""}
           </p>
         </header>
 
-        ${preguntas.map(preguntaCard).join("")}
+        <section class="card">
+          <label class="label" style="margin-top:0">Gira (seguimiento)</label>
+          <select id="gira-select">
+            ${
+              giras.length
+                ? giras
+                    .map(
+                      (g) => `
+                <option value="${g.id}" ${
+                        String(g.id) === String(idGira) ? "selected" : ""
+                      }>
+                  ${escapeHtml(giraLabel(g))}${
+                        g.fecha_desde
+                          ? ` · ${String(g.fecha_desde).slice(0, 10)}`
+                          : ""
+                      }
+                </option>`,
+                    )
+                    .join("")
+                : `<option value="">Sin giras elegibles</option>`
+            }
+          </select>
+          ${
+            gira?.fecha_desde
+              ? `<p class="muted" style="margin:0.45rem 0 0;font-size:0.8rem">
+                  Inicio de gira: <strong>${escapeHtml(
+                    String(gira.fecha_desde).slice(0, 10),
+                  )}</strong>
+                </p>`
+              : ""
+          }
+        </section>
 
+        ${CATS.map((c) => accordionCat(c)).join("")}
+      `;
+
+      const sel = document.getElementById("gira-select");
+      if (sel) {
+        sel.onchange = async () => {
+          idGira = sel.value;
+          app.querySelector(".center") || null;
+          await loadMapa();
+        };
+      }
+
+      document.querySelectorAll("details.acc").forEach((el) => {
+        el.addEventListener("toggle", () => {
+          if (el.open) {
+            openCat = el.dataset.cat;
+            document.querySelectorAll("details.acc").forEach((other) => {
+              if (other !== el) other.open = false;
+            });
+            bindCatBody(el.dataset.cat);
+          } else if (openCat === el.dataset.cat) {
+            openCat = "";
+          }
+        });
+      });
+
+      if (openCat) {
+        const openEl = document.querySelector(
+          `details.acc[data-cat="${openCat}"]`,
+        );
+        if (openEl) {
+          openEl.open = true;
+          bindCatBody(openCat);
+        }
+      }
+    }
+
+    function accordionCat(c) {
+      const n = countActivas(c.id);
+      const incompletos = countIncompletos(c.id);
+      const open = openCat === c.id;
+      return `
+        <details class="acc" data-cat="${c.id}" ${open ? "open" : ""}>
+          <summary>
+            <span>
+              ${escapeHtml(c.label)}
+              <span class="meta"> · ${n} ítem${n === 1 ? "" : "s"}</span>
+              ${
+                incompletos
+                  ? ` <span class="incomplete-tag">${incompletos} sin plazo</span>`
+                  : ""
+              }
+            </span>
+          </summary>
+          <div class="acc-body" id="body-${c.id}">
+            <p class="muted" style="margin:0 0 0.75rem;font-size:0.85rem">${escapeHtml(
+              c.hint,
+            )}</p>
+            ${open ? catBody(c.id) : `<p class="muted">…</p>`}
+          </div>
+        </details>
+      `;
+    }
+
+    function bindCatBody(catId) {
+      const body = document.getElementById(`body-${catId}`);
+      if (!body) return;
+      const cat = CATS.find((c) => c.id === catId);
+      body.innerHTML = `
+        <p class="muted" style="margin:0 0 0.75rem;font-size:0.85rem">${escapeHtml(
+          cat?.hint || "",
+        )}</p>
+        ${catBody(catId)}
+      `;
+      const addBtn = document.getElementById(`nq-add-${catId}`);
+      if (addBtn) {
+        addBtn.onclick = async () => {
+          const titulo = document
+            .getElementById(`nq-titulo-${catId}`)
+            .value.trim();
+          const enunciado =
+            document.getElementById(`nq-enunciado-${catId}`).value.trim() ||
+            titulo;
+          const diasRaw = document.getElementById(`nq-dias-${catId}`).value;
+          const diasNum = Number(diasRaw);
+          const dias_antes =
+            diasRaw === "" || !Number.isFinite(diasNum) ? null : diasNum;
+          const tipoEl = document.getElementById(`nq-tipo-${catId}`);
+          const tipo =
+            catId === "artista" ? "decision" : tipoEl?.value || "hito";
+          if (!titulo) return toast("Falta el título");
+          try {
+            await api({
+              action: "create_pregunta",
+              titulo,
+              enunciado,
+              dias_antes,
+              categoria: catId,
+              tipo,
+            });
+            toast("Agregado");
+            const data = await api({ action: "list" });
+            preguntas = data.preguntas || [];
+            if (idGira) await loadMapa();
+            else render();
+          } catch (err) {
+            toast(err.message || "Error");
+          }
+        };
+      }
+    }
+
+    function catBody(catId) {
+      const visibles = preguntas.filter(
+        (p) => (p.categoria || "artista") === catId,
+      );
+      const plantilla = `
+        <p class="sub">Plantilla (preguntas y plazos)</p>
+        ${
+          visibles.map((p) => preguntaCard(p, catId)).join("") ||
+          `<p class="muted">Sin ítems todavía.</p>`
+        }
+        ${nuevaPreguntaBox(catId)}
+      `;
+
+      if (catId === "artista") {
+        return `${plantilla}${artistasBlock()}`;
+      }
+      return `${plantilla}${logisticaBlock(catId)}`;
+    }
+
+    function nuevaPreguntaBox(catId) {
+      return `
         <section class="card new-q">
-          <p class="label" style="margin-top:0">Nueva pregunta</p>
-          <input id="nq-titulo" type="text" placeholder="Título (ej. Aéreos)" />
-          <input id="nq-enunciado" type="text" placeholder="Enunciado / pregunta" style="margin-top:0.35rem" />
-          <div class="dias" style="border:0;padding-top:0.5rem;margin-top:0.5rem">
-            <span class="muted" style="font-size:0.8rem;font-weight:700">Días antes</span>
-            <input id="nq-dias" type="number" min="0" value="30" />
-            <button class="primary" type="button" id="nq-add">Agregar</button>
+          <p class="label" style="margin-top:0">Nuevo ítem</p>
+          <input id="nq-titulo-${catId}" type="text" placeholder="Título" />
+          <input id="nq-enunciado-${catId}" type="text" placeholder="Enunciado"
+            style="margin-top:0.35rem" />
+          ${
+            catId === "artista"
+              ? ""
+              : `<select id="nq-tipo-${catId}" style="margin-top:0.35rem">
+                  <option value="hito">Hito (check + fecha + nota)</option>
+                  <option value="proveedor">Proveedor</option>
+                </select>`
+          }
+          <div class="dias incomplete" style="border-top:0">
+            <span style="font-size:0.8rem;font-weight:800;color:#c2410c">
+              Días antes de la gira
+            </span>
+            <input id="nq-dias-${catId}" type="number" min="0" value="" placeholder="Obligatorio" />
+            <button class="primary" type="button" id="nq-add-${catId}">Agregar</button>
           </div>
         </section>
       `;
-
-      document.getElementById("nq-add").onclick = async () => {
-        const titulo = document.getElementById("nq-titulo").value.trim();
-        const enunciado =
-          document.getElementById("nq-enunciado").value.trim() || titulo;
-        const dias_antes = Number(document.getElementById("nq-dias").value);
-        if (!titulo) return toast("Falta el título");
-        try {
-          await api({ action: "create_pregunta", titulo, enunciado, dias_antes });
-          toast("Pregunta agregada");
-          await load();
-        } catch (err) {
-          toast(err.message || "Error");
-        }
-      };
     }
 
-    function preguntaCard(p) {
+    function preguntaCard(p, catId) {
+      const tipo = p.tipo || "decision";
+      const esDecision = tipo === "decision";
+      const fechaRef = mapa?.gira?.fecha_desde;
+      const lim = fechaLimite(fechaRef, p.dias_antes);
       const opts = (p.opciones || [])
         .map(
           (o) => `
-          <div class="opt ${o.activa ? "" : "hidden"}" data-opcion="${o.id}">
+          <div class="opt ${o.activa ? "" : "hidden"}">
             <input type="text" value="${escapeHtml(o.etiqueta)}"
               onblur="saveOpcion(${o.id}, this.value)" />
             <button type="button" class="ghost"
@@ -289,33 +656,195 @@
         )
         .join("");
 
+      const cuerpo = esDecision
+        ? `
+          <p class="label">Opciones</p>
+          <div class="opts">${
+            opts ||
+            '<p class="muted">Sin opciones fijas (usa texto libre).</p>'
+          }</div>
+          <div class="add-box">
+            <input id="add-${p.id}" type="text" placeholder="Nueva opción…" />
+            <button type="button" class="primary" onclick="addOpcion(${p.id})">+ Opción</button>
+          </div>`
+        : `<p class="muted" style="margin:0.45rem 0 0;font-size:0.84rem">
+            ${
+              tipo === "proveedor"
+                ? "Texto de proveedor + plazo abajo."
+                : "Hito: check, fecha y nota en el seguimiento de la gira."
+            }
+          </p>`;
+
       return `
-        <section class="card ${p.activa ? "" : "inactive"}" data-pregunta="${p.id}">
+        <section class="card ${p.activa ? "" : "inactive"}">
           <div class="row">
-            <input class="title-input" type="text" value="${escapeHtml(p.titulo)}"
-              onblur="savePregunta(${p.id}, { titulo: this.value })" style="flex:1;min-width:12rem" />
+            <div style="flex:1;min-width:12rem">
+              <span class="badge">${escapeHtml(tipo)}</span>
+              <input class="title-input" type="text" value="${escapeHtml(p.titulo)}"
+                onblur="savePregunta(${p.id}, { titulo: this.value })"
+                style="width:100%;margin-top:0.25rem" />
+            </div>
             <button type="button" class="ghost"
               onclick="savePregunta(${p.id}, { activa: ${p.activa ? "false" : "true"} })">
               ${p.activa ? "Desactivar" : "Reactivar"}
             </button>
           </div>
-          <textarea onblur="savePregunta(${p.id}, { enunciado: this.value })">${escapeHtml(p.enunciado)}</textarea>
-
-          <p class="label">Opciones</p>
-          <div class="opts">${opts || '<p class="muted">Sin opciones fijas (usa texto libre).</p>'}</div>
-          <div class="add-box">
-            <input id="add-${p.id}" type="text" placeholder="Nueva opción…" />
-            <button type="button" class="primary" onclick="addOpcion(${p.id})">+ Opción</button>
-          </div>
-
-          <div class="dias">
-            <span class="muted" style="font-size:0.8rem;font-weight:700">
-              Días antes <span style="font-weight:500">(plazo máximo previos al inicio de gira)</span>
+          <textarea onblur="savePregunta(${p.id}, { enunciado: this.value })">${escapeHtml(
+            p.enunciado,
+          )}</textarea>
+          ${cuerpo}
+          <div class="dias${p.dias_antes == null ? " incomplete" : ""}">
+            <span style="font-size:0.8rem;font-weight:800;color:${
+              p.dias_antes == null ? "#c2410c" : "var(--muted)"
+            }">
+              Días antes de la gira
             </span>
-            <input type="number" min="0" value="${Number(p.dias_antes) || 0}"
-              onblur="savePregunta(${p.id}, { dias_antes: Number(this.value) || 0 })" />
+            <input type="number" min="0" value="${
+              p.dias_antes == null ? "" : Number(p.dias_antes)
+            }" placeholder="Obligatorio"
+              onblur="savePregunta(${p.id}, { dias_antes: this.value === '' ? null : Number(this.value) })" />
+            ${
+              lim
+                ? `<span class="plazo">Límite ${escapeHtml(lim)}</span>`
+                : `<span class="incomplete-tag">Incompleto</span>`
+            }
           </div>
         </section>
+      `;
+    }
+
+    function logisticaBlock(catId) {
+      if (!idGira || !mapa?.logistica?.[catId]) {
+        return `<p class="sub">Seguimiento</p><p class="muted">Elegí una gira arriba para marcar hitos.</p>`;
+      }
+      const block = mapa.logistica[catId];
+      const fechaRef = block.instancia?.fecha_referencia || mapa.gira?.fecha_desde;
+      const items = (block.preguntas || []).filter((p) => p.activa !== false);
+      return `
+        <p class="sub">Seguimiento de esta gira</p>
+        ${items
+          .map((p) => {
+            const r = block.respuestas?.[String(p.id)] || {};
+            const lim = fechaLimite(fechaRef, p.dias_antes);
+            if (p.tipo === "proveedor") {
+              return `
+                <div class="hito">
+                  <p style="margin:0;font-weight:800">${escapeHtml(p.titulo)}</p>
+                  <input type="text" style="margin-top:0.4rem"
+                    value="${escapeHtml(r.texto || "")}"
+                    placeholder="Nombre del proveedor"
+                    onblur="saveLogistica(${block.instancia.id}, ${p.id}, { texto: this.value })" />
+                  ${
+                    lim
+                      ? `<span class="plazo">Δ ${Number(p.dias_antes)}d · límite ${escapeHtml(
+                          lim,
+                        )}</span>`
+                      : `<span class="incomplete-tag">Plazo incompleto</span>`
+                  }
+                </div>`;
+            }
+            return `
+              <div class="hito">
+                <label class="check">
+                  <input type="checkbox" ${r.hecho ? "checked" : ""}
+                    onchange="saveLogistica(${block.instancia.id}, ${p.id}, {
+                      hecho: this.checked,
+                      fecha: this.checked ? (${JSON.stringify(
+                        r.fecha ? String(r.fecha).slice(0, 10) : "",
+                      )} || '${todayISO()}') : ${JSON.stringify(
+                        r.fecha ? String(r.fecha).slice(0, 10) : null,
+                      )}
+                    })" />
+                  <span>${escapeHtml(p.titulo)}</span>
+                </label>
+                <p class="muted" style="margin:0.25rem 0 0;font-size:0.8rem;padding-left:1.5rem">
+                  ${escapeHtml(p.enunciado || "")}
+                </p>
+                <div class="grid2" style="padding-left:1.5rem">
+                  <label class="label">Fecha
+                    <input type="date" value="${
+                      r.fecha ? String(r.fecha).slice(0, 10) : ""
+                    }"
+                      onchange="saveLogistica(${block.instancia.id}, ${p.id}, {
+                        fecha: this.value || null,
+                        hecho: ${r.hecho ? "true" : "false"} || !!this.value
+                      })" />
+                  </label>
+                  <label class="label">Nota
+                    <input type="text" value="${escapeHtml(r.nota || "")}"
+                      placeholder="Opcional"
+                      onblur="saveLogistica(${block.instancia.id}, ${p.id}, { nota: this.value })" />
+                  </label>
+                </div>
+                ${
+                  lim
+                    ? `<span class="plazo" style="margin-left:1.5rem">Δ ${Number(
+                        p.dias_antes,
+                      )}d · límite ${escapeHtml(lim)}</span>`
+                    : `<span class="incomplete-tag" style="margin-left:1.5rem">Plazo incompleto</span>`
+                }
+              </div>`;
+          })
+          .join("")}
+      `;
+    }
+
+    function artistasBlock() {
+      if (!idGira || !mapa) {
+        return `<p class="sub">Artistas de la gira</p><p class="muted">Elegí una gira para ver/generar links.</p>`;
+      }
+      const total = mapa.preguntas_artista_total || 0;
+      const arts = mapa.artistas || [];
+      return `
+        <p class="sub">Artistas / expedientes de la gira</p>
+        ${
+          arts.length
+            ? arts
+                .map((a) => {
+                  const url = a.instancia?.token
+                    ? `${location.origin}/contratacion-cuestionario.html?t=${encodeURIComponent(
+                        a.instancia.token,
+                      )}`
+                    : null;
+                  return `
+                    <div class="art-row">
+                      <div>
+                        <strong>${escapeHtml(a.nombre)}</strong>
+                        ${
+                          a.funcion
+                            ? `<span class="muted"> · ${escapeHtml(
+                                a.funcion,
+                              )}</span>`
+                            : ""
+                        }
+                        <div class="muted" style="font-size:0.75rem">
+                          ${
+                            a.instancia
+                              ? `${a.respondidas || 0}/${total} · ${escapeHtml(
+                                  a.instancia.estado || "abierto",
+                                )}`
+                              : "Sin link todavía"
+                          }
+                        </div>
+                        ${
+                          url
+                            ? `<a class="link" href="${escapeHtml(
+                                url,
+                              )}" target="_blank" rel="noreferrer">${escapeHtml(
+                                url,
+                              )}</a>`
+                            : ""
+                        }
+                      </div>
+                      <button type="button" class="primary"
+                        onclick="ensureArtista(${a.id_contratacion})">
+                        ${a.instancia ? "Copiar link" : "Generar link"}
+                      </button>
+                    </div>`;
+                })
+                .join("")
+            : `<p class="muted">No hay contrataciones en esta gira.</p>`
+        }
       `;
     }
 
@@ -325,11 +854,10 @@
         if (patch.enunciado != null && !String(patch.enunciado).trim()) return;
         await api({ action: "update_pregunta", id, ...patch });
         toast("Guardado");
-        if (patch.activa != null) await load();
-        else {
-          const p = preguntas.find((x) => x.id === id);
-          if (p) Object.assign(p, patch);
-        }
+        const data = await api({ action: "list" });
+        preguntas = data.preguntas || [];
+        if (patch.dias_antes != null && idGira) await loadMapa();
+        else render();
       } catch (err) {
         toast(err.message || "Error");
       }
@@ -350,7 +878,9 @@
       try {
         await api({ action: "update_opcion", id, activa: !!activa });
         toast(activa ? "Opción visible" : "Opción oculta");
-        await load();
+        const data = await api({ action: "list" });
+        preguntas = data.preguntas || [];
+        render();
       } catch (err) {
         toast(err.message || "Error");
       }
@@ -361,7 +891,9 @@
       try {
         await api({ action: "delete_opcion", id });
         toast("Eliminada");
-        await load();
+        const data = await api({ action: "list" });
+        preguntas = data.preguntas || [];
+        render();
       } catch (err) {
         toast(err.message || "Error");
       }
@@ -378,7 +910,51 @@
           etiqueta,
         });
         toast("Opción agregada");
-        await load();
+        const data = await api({ action: "list" });
+        preguntas = data.preguntas || [];
+        render();
+      } catch (err) {
+        toast(err.message || "Error");
+      }
+    }
+
+    async function saveLogistica(idInstancia, idPregunta, patch) {
+      try {
+        const body = { ...patch };
+        if ("texto" in body) body.texto = String(body.texto || "").trim();
+        if ("nota" in body) body.nota = String(body.nota || "").trim();
+        await api({
+          action: "save_logistica",
+          id_instancia: idInstancia,
+          id_pregunta: idPregunta,
+          ...body,
+        });
+        toast("Guardado");
+        await loadMapa();
+      } catch (err) {
+        toast(err.message || "Error");
+      }
+    }
+
+    async function ensureArtista(idContratacion) {
+      try {
+        const data = await api({
+          action: "ensure_artista_link",
+          id_contratacion: idContratacion,
+          id_gira: Number(idGira),
+        });
+        const t = data.instancia?.token;
+        if (!t) throw new Error("Sin token");
+        const url = `${location.origin}/contratacion-cuestionario.html?t=${encodeURIComponent(
+          t,
+        )}`;
+        try {
+          await navigator.clipboard.writeText(url);
+          toast("Link copiado");
+        } catch {
+          prompt("Copiá el link:", url);
+        }
+        await loadMapa();
       } catch (err) {
         toast(err.message || "Error");
       }
@@ -389,6 +965,8 @@
     window.toggleOpcion = toggleOpcion;
     window.borrarOpcion = borrarOpcion;
     window.addOpcion = addOpcion;
+    window.saveLogistica = saveLogistica;
+    window.ensureArtista = ensureArtista;
 
     load();
   </script>

@@ -135,3 +135,41 @@ export function isComisionBelowThreshold(montoComision, montoBrutoFacturar) {
   if (!(bruto > 0) || !Number.isFinite(comision)) return false;
   return comision < bruto * GESTION_COMISION_RATIO - 0.005;
 }
+
+/**
+ * Categorías del mapa de decisiones.
+ * `artista` = por contratación/expediente; el resto = logística de la orquesta por gira.
+ */
+export const MAPA_DECISIONES_CATEGORIAS = [
+  {
+    id: "artista",
+    label: "Artista / expediente",
+    hint: "Decisiones por artista invitado (link público por contratación).",
+  },
+  {
+    id: "transporte",
+    label: "Transporte",
+    hint: "Pedido y confirmación del transporte de la orquesta para la gira.",
+  },
+  {
+    id: "comida",
+    label: "Comida",
+    hint: "Pedido y confirmación de comidas de la orquesta para la gira.",
+  },
+  {
+    id: "hoteleria",
+    label: "Hotelería",
+    hint: "Pedido y confirmación de hotelería de la orquesta para la gira.",
+  },
+];
+
+export const MAPA_LOGISTICA_CATEGORIAS = MAPA_DECISIONES_CATEGORIAS.filter(
+  (c) => c.id !== "artista",
+);
+
+export function mapaCategoriaLabel(id) {
+  return (
+    MAPA_DECISIONES_CATEGORIAS.find((c) => c.id === id)?.label ||
+    String(id || "")
+  );
+}

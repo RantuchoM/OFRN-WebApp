@@ -8,6 +8,9 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+const GIRA_MIN_DATE = "2026-11-05";
+const LOGISTICA = ["transporte", "comida", "hoteleria"] as const;
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -47,7 +50,7 @@ Deno.serve(async (req) => {
       const { data: preguntas, error } = await supabase
         .from("gestion_cuestionario_preguntas")
         .select(
-          "id, codigo, titulo, enunciado, orden, dias_antes, activa, permite_texto, opciones:gestion_cuestionario_opciones(id, etiqueta, orden, activa)",
+          "id, codigo, titulo, enunciado, orden, dias_antes, activa, permite_texto, categoria, tipo, opciones:gestion_cuestionario_opciones(id, etiqueta, orden, activa)",
         )
         .order("orden", { ascending: true });
       if (error) throw error;
@@ -60,16 +63,270 @@ Deno.serve(async (req) => {
       return json({ ok: true, editor: tok.nombre, preguntas: rows });
     }
 
+    if (action === "list_giras") {
+      const { data, error } = await supabase
+        .from("programas")
+        .select(
+          "id, nomenclador, fecha_desde, fecha_hasta, mes_letra, zona, nombre_gira, tipo",
+        )
+        .gte("fecha_desde", GIRA_MIN_DATE)
+        .order("fecha_desde", { ascending: true });
+      if (error) throw error;
+      const giras = [...(data || [])].sort((a, b) =>
+        String(b.fecha_desde || "").localeCompare(String(a.fecha_desde || "")),
+      );
+      return json({ ok: true, giras });
+    }
+
+    if (action === "get_mapa_gira") {
+      const idGira = Number(body?.id_gira);
+      if (!idGira) return json({ ok: false, error: "id_gira_required" }, 400);
+
+      const { data: gira, error: giraErr } = await supabase
+        .from("programas")
+        .select(
+          "id, nomenclador, fecha_desde, fecha_hasta, mes_letra, zona, nombre_gira, tipo",
+        )
+        .eq("id", idGira)
+        .maybeSingle();
+      if (giraErr) throw giraErr;
+      if (!gira) return json({ ok: false, error: "gira_not_found" }, 404);
+
+      const fechaRef = String(gira.fecha_desde || "").slice(0, 10);
+      if (!fechaRef) {
+        return json({ ok: false, error: "gira_sin_fecha" }, 400);
+      }
+
+      const { data: preguntas, error: pregErr } = await supabase
+        .from("gestion_cuestionario_preguntas")
+        .select(
+          "id, codigo, titulo, enunciado, orden, dias_antes, activa, permite_texto, categoria, tipo",
+        )
+        .eq("activa", true)
+        .in("categoria", [...LOGISTICA])
+        .order("orden", { ascending: true });
+      if (pregErr) throw pregErr;
+
+      const logistica: Record<string, unknown> = {};
+      for (const cat of LOGISTICA) {
+        const inst = await ensureInstanciaGira(supabase, idGira, cat, fechaRef);
+        const { data: resps, error: rErr } = await supabase
+          .from("gestion_cuestionario_respuestas")
+          .select("id, id_pregunta, hecho, fecha, nota, texto, respondido_at")
+          .eq("id_instancia", inst.id);
+        if (rErr) throw rErr;
+        const byPregunta: Record<string, unknown> = {};
+        for (const r of resps || []) {
+          byPregunta[String(r.id_pregunta)] = r;
+        }
+        logistica[cat] = {
+          instancia: { id: inst.id, categoria: cat, fecha_referencia: fechaRef },
+          preguntas: (preguntas || []).filter((p) => p.categoria === cat),
+          respuestas: byPregunta,
+        };
+      }
+
+      const { data: contrataciones, error: cErr } = await supabase
+        .from("gestion_contrataciones")
+        .select(
+          `id,
+          id_expediente,
+          giras_integrantes!inner(
+            id, id_gira, funcion, rol,
+            integrantes!giras_integrantes_id_integrante_fkey(id, apellido, nombre)
+          )`,
+        )
+        .eq("giras_integrantes.id_gira", idGira);
+      if (cErr) throw cErr;
+
+      const artistas = [];
+      for (const c of contrataciones || []) {
+        const gi = c.giras_integrantes as {
+          funcion?: string;
+          rol?: string;
+          integrantes?: { apellido?: string; nombre?: string };
+        } | null;
+        const art = gi?.integrantes;
+        const nombre = [art?.apellido, art?.nombre].filter(Boolean).join(" ").trim() ||
+          `Contratación #${c.id}`;
+        const { data: inst } = await supabase
+          .from("gestion_cuestionario_instancias")
+          .select("id, token, estado, respondido_at, fecha_referencia")
+          .eq("id_contratacion", c.id)
+          .eq("categoria", "artista")
+          .maybeSingle();
+        let respondidas = 0;
+        if (inst?.id) {
+          const { count } = await supabase
+            .from("gestion_cuestionario_respuestas")
+            .select("id", { count: "exact", head: true })
+            .eq("id_instancia", inst.id);
+          respondidas = count || 0;
+        }
+        artistas.push({
+          id_contratacion: c.id,
+          id_expediente: c.id_expediente,
+          nombre,
+          funcion: gi?.funcion || gi?.rol || null,
+          instancia: inst || null,
+          respondidas,
+        });
+      }
+
+      return json({
+        ok: true,
+        gira,
+        logistica,
+        artistas,
+        preguntas_artista_total: await countPreguntasArtista(supabase),
+      });
+    }
+
+    if (action === "ensure_artista_link") {
+      const idContratacion = Number(body?.id_contratacion);
+      const idGira = Number(body?.id_gira);
+      if (!idContratacion) {
+        return json({ ok: false, error: "id_contratacion_required" }, 400);
+      }
+      let fechaRef = String(body?.fecha_referencia || "").slice(0, 10);
+      if (!fechaRef && idGira) {
+        const { data: gira } = await supabase
+          .from("programas")
+          .select("fecha_desde")
+          .eq("id", idGira)
+          .maybeSingle();
+        fechaRef = String(gira?.fecha_desde || "").slice(0, 10);
+      }
+      if (!fechaRef) {
+        return json({ ok: false, error: "fecha_referencia_required" }, 400);
+      }
+
+      const { data: existing } = await supabase
+        .from("gestion_cuestionario_instancias")
+        .select("*")
+        .eq("id_contratacion", idContratacion)
+        .eq("categoria", "artista")
+        .maybeSingle();
+
+      if (existing) {
+        if (
+          String(existing.fecha_referencia).slice(0, 10) !== fechaRef
+        ) {
+          const { data, error } = await supabase
+            .from("gestion_cuestionario_instancias")
+            .update({
+              fecha_referencia: fechaRef,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", existing.id)
+            .select()
+            .single();
+          if (error) throw error;
+          return json({ ok: true, instancia: data });
+        }
+        return json({ ok: true, instancia: existing });
+      }
+
+      const { data, error } = await supabase
+        .from("gestion_cuestionario_instancias")
+        .insert([
+          {
+            id_contratacion: idContratacion,
+            categoria: "artista",
+            fecha_referencia: fechaRef,
+          },
+        ])
+        .select()
+        .single();
+      if (error) throw error;
+      return json({ ok: true, instancia: data });
+    }
+
+    if (action === "save_logistica") {
+      const idInstancia = Number(body?.id_instancia);
+      const idPregunta = Number(body?.id_pregunta);
+      if (!idInstancia || !idPregunta) {
+        return json({ ok: false, error: "missing_fields" }, 400);
+      }
+
+      const { data: inst, error: iErr } = await supabase
+        .from("gestion_cuestionario_instancias")
+        .select("id, categoria")
+        .eq("id", idInstancia)
+        .maybeSingle();
+      if (iErr) throw iErr;
+      if (!inst || !LOGISTICA.includes(inst.categoria as typeof LOGISTICA[number])) {
+        return json({ ok: false, error: "instancia_invalida" }, 400);
+      }
+
+      const { data: preg, error: pErr } = await supabase
+        .from("gestion_cuestionario_preguntas")
+        .select("id, categoria, tipo, activa")
+        .eq("id", idPregunta)
+        .maybeSingle();
+      if (pErr) throw pErr;
+      if (!preg?.activa || preg.categoria !== inst.categoria) {
+        return json({ ok: false, error: "pregunta_invalida" }, 400);
+      }
+
+      const patch: Record<string, unknown> = {
+        id_instancia: idInstancia,
+        id_pregunta: idPregunta,
+        respondido_at: new Date().toISOString(),
+      };
+      if (body?.hecho != null) patch.hecho = Boolean(body.hecho);
+      if ("fecha" in (body || {})) {
+        patch.fecha = body.fecha ? String(body.fecha).slice(0, 10) : null;
+      }
+      if ("nota" in (body || {})) {
+        patch.nota = body.nota != null ? String(body.nota).trim() || null : null;
+      }
+      if ("texto" in (body || {})) {
+        const texto = body.texto != null ? String(body.texto).trim() || null : null;
+        patch.texto = texto;
+        if (preg.tipo === "proveedor") {
+          patch.hecho = Boolean(texto);
+        }
+      }
+
+      const { data, error } = await supabase
+        .from("gestion_cuestionario_respuestas")
+        .upsert(patch, { onConflict: "id_instancia,id_pregunta" })
+        .select()
+        .single();
+      if (error) throw error;
+
+      await supabase
+        .from("gestion_cuestionario_instancias")
+        .update({
+          estado: "respondido",
+          respondido_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", idInstancia);
+
+      return json({ ok: true, respuesta: data });
+    }
+
     if (action === "update_pregunta") {
       const id = Number(body?.id);
       const patch: Record<string, unknown> = {};
       if (body?.titulo != null) patch.titulo = String(body.titulo).trim();
       if (body?.enunciado != null) patch.enunciado = String(body.enunciado).trim();
-      if (body?.dias_antes != null) patch.dias_antes = Number(body.dias_antes) || 0;
+      if ("dias_antes" in (body || {})) {
+        if (body.dias_antes === null || body.dias_antes === "") {
+          patch.dias_antes = null;
+        } else {
+          const n = Number(body.dias_antes);
+          patch.dias_antes = Number.isFinite(n) ? n : null;
+        }
+      }
       if (body?.activa != null) patch.activa = Boolean(body.activa);
       if (body?.permite_texto != null) {
         patch.permite_texto = Boolean(body.permite_texto);
       }
+      if (body?.categoria != null) patch.categoria = String(body.categoria);
+      if (body?.tipo != null) patch.tipo = String(body.tipo);
       patch.updated_at = new Date().toISOString();
       const { data, error } = await supabase
         .from("gestion_cuestionario_preguntas")
@@ -131,7 +388,16 @@ Deno.serve(async (req) => {
     if (action === "create_pregunta") {
       const titulo = String(body?.titulo || "").trim();
       const enunciado = String(body?.enunciado || titulo).trim();
-      const dias = Number(body?.dias_antes);
+      const diasRaw = body?.dias_antes;
+      const diasNum = Number(diasRaw);
+      const dias_antes =
+        diasRaw === null || diasRaw === undefined || diasRaw === ""
+          ? null
+          : Number.isFinite(diasNum)
+            ? diasNum
+            : null;
+      const categoria = String(body?.categoria || "artista").trim() || "artista";
+      const tipo = String(body?.tipo || "decision").trim() || "decision";
       if (!titulo) return json({ ok: false, error: "missing_titulo" }, 400);
       const codigo =
         String(body?.codigo || "").trim() ||
@@ -149,9 +415,11 @@ Deno.serve(async (req) => {
             codigo,
             titulo,
             enunciado,
-            dias_antes: Number.isFinite(dias) ? dias : 30,
+            dias_antes,
             orden,
-            permite_texto: true,
+            permite_texto: tipo !== "hito",
+            categoria,
+            tipo,
           },
         ])
         .select()
@@ -165,6 +433,63 @@ Deno.serve(async (req) => {
     return json({ error: String((err as Error)?.message || err) }, 500);
   }
 });
+
+async function countPreguntasArtista(
+  // deno-lint-ignore no-explicit-any
+  supabase: any,
+) {
+  const { count } = await supabase
+    .from("gestion_cuestionario_preguntas")
+    .select("id", { count: "exact", head: true })
+    .eq("activa", true)
+    .eq("categoria", "artista");
+  return count || 0;
+}
+
+async function ensureInstanciaGira(
+  // deno-lint-ignore no-explicit-any
+  supabase: any,
+  idGira: number,
+  categoria: string,
+  fechaRef: string,
+) {
+  const { data: existing, error } = await supabase
+    .from("gestion_cuestionario_instancias")
+    .select("*")
+    .eq("id_gira", idGira)
+    .eq("categoria", categoria)
+    .maybeSingle();
+  if (error) throw error;
+  if (existing) {
+    if (String(existing.fecha_referencia).slice(0, 10) !== fechaRef) {
+      const { data, error: uErr } = await supabase
+        .from("gestion_cuestionario_instancias")
+        .update({
+          fecha_referencia: fechaRef,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", existing.id)
+        .select()
+        .single();
+      if (uErr) throw uErr;
+      return data;
+    }
+    return existing;
+  }
+  const { data, error: iErr } = await supabase
+    .from("gestion_cuestionario_instancias")
+    .insert([
+      {
+        id_gira: idGira,
+        categoria,
+        fecha_referencia: fechaRef,
+      },
+    ])
+    .select()
+    .single();
+  if (iErr) throw iErr;
+  return data;
+}
 
 function json(payload: unknown, status = 200) {
   return new Response(JSON.stringify(payload), {

@@ -69,7 +69,7 @@ const TABS = [
   { id: "cuentas", label: "Cuentas / R" },
   { id: "expedientes", label: "Expedientes" },
   { id: "contrataciones", label: "Contrataciones" },
-  { id: "cuestionario", label: "Cuestionario" },
+  { id: "cuestionario", label: "Mapa decisiones" },
   { id: "pagos", label: "Pagos / Gastos" },
   { id: "productores", label: "Productores" },
 ];
@@ -4111,7 +4111,11 @@ function CuestionarioLinkBlock({ contratacion }) {
         listCuestionarioPreguntas({ includeInactivas: false }),
       ]);
       setInstancia(inst || null);
-      setPreguntas(cats || []);
+      setPreguntas(
+        (cats || []).filter(
+          (p) => !p.categoria || p.categoria === "artista",
+        ),
+      );
       if (inst?.id) {
         const rows = await listRespuestasCuestionario(inst.id);
         setResumen(rows || []);
@@ -4234,8 +4238,16 @@ function CuestionarioLinkBlock({ contratacion }) {
                       ? ` · ${resp.texto}`
                       : ""}
                 </span>
-                <span className="tabular-nums text-slate-500">
-                  límite {formatFechaCorta(lim)} ({p.dias_antes}d)
+                <span
+                  className={`tabular-nums ${
+                    lim
+                      ? "text-slate-500"
+                      : "rounded border border-orange-300 bg-orange-50 px-1.5 py-0.5 font-bold text-orange-800"
+                  }`}
+                >
+                  {lim
+                    ? `límite ${formatFechaCorta(lim)} (${p.dias_antes}d)`
+                    : "plazo incompleto"}
                 </span>
               </li>
             );
