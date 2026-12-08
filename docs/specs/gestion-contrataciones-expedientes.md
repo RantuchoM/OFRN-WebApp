@@ -56,19 +56,17 @@ Constantes: `FONDOS_MODALIDAD_EXTERNA`, `FONDOS_CAJA`, `isFondoModalidadExterna`
 - Aéreos (director/solista no estable): `orquesta` \| `en_cachet` \| `no_aplica`. Si `orquesta`: vuelos + costo; **Registrar como gasto del expediente** (requiere contratación ya asociada a un expediente) → fila `gestion_pagos.clase='gasto'`.
 - Cuentas: saldo = movimientos efectuados + misceláneos a cuenta − pagos/gastos con esa cuenta.
 - Mail lunes facturas: `filarmonica.scrn@gmail.com` (fase posterior).
-- **Mapa de decisiones** (4 categorías):
-  1. **Artista / expediente** — decisiones por contratación (director/solista); link público.
-  2. **Transporte** — logística orquesta/gira: pedido enviado, recibido, confirmado (+ proveedor).
-  3. **Comida** — igual estructura a nivel gira.
-  4. **Hotelería** — igual estructura a nivel gira.
+- **Mapa de decisiones** (plantilla **global** para todas las giras; no se arma un cuestionario distinto por gira):
+  1. **Artista / expediente** — mismas preguntas para todas las giras; se responde por contratación (link público).
+  2. **Transporte** / **Comida** / **Hotelería** (+ categorías nuevas) — mismas preguntas para todas las giras; el seguimiento operativo (enviado/recibido/confirmado + proveedor) se marca por gira en Gestión.
   - Hitos de logística: check + fecha + nota opcional; campo Proveedor por categoría.
-  - Plazo por pregunta: `dias_antes` nullable (en blanco hasta cargarlo; UI en **naranja incompleto** para obligar al jefe a definirlo); si hay valor, `fecha_limite = fecha_referencia − dias_antes`.
+  - Plazo por pregunta: `dias_antes` nullable (en blanco hasta cargarlo; UI en **naranja incompleto**); si hay valor, `fecha_limite = fecha_referencia − dias_antes`.
   - Aéreos (seed artista): artista (en cachet) \| orquesta aparte \| organización externa.
   - Público artista: HTML `public/contratacion-cuestionario.html?t=<token>` vía EF `gestion-cuestionario-public`.
   - RPCs: `gestion_cuestionario_public_get` / `_save` (filtran `categoria = artista`).
-  - Link único del mapa: `public/contratacion-plantilla.html?t=<token>` (acordeón colapsado; plantilla + seguimiento por gira) vía EF `gestion-cuestionario-plantilla`.
-  - Categorías dinámicas en `gestion_cuestionario_categorias` (crear/eliminar desde plantilla o Gestión; `artista` protegida). Preguntas también eliminables con confirmación.
-  - Staff: tab **Mapa decisiones** → catálogo + **Seguimiento logística (gira)**; modal de contratación sigue con link/checklist artista.
+  - Link del jefe: `public/contratacion-plantilla.html?t=<token>` = solo plantilla global (acordeón colapsado; crear/editar/eliminar categorías y preguntas).
+  - Categorías dinámicas en `gestion_cuestionario_categorias` (`artista` protegida).
+  - Staff: tab **Mapa decisiones** → catálogo global + **Seguimiento logística (gira)**; modal de contratación con link/checklist artista.
 
 ## UI
 

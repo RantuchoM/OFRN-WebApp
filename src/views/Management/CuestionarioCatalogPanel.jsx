@@ -115,10 +115,12 @@ export default function CuestionarioCatalogPanel() {
       ) : (
         <>
           <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-xs text-slate-600">
-            Mapa de decisiones por categorías.{" "}
-            <span className="font-bold">Artista / expediente</span> es por
-            contratación; el resto es seguimiento por gira. Podés crear
-            categorías nuevas y eliminar preguntas/categorías con confirmación.
+            Plantilla <span className="font-bold">global para todas las giras</span>
+            : las mismas preguntas/categorías aplican a todas.{" "}
+            <span className="font-bold">Artista / expediente</span> se responde
+            por contratación; el seguimiento operativo (checks) de logística se
+            carga por gira en la otra pestaña. Podés crear/eliminar categorías y
+            preguntas con confirmación.
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">

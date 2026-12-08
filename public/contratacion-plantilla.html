@@ -298,9 +298,6 @@
     let preguntas = [];
     let editor = "";
     let openCat = ""; // ninguna abierta al inicio
-    let giras = [];
-    let idGira = "";
-    let mapa = null;
 
     async function api(body) {
       const res = await fetch(API, {
@@ -346,19 +343,7 @@
       return (cats || []).filter((c) => c.activa !== false);
     }
 
-    function giraLabel(g) {
-      if (!g) return "—";
-      return (
-        g.nomenclador ||
-        g.nombre_gira ||
-        [g.mes_letra, g.zona].filter(Boolean).join(" · ") ||
-        `Gira #${g.id}`
-      );
-    }
 
-    function todayISO() {
-      return new Date().toISOString().slice(0, 10);
-    }
 
     function countActivas(catId) {
       return preguntas.filter(
@@ -381,20 +366,11 @@
         return;
       }
       try {
-        const [listData, girasData] = await Promise.all([
-          api({ action: "list" }),
-          api({ action: "list_giras" }),
-        ]);
+        const listData = await api({ action: "list" });
         preguntas = listData.preguntas || [];
         cats = listData.categorias || [];
         editor = listData.editor || "";
-        giras = girasData.giras || [];
-        if (!idGira && giras[0]?.id) idGira = String(giras[0].id);
-        if (idGira) await loadMapa();
-        else {
-          mapa = null;
-          render();
-        }
+        render();
       } catch (err) {
         app.innerHTML = `<div class="err">${escapeHtml(
           err.message === "unauthorized"
@@ -404,73 +380,24 @@
       }
     }
 
-    async function loadMapa() {
-      if (!idGira) {
-        mapa = null;
-        render();
-        return;
-      }
-      try {
-        mapa = await api({ action: "get_mapa_gira", id_gira: Number(idGira) });
-      } catch (err) {
-        toast(err.message || "No se pudo cargar la gira");
-        mapa = null;
-      }
-      render();
-    }
-
     function render() {
-      const gira = mapa?.gira || giras.find((g) => String(g.id) === String(idGira));
       app.innerHTML = `
         <header>
           <p class="eyebrow">Mapa de decisiones</p>
-          <h1>Plantilla y seguimiento</h1>
+          <h1>Plantilla global</h1>
           <p class="muted">
-            Abrí de a una categoría. Podés agregar categorías nuevas abajo.
-            Cada ítem tiene <strong>días antes</strong> de la gira.
+            Estas preguntas valen para <strong>todas las giras</strong> (no se arman por gira).
+            Abrí de a una categoría. Cada ítem tiene <strong>días antes</strong> del inicio.
             ${editor ? `Acceso: ${escapeHtml(editor)}.` : ""}
           </p>
         </header>
-
-        <section class="card">
-          <label class="label" style="margin-top:0">Gira (seguimiento)</label>
-          <select id="gira-select">
-            ${
-              giras.length
-                ? giras
-                    .map(
-                      (g) => `
-                <option value="${g.id}" ${
-                        String(g.id) === String(idGira) ? "selected" : ""
-                      }>
-                  ${escapeHtml(giraLabel(g))}${
-                        g.fecha_desde
-                          ? ` · ${String(g.fecha_desde).slice(0, 10)}`
-                          : ""
-                      }
-                </option>`,
-                    )
-                    .join("")
-                : `<option value="">Sin giras elegibles</option>`
-            }
-          </select>
-          ${
-            gira?.fecha_desde
-              ? `<p class="muted" style="margin:0.45rem 0 0;font-size:0.8rem">
-                  Inicio de gira: <strong>${escapeHtml(
-                    String(gira.fecha_desde).slice(0, 10),
-                  )}</strong>
-                </p>`
-              : ""
-          }
-        </section>
 
         ${catsActivas().map((c) => accordionCat(c)).join("")}
 
         <section class="card new-q">
           <p class="label" style="margin-top:0">Nueva categoría</p>
           <p class="muted" style="margin:0 0 0.55rem;font-size:0.82rem">
-            Para dejar plasmadas cosas nuevas a las que estar atento (ámbito gira).
+            Para dejar plasmadas cosas nuevas a las que estar atento en todas las giras.
           </p>
           <input id="nc-etiqueta" type="text" placeholder="Nombre (ej. Seguros, Visas…)" />
           <input id="nc-hint" type="text" placeholder="Descripción breve (opcional)"
@@ -480,14 +407,6 @@
           </div>
         </section>
       `;
-
-      const sel = document.getElementById("gira-select");
-      if (sel) {
-        sel.onchange = async () => {
-          idGira = sel.value;
-          await loadMapa();
-        };
-      }
 
       const ncAdd = document.getElementById("nc-add");
       if (ncAdd) {
@@ -610,8 +529,7 @@
             const data = await api({ action: "list" });
             preguntas = data.preguntas || [];
             cats = data.categorias || cats;
-            if (idGira) await loadMapa();
-            else render();
+            render();
           } catch (err) {
             toast(err.message || "Error");
           }
@@ -623,19 +541,14 @@
       const visibles = preguntas.filter(
         (p) => (p.categoria || "artista") === catId,
       );
-      const plantilla = `
-        <p class="sub">Plantilla (preguntas y plazos)</p>
+      return `
+        <p class="sub">Preguntas y plazos (todas las giras)</p>
         ${
           visibles.map((p) => preguntaCard(p, catId)).join("") ||
           `<p class="muted">Sin ítems todavía.</p>`
         }
         ${nuevaPreguntaBox(catId)}
       `;
-
-      if (catId === "artista") {
-        return `${plantilla}${artistasBlock()}`;
-      }
-      return `${plantilla}${logisticaBlock(catId)}`;
     }
 
     function nuevaPreguntaBox(catId) {
@@ -667,8 +580,7 @@
     function preguntaCard(p, catId) {
       const tipo = p.tipo || "decision";
       const esDecision = tipo === "decision";
-      const fechaRef = mapa?.gira?.fecha_desde;
-      const lim = fechaLimite(fechaRef, p.dias_antes);
+      const lim = null;
       const opts = (p.opciones || [])
         .map(
           (o) => `
@@ -698,8 +610,8 @@
         : `<p class="muted" style="margin:0.45rem 0 0;font-size:0.84rem">
             ${
               tipo === "proveedor"
-                ? "Texto de proveedor + plazo abajo."
-                : "Hito: check, fecha y nota en el seguimiento de la gira."
+                ? "Campo de proveedor (se completa en el seguimiento de cada gira)."
+                : "Hito: check, fecha y nota (se completa en el seguimiento de cada gira)."
             }
           </p>`;
 
@@ -745,140 +657,7 @@
       `;
     }
 
-    function logisticaBlock(catId) {
-      if (!idGira || !mapa?.logistica?.[catId]) {
-        return `<p class="sub">Seguimiento</p><p class="muted">Elegí una gira arriba para marcar hitos.</p>`;
-      }
-      const block = mapa.logistica[catId];
-      const fechaRef = block.instancia?.fecha_referencia || mapa.gira?.fecha_desde;
-      const items = (block.preguntas || []).filter((p) => p.activa !== false);
-      return `
-        <p class="sub">Seguimiento de esta gira</p>
-        ${items
-          .map((p) => {
-            const r = block.respuestas?.[String(p.id)] || {};
-            const lim = fechaLimite(fechaRef, p.dias_antes);
-            if (p.tipo === "proveedor") {
-              return `
-                <div class="hito">
-                  <p style="margin:0;font-weight:800">${escapeHtml(p.titulo)}</p>
-                  <input type="text" style="margin-top:0.4rem"
-                    value="${escapeHtml(r.texto || "")}"
-                    placeholder="Nombre del proveedor"
-                    onblur="saveLogistica(${block.instancia.id}, ${p.id}, { texto: this.value })" />
-                  ${
-                    lim
-                      ? `<span class="plazo">Δ ${Number(p.dias_antes)}d · límite ${escapeHtml(
-                          lim,
-                        )}</span>`
-                      : `<span class="incomplete-tag">Plazo incompleto</span>`
-                  }
-                </div>`;
-            }
-            return `
-              <div class="hito">
-                <label class="check">
-                  <input type="checkbox" ${r.hecho ? "checked" : ""}
-                    onchange="saveLogistica(${block.instancia.id}, ${p.id}, {
-                      hecho: this.checked,
-                      fecha: this.checked ? (${JSON.stringify(
-                        r.fecha ? String(r.fecha).slice(0, 10) : "",
-                      )} || '${todayISO()}') : ${JSON.stringify(
-                        r.fecha ? String(r.fecha).slice(0, 10) : null,
-                      )}
-                    })" />
-                  <span>${escapeHtml(p.titulo)}</span>
-                </label>
-                <p class="muted" style="margin:0.25rem 0 0;font-size:0.8rem;padding-left:1.5rem">
-                  ${escapeHtml(p.enunciado || "")}
-                </p>
-                <div class="grid2" style="padding-left:1.5rem">
-                  <label class="label">Fecha
-                    <input type="date" value="${
-                      r.fecha ? String(r.fecha).slice(0, 10) : ""
-                    }"
-                      onchange="saveLogistica(${block.instancia.id}, ${p.id}, {
-                        fecha: this.value || null,
-                        hecho: ${r.hecho ? "true" : "false"} || !!this.value
-                      })" />
-                  </label>
-                  <label class="label">Nota
-                    <input type="text" value="${escapeHtml(r.nota || "")}"
-                      placeholder="Opcional"
-                      onblur="saveLogistica(${block.instancia.id}, ${p.id}, { nota: this.value })" />
-                  </label>
-                </div>
-                ${
-                  lim
-                    ? `<span class="plazo" style="margin-left:1.5rem">Δ ${Number(
-                        p.dias_antes,
-                      )}d · límite ${escapeHtml(lim)}</span>`
-                    : `<span class="incomplete-tag" style="margin-left:1.5rem">Plazo incompleto</span>`
-                }
-              </div>`;
-          })
-          .join("")}
-      `;
-    }
 
-    function artistasBlock() {
-      if (!idGira || !mapa) {
-        return `<p class="sub">Artistas de la gira</p><p class="muted">Elegí una gira para ver/generar links.</p>`;
-      }
-      const total = mapa.preguntas_artista_total || 0;
-      const arts = mapa.artistas || [];
-      return `
-        <p class="sub">Artistas / expedientes de la gira</p>
-        ${
-          arts.length
-            ? arts
-                .map((a) => {
-                  const url = a.instancia?.token
-                    ? `${location.origin}/contratacion-cuestionario.html?t=${encodeURIComponent(
-                        a.instancia.token,
-                      )}`
-                    : null;
-                  return `
-                    <div class="art-row">
-                      <div>
-                        <strong>${escapeHtml(a.nombre)}</strong>
-                        ${
-                          a.funcion
-                            ? `<span class="muted"> · ${escapeHtml(
-                                a.funcion,
-                              )}</span>`
-                            : ""
-                        }
-                        <div class="muted" style="font-size:0.75rem">
-                          ${
-                            a.instancia
-                              ? `${a.respondidas || 0}/${total} · ${escapeHtml(
-                                  a.instancia.estado || "abierto",
-                                )}`
-                              : "Sin link todavía"
-                          }
-                        </div>
-                        ${
-                          url
-                            ? `<a class="link" href="${escapeHtml(
-                                url,
-                              )}" target="_blank" rel="noreferrer">${escapeHtml(
-                                url,
-                              )}</a>`
-                            : ""
-                        }
-                      </div>
-                      <button type="button" class="primary"
-                        onclick="ensureArtista(${a.id_contratacion})">
-                        ${a.instancia ? "Copiar link" : "Generar link"}
-                      </button>
-                    </div>`;
-                })
-                .join("")
-            : `<p class="muted">No hay contrataciones en esta gira.</p>`
-        }
-      `;
-    }
 
     async function savePregunta(id, patch) {
       try {
@@ -995,47 +774,7 @@
       }
     }
 
-    async function saveLogistica(idInstancia, idPregunta, patch) {
-      try {
-        const body = { ...patch };
-        if ("texto" in body) body.texto = String(body.texto || "").trim();
-        if ("nota" in body) body.nota = String(body.nota || "").trim();
-        await api({
-          action: "save_logistica",
-          id_instancia: idInstancia,
-          id_pregunta: idPregunta,
-          ...body,
-        });
-        toast("Guardado");
-        await loadMapa();
-      } catch (err) {
-        toast(err.message || "Error");
-      }
-    }
 
-    async function ensureArtista(idContratacion) {
-      try {
-        const data = await api({
-          action: "ensure_artista_link",
-          id_contratacion: idContratacion,
-          id_gira: Number(idGira),
-        });
-        const t = data.instancia?.token;
-        if (!t) throw new Error("Sin token");
-        const url = `${location.origin}/contratacion-cuestionario.html?t=${encodeURIComponent(
-          t,
-        )}`;
-        try {
-          await navigator.clipboard.writeText(url);
-          toast("Link copiado");
-        } catch {
-          prompt("Copiá el link:", url);
-        }
-        await loadMapa();
-      } catch (err) {
-        toast(err.message || "Error");
-      }
-    }
 
     window.savePregunta = savePregunta;
     window.saveOpcion = saveOpcion;
@@ -1044,8 +783,6 @@
     window.borrarPregunta = borrarPregunta;
     window.borrarCategoria = borrarCategoria;
     window.addOpcion = addOpcion;
-    window.saveLogistica = saveLogistica;
-    window.ensureArtista = ensureArtista;
 
     load();
   </script>
