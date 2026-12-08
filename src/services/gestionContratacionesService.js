@@ -425,6 +425,171 @@ export async function deletePago(id) {
 
 /* ---------- Cuestionario de contratación ---------- */
 
+function personaLabelFromRow(p) {
+  if (!p) return null;
+  const label = [p.apellido, p.nombre].filter(Boolean).join(", ").trim();
+  return label || null;
+}
+
+export async function listCuestionarioCategorias({
+  includeInactivas = false,
+  ambito = null,
+} = {}) {
+  let q = supabase
+    .from("gestion_cuestionario_categorias")
+    .select(
+      "codigo, etiqueta, hint, orden, activa, ambito, id_responsable, responsable:integrantes!gestion_cuestionario_categorias_id_responsable_fkey(id, apellido, nombre)",
+    )
+    .order("orden", { ascending: true });
+  if (!includeInactivas) q = q.eq("activa", true);
+  if (ambito) q = q.eq("ambito", ambito);
+  const data = await throwIfError(await q, "listCuestionarioCategorias");
+  return (data || []).map((c) => {
+    const resp = Array.isArray(c.responsable) ? c.responsable[0] : c.responsable;
+    return {
+      id: c.codigo,
+      codigo: c.codigo,
+      label: c.etiqueta,
+      etiqueta: c.etiqueta,
+      hint: c.hint || "",
+      orden: c.orden || 0,
+      activa: c.activa !== false,
+      ambito: c.ambito || "gira",
+      id_responsable: c.id_responsable != null ? Number(c.id_responsable) : null,
+      responsable_label: personaLabelFromRow(resp),
+    };
+  });
+}
+
+export async function updateCuestionarioCategoria(codigo, patch = {}) {
+  const code = String(codigo || "").trim();
+  if (!code) throw new Error("Falta el código de categoría");
+  const row = { updated_at: new Date().toISOString() };
+  if (patch.etiqueta != null) row.etiqueta = String(patch.etiqueta).trim();
+  if (patch.hint != null) row.hint = String(patch.hint).trim() || null;
+  if ("id_responsable" in patch) {
+    row.id_responsable =
+      patch.id_responsable == null || patch.id_responsable === ""
+        ? null
+        : Number(patch.id_responsable);
+  }
+  const data = await throwIfError(
+    await supabase
+      .from("gestion_cuestionario_categorias")
+      .update(row)
+      .eq("codigo", code)
+      .select(
+        "codigo, etiqueta, hint, orden, activa, ambito, id_responsable, responsable:integrantes!gestion_cuestionario_categorias_id_responsable_fkey(id, apellido, nombre)",
+      )
+      .single(),
+    "updateCuestionarioCategoria",
+  );
+  const resp = Array.isArray(data.responsable)
+    ? data.responsable[0]
+    : data.responsable;
+  return {
+    id: data.codigo,
+    codigo: data.codigo,
+    label: data.etiqueta,
+    etiqueta: data.etiqueta,
+    hint: data.hint || "",
+    orden: data.orden || 0,
+    activa: data.activa !== false,
+    ambito: data.ambito || "gira",
+    id_responsable:
+      data.id_responsable != null ? Number(data.id_responsable) : null,
+    responsable_label: personaLabelFromRow(resp),
+  };
+}
+
+export async function listIntegrantesPicker({ q = "", limit = 400 } = {}) {
+  let query = supabase
+    .from("integrantes")
+    .select("id, apellido, nombre")
+    .order("apellido", { ascending: true })
+    .limit(limit);
+  const term = String(q || "").trim();
+  if (term.length >= 2) {
+    query = query.or(`apellido.ilike.%${term}%,nombre.ilike.%${term}%`);
+  }
+  const data = await throwIfError(await query, "listIntegrantesPicker");
+  return (data || []).map((p) => ({
+    id: p.id,
+    label: personaLabelFromRow(p) || `#${p.id}`,
+  }));
+}
+
+export async function createCuestionarioCategoria({
+  etiqueta,
+  hint = "",
+  codigo = null,
+}) {
+  const slug = String(codigo || etiqueta || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_|_$/g, "")
+    .slice(0, 40);
+  if (!slug || slug === "artista") {
+    throw new Error("Código de categoría inválido");
+  }
+  const existing = await listCuestionarioCategorias({ includeInactivas: true });
+  const maxOrden = Math.max(0, ...existing.map((c) => Number(c.orden) || 0));
+  return throwIfError(
+    await supabase
+      .from("gestion_cuestionario_categorias")
+      .insert([
+        {
+          codigo: slug,
+          etiqueta: String(etiqueta || "").trim(),
+          hint: String(hint || "").trim() || null,
+          orden: maxOrden + 10,
+          ambito: "gira",
+          activa: true,
+        },
+      ])
+      .select()
+      .single(),
+    "createCuestionarioCategoria",
+  );
+}
+
+export async function deleteCuestionarioCategoria(codigo) {
+  const code = String(codigo || "").trim();
+  if (!code || code === "artista") {
+    throw new Error("Esta categoría no se puede eliminar");
+  }
+  await throwIfError(
+    await supabase
+      .from("gestion_cuestionario_preguntas")
+      .delete()
+      .eq("categoria", code),
+    "deleteCuestionarioCategoriaPreguntas",
+  );
+  await throwIfError(
+    await supabase
+      .from("gestion_cuestionario_instancias")
+      .delete()
+      .eq("categoria", code),
+    "deleteCuestionarioCategoriaInstancias",
+  );
+  return throwIfError(
+    await supabase
+      .from("gestion_cuestionario_categorias")
+      .delete()
+      .eq("codigo", code),
+    "deleteCuestionarioCategoria",
+  );
+}
+
+export async function deleteCuestionarioPregunta(id) {
+  return throwIfError(
+    await supabase.from("gestion_cuestionario_preguntas").delete().eq("id", id),
+    "deleteCuestionarioPregunta",
+  );
+}
+
 export async function listCuestionarioPreguntas({ includeInactivas = false } = {}) {
   let q = supabase
     .from("gestion_cuestionario_preguntas")
@@ -538,12 +703,115 @@ export async function ensureCuestionarioInstancia({
       .insert([
         {
           id_contratacion: idContratacion,
+          categoria: "artista",
           fecha_referencia: String(fechaReferencia).slice(0, 10),
         },
       ])
       .select()
       .single(),
     "createCuestionarioInstancia",
+  );
+}
+
+export async function getCuestionarioInstanciaGira(idGira, categoria) {
+  const { data, error } = await supabase
+    .from("gestion_cuestionario_instancias")
+    .select("*")
+    .eq("id_gira", idGira)
+    .eq("categoria", categoria)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+export async function ensureCuestionarioInstanciaGira({
+  idGira,
+  categoria,
+  fechaReferencia,
+}) {
+  const existing = await getCuestionarioInstanciaGira(idGira, categoria);
+  if (existing) {
+    if (
+      fechaReferencia &&
+      String(existing.fecha_referencia).slice(0, 10) !==
+        String(fechaReferencia).slice(0, 10)
+    ) {
+      return throwIfError(
+        await supabase
+          .from("gestion_cuestionario_instancias")
+          .update({
+            fecha_referencia: String(fechaReferencia).slice(0, 10),
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", existing.id)
+          .select()
+          .single(),
+        "updateCuestionarioInstanciaGiraFecha",
+      );
+    }
+    return existing;
+  }
+  return throwIfError(
+    await supabase
+      .from("gestion_cuestionario_instancias")
+      .insert([
+        {
+          id_gira: idGira,
+          categoria,
+          fecha_referencia: String(fechaReferencia).slice(0, 10),
+        },
+      ])
+      .select()
+      .single(),
+    "createCuestionarioInstanciaGira",
+  );
+}
+
+/** Override de responsable por gira+categoría. null = volver al default de plantilla. */
+export async function updateCuestionarioInstanciaResponsable(
+  idInstancia,
+  idResponsable,
+) {
+  return throwIfError(
+    await supabase
+      .from("gestion_cuestionario_instancias")
+      .update({
+        id_responsable:
+          idResponsable == null || idResponsable === ""
+            ? null
+            : Number(idResponsable),
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", idInstancia)
+      .select()
+      .single(),
+    "updateCuestionarioInstanciaResponsable",
+  );
+}
+
+/** Upsert respuesta de hito/proveedor (staff, logística de gira). */
+export async function upsertCuestionarioRespuesta({
+  idInstancia,
+  idPregunta,
+  patch,
+}) {
+  const row = {
+    id_instancia: idInstancia,
+    id_pregunta: idPregunta,
+    respondido_at: new Date().toISOString(),
+    ...patch,
+  };
+  return throwIfError(
+    await supabase
+      .from("gestion_cuestionario_respuestas")
+      .upsert(row, { onConflict: "id_instancia,id_pregunta" })
+      .select(
+        `*,
+        gestion_cuestionario_preguntas(id, codigo, titulo, tipo, categoria),
+        gestion_cuestionario_opciones(id, etiqueta)`,
+      )
+      .single(),
+    "upsertCuestionarioRespuesta",
   );
 }
 
@@ -584,11 +852,14 @@ export function cuestionarioPublicUrl(token, origin = window.location.origin) {
   return `${origin}/contratacion-cuestionario.html?t=${encodeURIComponent(token)}`;
 }
 
-/** Fecha límite = fecha_referencia − dias_antes (ISO date string). */
+/** Fecha límite = fecha_referencia − dias_antes (ISO date string). Sin días = sin límite. */
 export function cuestionarioFechaLimite(fechaReferencia, diasAntes) {
   if (!fechaReferencia) return null;
+  if (diasAntes == null || diasAntes === "") return null;
+  const n = Number(diasAntes);
+  if (!Number.isFinite(n)) return null;
   const d = new Date(`${String(fechaReferencia).slice(0, 10)}T12:00:00`);
   if (Number.isNaN(d.getTime())) return null;
-  d.setDate(d.getDate() - (Number(diasAntes) || 0));
+  d.setDate(d.getDate() - n);
   return d.toISOString().slice(0, 10);
 }

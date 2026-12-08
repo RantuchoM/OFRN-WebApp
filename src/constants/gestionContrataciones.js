@@ -135,3 +135,79 @@ export function isComisionBelowThreshold(montoComision, montoBrutoFacturar) {
   if (!(bruto > 0) || !Number.isFinite(comision)) return false;
   return comision < bruto * GESTION_COMISION_RATIO - 0.005;
 }
+
+/**
+ * Categorías seed del mapa (fallback UI).
+ * La fuente viva es `gestion_cuestionario_categorias` (el jefe puede agregar más).
+ * `artista` = por contratación; el resto = seguimiento por gira.
+ */
+export const MAPA_DECISIONES_CATEGORIAS = [
+  {
+    id: "artista",
+    label: "Artista / expediente",
+    hint: "Decisiones por artista invitado (link público por contratación).",
+    ambito: "artista",
+  },
+  {
+    id: "transporte",
+    label: "Transporte",
+    hint: "Pedido y confirmación del transporte de la orquesta para la gira.",
+    ambito: "gira",
+  },
+  {
+    id: "comida",
+    label: "Comida",
+    hint: "Pedido y confirmación de comidas de la orquesta para la gira.",
+    ambito: "gira",
+  },
+  {
+    id: "hoteleria",
+    label: "Hotelería",
+    hint: "Pedido y confirmación de hotelería de la orquesta para la gira.",
+    ambito: "gira",
+  },
+];
+
+export const MAPA_LOGISTICA_CATEGORIAS = MAPA_DECISIONES_CATEGORIAS.filter(
+  (c) => c.id !== "artista",
+);
+
+export function mapaCategoriaLabel(id, categorias = MAPA_DECISIONES_CATEGORIAS) {
+  return (
+    (categorias || []).find((c) => c.id === id || c.codigo === id)?.label ||
+    (categorias || []).find((c) => c.id === id || c.codigo === id)?.etiqueta ||
+    String(id || "")
+  );
+}
+
+export function mapaCategoriasGira(categorias = MAPA_DECISIONES_CATEGORIAS) {
+  return (categorias || []).filter(
+    (c) => (c.ambito || (c.id === "artista" ? "artista" : "gira")) === "gira",
+  );
+}
+
+/**
+ * Responsable efectivo: override de instancia (gira) gana al default de categoría (plantilla).
+ * @returns {{ id: number|null, label: string|null, fuente: 'gira'|'plantilla'|null }}
+ */
+export function mapaResponsableEfectivo(categoria, instancia) {
+  const idInst =
+    instancia?.id_responsable != null ? Number(instancia.id_responsable) : null;
+  if (idInst != null && Number.isFinite(idInst)) {
+    return {
+      id: idInst,
+      label: instancia?.responsable_label || null,
+      fuente: "gira",
+    };
+  }
+  const idCat =
+    categoria?.id_responsable != null ? Number(categoria.id_responsable) : null;
+  if (idCat != null && Number.isFinite(idCat)) {
+    return {
+      id: idCat,
+      label: categoria?.responsable_label || null,
+      fuente: "plantilla",
+    };
+  }
+  return { id: null, label: null, fuente: null };
+}

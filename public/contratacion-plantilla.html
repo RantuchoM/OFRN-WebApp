@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Plantilla · decisiones de contratación</title>
+  <title>Mapa de decisiones</title>
   <style>
     :root {
       --bg: #f8fafc;
@@ -26,14 +26,9 @@
       min-height: 100vh;
       padding: 1.25rem 1rem 3rem;
     }
-    .wrap { max-width: 42rem; margin: 0 auto; }
-    header {
-      margin-bottom: 1.25rem;
-    }
-    header h1 {
-      margin: 0.15rem 0 0.35rem;
-      font-size: 1.35rem;
-    }
+    .wrap { max-width: 44rem; margin: 0 auto; }
+    header { margin-bottom: 1rem; }
+    header h1 { margin: 0.15rem 0 0.35rem; font-size: 1.35rem; }
     .eyebrow {
       margin: 0;
       font-size: 0.7rem;
@@ -48,9 +43,45 @@
       border: 1px solid var(--line);
       border-radius: 0.9rem;
       padding: 1rem 1.05rem;
-      margin-bottom: 0.85rem;
+      margin-bottom: 0.75rem;
     }
     .card.inactive { opacity: 0.55; }
+    .acc {
+      border: 1px solid var(--line);
+      border-radius: 0.9rem;
+      background: var(--card);
+      margin-bottom: 0.65rem;
+      overflow: hidden;
+    }
+    .acc > summary {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.9rem 1rem;
+      font-weight: 800;
+      user-select: none;
+    }
+    .acc > summary::-webkit-details-marker { display: none; }
+    .acc > summary::after {
+      content: "+";
+      font-size: 1.1rem;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .acc[open] > summary {
+      border-bottom: 1px solid var(--line);
+      background: var(--accent-soft);
+    }
+    .acc[open] > summary::after { content: "−"; color: var(--accent); }
+    .acc-body { padding: 0.85rem 1rem 1rem; }
+    .meta {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
     .row {
       display: flex;
       flex-wrap: wrap;
@@ -59,7 +90,7 @@
       justify-content: space-between;
       margin-bottom: 0.55rem;
     }
-    input[type="text"], input[type="number"], textarea {
+    input[type="text"], input[type="number"], input[type="date"], textarea, select {
       width: 100%;
       border: 1px solid var(--line);
       border-radius: 0.6rem;
@@ -67,11 +98,8 @@
       font: inherit;
       background: #fff;
     }
-    textarea { min-height: 2.6rem; resize: vertical; }
-    .title-input {
-      font-weight: 800;
-      font-size: 0.98rem;
-    }
+    textarea { min-height: 2.4rem; resize: vertical; }
+    .title-input { font-weight: 800; font-size: 0.98rem; }
     .label {
       display: block;
       font-size: 0.68rem;
@@ -93,7 +121,7 @@
       color: #94a3b8;
       background: #f8fafc;
     }
-    button, .btn {
+    button {
       border: 1px solid var(--line);
       background: #fff;
       border-radius: 0.55rem;
@@ -121,10 +149,43 @@
     }
     .dias input {
       width: 5rem;
-      background: var(--warn-bg);
-      border-color: #fde68a;
-      color: var(--warn);
+      background: #fff;
+      border-color: var(--line);
+      color: var(--text);
       font-weight: 800;
+    }
+    .dias.incomplete {
+      background: #fff7ed;
+      border-radius: 0.65rem;
+      padding: 0.55rem 0.65rem;
+      border: 1px solid #fdba74;
+      margin-top: 0.75rem;
+    }
+    .dias.incomplete input {
+      background: #ffedd5;
+      border-color: #fb923c;
+      color: #c2410c;
+      box-shadow: 0 0 0 2px rgba(251, 146, 60, 0.25);
+    }
+    .incomplete-tag {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 800;
+      color: #c2410c;
+      background: #ffedd5;
+      border: 1px solid #fdba74;
+      border-radius: 0.4rem;
+      padding: 0.12rem 0.45rem;
+    }
+    .plazo {
+      display: inline-block;
+      margin-top: 0.35rem;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--warn);
+      background: var(--warn-bg);
+      border-radius: 0.4rem;
+      padding: 0.15rem 0.45rem;
     }
     .toast {
       position: fixed;
@@ -149,6 +210,45 @@
       place-items: center;
       color: var(--muted);
     }
+    .resp-box {
+      margin: 0 0 0.85rem;
+      padding: 0.65rem 0.75rem;
+      border: 1px dashed var(--line);
+      border-radius: 0.7rem;
+      background: #f8fafc;
+      position: relative;
+    }
+    .resp-box .current {
+      font-size: 0.86rem;
+      font-weight: 700;
+      margin: 0.2rem 0 0.45rem;
+    }
+    .resp-box .current.empty { color: var(--muted); font-weight: 600; }
+    .person-drop {
+      position: absolute;
+      left: 0.75rem;
+      right: 0.75rem;
+      z-index: 5;
+      margin-top: 0.2rem;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 0.55rem;
+      max-height: 12rem;
+      overflow: auto;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+    }
+    .person-drop button {
+      display: block;
+      width: 100%;
+      text-align: left;
+      border: 0;
+      border-radius: 0;
+      border-bottom: 1px solid var(--line);
+      padding: 0.5rem 0.65rem;
+      background: #fff;
+    }
+    .person-drop button:last-child { border-bottom: 0; }
+    .person-drop button:hover { background: var(--accent-soft); }
     .err {
       background: #fff1f2;
       color: var(--bad);
@@ -157,21 +257,72 @@
       padding: 1rem;
       font-weight: 700;
     }
-    .add-box {
-      display: flex;
-      gap: 0.4rem;
-      margin-top: 0.45rem;
-    }
+    .add-box { display: flex; gap: 0.4rem; margin-top: 0.45rem; }
     .add-box input { flex: 1; }
     .new-q {
       border-style: dashed;
       background: var(--accent-soft);
+      margin-top: 0.75rem;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 0.65rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      background: #f0fdfa;
+      color: #0f766e;
+      border-radius: 0.35rem;
+      padding: 0.15rem 0.4rem;
+      margin-right: 0.35rem;
+    }
+    .hito {
+      border: 1px solid var(--line);
+      border-radius: 0.7rem;
+      padding: 0.7rem 0.75rem;
+      margin-bottom: 0.55rem;
+      background: #f8fafc;
+    }
+    .hito label.check {
+      display: flex;
+      gap: 0.5rem;
+      align-items: flex-start;
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+    .grid2 {
+      display: grid;
+      gap: 0.45rem;
+      margin-top: 0.45rem;
+    }
+    @media (min-width: 560px) {
+      .grid2 { grid-template-columns: 1fr 1fr; }
+    }
+    .art-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.55rem 0;
+      border-bottom: 1px solid var(--line);
+      font-size: 0.88rem;
+    }
+    .art-row:last-child { border-bottom: 0; }
+    a.link { color: var(--accent); font-weight: 700; word-break: break-all; }
+    .sub {
+      margin: 1rem 0 0.4rem;
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
     }
   </style>
 </head>
 <body>
   <div class="wrap" id="app">
-    <div class="center">Cargando plantilla…</div>
+    <div class="center">Cargando mapa…</div>
   </div>
   <div class="toast" id="toast"></div>
 
@@ -181,8 +332,11 @@
     const params = new URLSearchParams(location.search);
     const token = params.get("t") || params.get("token") || "";
     const app = document.getElementById("app");
+
+    let cats = [];
     let preguntas = [];
     let editor = "";
+    let openCat = ""; // ninguna abierta al inicio
 
     async function api(body) {
       const res = await fetch(API, {
@@ -213,15 +367,37 @@
         .replace(/"/g, "&quot;");
     }
 
+    function catsActivas() {
+      return (cats || []).filter((c) => c.activa !== false);
+    }
+
+
+
+    function countActivas(catId) {
+      return preguntas.filter(
+        (p) => (p.categoria || "artista") === catId && p.activa !== false,
+      ).length;
+    }
+
+    function countIncompletos(catId) {
+      return preguntas.filter(
+        (p) =>
+          (p.categoria || "artista") === catId &&
+          p.activa !== false &&
+          p.dias_antes == null,
+      ).length;
+    }
+
     async function load() {
       if (!token) {
         app.innerHTML = `<div class="err">Falta el token en el link (?t=…).</div>`;
         return;
       }
       try {
-        const data = await api({ action: "list" });
-        preguntas = data.preguntas || [];
-        editor = data.editor || "";
+        const listData = await api({ action: "list" });
+        preguntas = listData.preguntas || [];
+        cats = listData.categorias || [];
+        editor = listData.editor || "";
         render();
       } catch (err) {
         app.innerHTML = `<div class="err">${escapeHtml(
@@ -235,49 +411,317 @@
     function render() {
       app.innerHTML = `
         <header>
-          <p class="eyebrow">Plantilla de contratación</p>
-          <h1>Preguntas y opciones</h1>
+          <p class="eyebrow">Mapa de decisiones</p>
+          <h1>Plantilla global</h1>
           <p class="muted">
-            Editá y listo: los cambios quedan guardados al salir de cada campo.
+            Estas preguntas valen para <strong>todas las giras</strong> (no se arman por gira).
+            Abrí de a una categoría. Cada ítem tiene <strong>días antes</strong> del inicio.
+            El <strong>responsable</strong> de cada categoría es opcional (default global; en Gestión se puede cambiar por gira).
             ${editor ? `Acceso: ${escapeHtml(editor)}.` : ""}
           </p>
         </header>
 
-        ${preguntas.map(preguntaCard).join("")}
+        ${catsActivas().map((c) => accordionCat(c)).join("")}
 
         <section class="card new-q">
-          <p class="label" style="margin-top:0">Nueva pregunta</p>
-          <input id="nq-titulo" type="text" placeholder="Título (ej. Aéreos)" />
-          <input id="nq-enunciado" type="text" placeholder="Enunciado / pregunta" style="margin-top:0.35rem" />
-          <div class="dias" style="border:0;padding-top:0.5rem;margin-top:0.5rem">
-            <span class="muted" style="font-size:0.8rem;font-weight:700">Días antes</span>
-            <input id="nq-dias" type="number" min="0" value="30" />
-            <button class="primary" type="button" id="nq-add">Agregar</button>
+          <p class="label" style="margin-top:0">Nueva categoría</p>
+          <p class="muted" style="margin:0 0 0.55rem;font-size:0.82rem">
+            Para dejar plasmadas cosas nuevas a las que estar atento en todas las giras.
+          </p>
+          <input id="nc-etiqueta" type="text" placeholder="Nombre (ej. Seguros, Visas…)" />
+          <input id="nc-hint" type="text" placeholder="Descripción breve (opcional)"
+            style="margin-top:0.35rem" />
+          <div style="margin-top:0.55rem">
+            <button class="primary" type="button" id="nc-add">Agregar categoría</button>
           </div>
         </section>
       `;
 
-      document.getElementById("nq-add").onclick = async () => {
-        const titulo = document.getElementById("nq-titulo").value.trim();
-        const enunciado =
-          document.getElementById("nq-enunciado").value.trim() || titulo;
-        const dias_antes = Number(document.getElementById("nq-dias").value);
-        if (!titulo) return toast("Falta el título");
-        try {
-          await api({ action: "create_pregunta", titulo, enunciado, dias_antes });
-          toast("Pregunta agregada");
-          await load();
-        } catch (err) {
-          toast(err.message || "Error");
+      const ncAdd = document.getElementById("nc-add");
+      if (ncAdd) {
+        ncAdd.onclick = async () => {
+          const etiqueta = document.getElementById("nc-etiqueta").value.trim();
+          const hint = document.getElementById("nc-hint").value.trim();
+          if (!etiqueta) return toast("Falta el nombre");
+          try {
+            const data = await api({
+              action: "create_categoria",
+              etiqueta,
+              hint,
+            });
+            toast("Categoría creada");
+            openCat = data.categoria?.id || "";
+            await load();
+          } catch (err) {
+            toast(err.message || "Error");
+          }
+        };
+      }
+
+      document.querySelectorAll("details.acc").forEach((el) => {
+        el.addEventListener("toggle", () => {
+          if (el.open) {
+            openCat = el.dataset.cat;
+            document.querySelectorAll("details.acc").forEach((other) => {
+              if (other !== el) other.open = false;
+            });
+            bindCatBody(el.dataset.cat);
+          } else if (openCat === el.dataset.cat) {
+            openCat = "";
+          }
+        });
+      });
+
+      if (openCat) {
+        const openEl = document.querySelector(
+          `details.acc[data-cat="${openCat}"]`,
+        );
+        if (openEl) {
+          openEl.open = true;
+          bindCatBody(openCat);
         }
-      };
+      }
     }
 
-    function preguntaCard(p) {
+    function accordionCat(c) {
+      const n = countActivas(c.id);
+      const incompletos = countIncompletos(c.id);
+      const open = openCat === c.id;
+      const canDeleteCat = c.id !== "artista" && c.ambito !== "artista";
+      return `
+        <details class="acc" data-cat="${c.id}" ${open ? "open" : ""}>
+          <summary>
+            <span>
+              ${escapeHtml(c.label)}
+              <span class="meta"> · ${n} ítem${n === 1 ? "" : "s"}</span>
+              ${
+                incompletos
+                  ? ` <span class="incomplete-tag">${incompletos} sin plazo</span>`
+                  : ""
+              }
+            </span>
+            ${
+              canDeleteCat
+                ? `<button type="button" class="danger" onclick="event.preventDefault(); event.stopPropagation(); borrarCategoria('${escapeHtml(
+                    c.id,
+                  )}', '${escapeHtml(c.label)}')">Eliminar</button>`
+                : ""
+            }
+          </summary>
+          <div class="acc-body" id="body-${c.id}">
+            <p class="muted" style="margin:0 0 0.75rem;font-size:0.85rem">${escapeHtml(
+              c.hint,
+            )}</p>
+            ${open ? catBody(c.id) : `<p class="muted">…</p>`}
+          </div>
+        </details>
+      `;
+    }
+
+    function bindCatBody(catId) {
+      const body = document.getElementById(`body-${catId}`);
+      if (!body) return;
+      const cat = catsActivas().find((c) => c.id === catId);
+      body.innerHTML = `
+        <p class="muted" style="margin:0 0 0.75rem;font-size:0.85rem">${escapeHtml(
+          cat?.hint || "",
+        )}</p>
+        ${responsableBox(cat)}
+        ${catBody(catId)}
+      `;
+      bindResponsable(catId);
+      const addBtn = document.getElementById(`nq-add-${catId}`);
+      if (addBtn) {
+        addBtn.onclick = async () => {
+          const titulo = document
+            .getElementById(`nq-titulo-${catId}`)
+            .value.trim();
+          const enunciado =
+            document.getElementById(`nq-enunciado-${catId}`).value.trim() ||
+            titulo;
+          const diasRaw = document.getElementById(`nq-dias-${catId}`).value;
+          const diasNum = Number(diasRaw);
+          const dias_antes =
+            diasRaw === "" || !Number.isFinite(diasNum) ? null : diasNum;
+          const tipoEl = document.getElementById(`nq-tipo-${catId}`);
+          const tipo =
+            catId === "artista" ? "decision" : tipoEl?.value || "hito";
+          if (!titulo) return toast("Falta el título");
+          try {
+            await api({
+              action: "create_pregunta",
+              titulo,
+              enunciado,
+              dias_antes,
+              categoria: catId,
+              tipo,
+            });
+            toast("Agregado");
+            const data = await api({ action: "list" });
+            preguntas = data.preguntas || [];
+            cats = data.categorias || cats;
+            render();
+          } catch (err) {
+            toast(err.message || "Error");
+          }
+        };
+      }
+    }
+
+    function responsableBox(cat) {
+      if (!cat) return "";
+      const label = cat.responsable_label || "";
+      const has = cat.id_responsable != null;
+      return `
+        <div class="resp-box" id="resp-${cat.id}">
+          <p class="label" style="margin-top:0">Responsable (opcional · default global)</p>
+          <p class="current ${has ? "" : "empty"}" id="resp-cur-${cat.id}">
+            ${has ? escapeHtml(label) : "Sin asignar — se puede fijar por gira en Gestión"}
+          </p>
+          <div class="row" style="margin:0;justify-content:flex-start">
+            <input id="resp-q-${cat.id}" type="text" placeholder="Buscar persona…"
+              autocomplete="off" style="flex:1;min-width:10rem" />
+            ${
+              has
+                ? `<button type="button" class="ghost" id="resp-clear-${cat.id}">Quitar</button>`
+                : ""
+            }
+          </div>
+          <div class="person-drop" id="resp-drop-${cat.id}" hidden></div>
+        </div>
+      `;
+    }
+
+    function bindResponsable(catId) {
+      const input = document.getElementById(`resp-q-${catId}`);
+      const drop = document.getElementById(`resp-drop-${catId}`);
+      const clearBtn = document.getElementById(`resp-clear-${catId}`);
+      if (!input || !drop) return;
+      let timer = null;
+      const hide = () => {
+        drop.hidden = true;
+        drop.innerHTML = "";
+      };
+      input.addEventListener("input", () => {
+        clearTimeout(timer);
+        const q = input.value.trim();
+        if (q.length < 2) {
+          hide();
+          return;
+        }
+        timer = setTimeout(async () => {
+          try {
+            const data = await api({ action: "search_personas", q });
+            const personas = data.personas || [];
+            if (!personas.length) {
+              drop.innerHTML =
+                '<p class="muted" style="padding:0.5rem 0.65rem;margin:0">Sin resultados</p>';
+              drop.hidden = false;
+              return;
+            }
+            drop.innerHTML = personas
+              .map(
+                (p) =>
+                  `<button type="button" data-id="${p.id}" data-label="${escapeHtml(
+                    p.label,
+                  )}">${escapeHtml(p.label)}</button>`,
+              )
+              .join("");
+            drop.hidden = false;
+            drop.querySelectorAll("button[data-id]").forEach((btn) => {
+              btn.onclick = async () => {
+                try {
+                  const data2 = await api({
+                    action: "update_categoria",
+                    codigo: catId,
+                    id_responsable: Number(btn.dataset.id),
+                  });
+                  const cat = data2.categoria;
+                  const idx = cats.findIndex((c) => c.id === catId);
+                  if (idx >= 0) cats[idx] = { ...cats[idx], ...cat };
+                  toast("Responsable guardado");
+                  input.value = "";
+                  hide();
+                  bindCatBody(catId);
+                } catch (err) {
+                  toast(err.message || "Error");
+                }
+              };
+            });
+          } catch (err) {
+            toast(err.message || "Error buscando");
+          }
+        }, 220);
+      });
+      input.addEventListener("blur", () => setTimeout(hide, 180));
+      if (clearBtn) {
+        clearBtn.onclick = async () => {
+          try {
+            const data = await api({
+              action: "update_categoria",
+              codigo: catId,
+              id_responsable: null,
+            });
+            const cat = data.categoria;
+            const idx = cats.findIndex((c) => c.id === catId);
+            if (idx >= 0) cats[idx] = { ...cats[idx], ...cat };
+            toast("Responsable quitado");
+            bindCatBody(catId);
+          } catch (err) {
+            toast(err.message || "Error");
+          }
+        };
+      }
+    }
+
+    function catBody(catId) {
+      const visibles = preguntas.filter(
+        (p) => (p.categoria || "artista") === catId,
+      );
+      return `
+        <p class="sub">Preguntas y plazos (todas las giras)</p>
+        ${
+          visibles.map((p) => preguntaCard(p, catId)).join("") ||
+          `<p class="muted">Sin ítems todavía.</p>`
+        }
+        ${nuevaPreguntaBox(catId)}
+      `;
+    }
+
+    function nuevaPreguntaBox(catId) {
+      return `
+        <section class="card new-q">
+          <p class="label" style="margin-top:0">Nuevo ítem</p>
+          <input id="nq-titulo-${catId}" type="text" placeholder="Título" />
+          <input id="nq-enunciado-${catId}" type="text" placeholder="Enunciado"
+            style="margin-top:0.35rem" />
+          ${
+            catId === "artista"
+              ? ""
+              : `<select id="nq-tipo-${catId}" style="margin-top:0.35rem">
+                  <option value="hito">Hito (check + fecha + nota)</option>
+                  <option value="proveedor">Proveedor</option>
+                </select>`
+          }
+          <div class="dias incomplete" style="border-top:0">
+            <span style="font-size:0.8rem;font-weight:800;color:#c2410c">
+              Días antes de la gira
+            </span>
+            <input id="nq-dias-${catId}" type="number" min="0" value="" placeholder="Obligatorio" />
+            <button class="primary" type="button" id="nq-add-${catId}">Agregar</button>
+          </div>
+        </section>
+      `;
+    }
+
+    function preguntaCard(p, catId) {
+      const tipo = p.tipo || "decision";
+      const esDecision = tipo === "decision";
+      const sinPlazo = p.dias_antes == null;
       const opts = (p.opciones || [])
         .map(
           (o) => `
-          <div class="opt ${o.activa ? "" : "hidden"}" data-opcion="${o.id}">
+          <div class="opt ${o.activa ? "" : "hidden"}">
             <input type="text" value="${escapeHtml(o.etiqueta)}"
               onblur="saveOpcion(${o.id}, this.value)" />
             <button type="button" class="ghost"
@@ -289,35 +733,68 @@
         )
         .join("");
 
+      const cuerpo = esDecision
+        ? `
+          <p class="label">Opciones</p>
+          <div class="opts">${
+            opts ||
+            '<p class="muted">Sin opciones fijas (usa texto libre).</p>'
+          }</div>
+          <div class="add-box">
+            <input id="add-${p.id}" type="text" placeholder="Nueva opción…" />
+            <button type="button" class="primary" onclick="addOpcion(${p.id})">+ Opción</button>
+          </div>`
+        : `<p class="muted" style="margin:0.45rem 0 0;font-size:0.84rem">
+            ${
+              tipo === "proveedor"
+                ? "Campo de proveedor (el seguimiento operativo se marca por gira en Gestión)."
+                : "Hito: check, fecha y nota (el seguimiento operativo se marca por gira en Gestión)."
+            }
+          </p>`;
+
       return `
-        <section class="card ${p.activa ? "" : "inactive"}" data-pregunta="${p.id}">
+        <section class="card ${p.activa ? "" : "inactive"}">
           <div class="row">
-            <input class="title-input" type="text" value="${escapeHtml(p.titulo)}"
-              onblur="savePregunta(${p.id}, { titulo: this.value })" style="flex:1;min-width:12rem" />
+            <div style="flex:1;min-width:12rem">
+              <span class="badge">${escapeHtml(tipo)}</span>
+              <input class="title-input" type="text" value="${escapeHtml(p.titulo)}"
+                onblur="savePregunta(${p.id}, { titulo: this.value })"
+                style="width:100%;margin-top:0.25rem" />
+            </div>
             <button type="button" class="ghost"
               onclick="savePregunta(${p.id}, { activa: ${p.activa ? "false" : "true"} })">
               ${p.activa ? "Desactivar" : "Reactivar"}
             </button>
+            <button type="button" class="danger"
+              onclick="borrarPregunta(${p.id}, '${escapeHtml(p.titulo)}')">
+              Eliminar
+            </button>
           </div>
-          <textarea onblur="savePregunta(${p.id}, { enunciado: this.value })">${escapeHtml(p.enunciado)}</textarea>
-
-          <p class="label">Opciones</p>
-          <div class="opts">${opts || '<p class="muted">Sin opciones fijas (usa texto libre).</p>'}</div>
-          <div class="add-box">
-            <input id="add-${p.id}" type="text" placeholder="Nueva opción…" />
-            <button type="button" class="primary" onclick="addOpcion(${p.id})">+ Opción</button>
-          </div>
-
-          <div class="dias">
-            <span class="muted" style="font-size:0.8rem;font-weight:700">
-              Días antes <span style="font-weight:500">(plazo máximo previos al inicio de gira)</span>
+          <textarea onblur="savePregunta(${p.id}, { enunciado: this.value })">${escapeHtml(
+            p.enunciado,
+          )}</textarea>
+          ${cuerpo}
+          <div class="dias${sinPlazo ? " incomplete" : ""}">
+            <span style="font-size:0.8rem;font-weight:800;color:${
+              sinPlazo ? "#c2410c" : "var(--muted)"
+            }">
+              Días antes de la gira
             </span>
-            <input type="number" min="0" value="${Number(p.dias_antes) || 0}"
-              onblur="savePregunta(${p.id}, { dias_antes: Number(this.value) || 0 })" />
+            <input type="number" min="0" value="${
+              sinPlazo ? "" : Number(p.dias_antes)
+            }" placeholder="Obligatorio"
+              onblur="savePregunta(${p.id}, { dias_antes: this.value === '' ? null : Number(this.value) })" />
+            ${
+              sinPlazo
+                ? `<span class="incomplete-tag">Incompleto</span>`
+                : `<span class="plazo">${Number(p.dias_antes)} días antes</span>`
+            }
           </div>
         </section>
       `;
     }
+
+
 
     async function savePregunta(id, patch) {
       try {
@@ -325,11 +802,10 @@
         if (patch.enunciado != null && !String(patch.enunciado).trim()) return;
         await api({ action: "update_pregunta", id, ...patch });
         toast("Guardado");
-        if (patch.activa != null) await load();
-        else {
-          const p = preguntas.find((x) => x.id === id);
-          if (p) Object.assign(p, patch);
-        }
+        const data = await api({ action: "list" });
+        preguntas = data.preguntas || [];
+        cats = data.categorias || cats;
+        render();
       } catch (err) {
         toast(err.message || "Error");
       }
@@ -350,7 +826,9 @@
       try {
         await api({ action: "update_opcion", id, activa: !!activa });
         toast(activa ? "Opción visible" : "Opción oculta");
-        await load();
+        const data = await api({ action: "list" });
+        preguntas = data.preguntas || [];
+        render();
       } catch (err) {
         toast(err.message || "Error");
       }
@@ -361,6 +839,53 @@
       try {
         await api({ action: "delete_opcion", id });
         toast("Eliminada");
+        const data = await api({ action: "list" });
+        preguntas = data.preguntas || [];
+        cats = data.categorias || cats;
+        render();
+      } catch (err) {
+        toast(err.message || "Error");
+      }
+    }
+
+    async function borrarPregunta(id, titulo) {
+      const nombre = titulo || "esta pregunta";
+      if (
+        !confirm(
+          `¿Eliminar la pregunta «${nombre}»?\nSe borran también sus opciones y respuestas.`,
+        )
+      ) {
+        return;
+      }
+      try {
+        await api({ action: "delete_pregunta", id });
+        toast("Pregunta eliminada");
+        if (openCat === "") {
+          /* keep collapsed */
+        }
+        await load();
+      } catch (err) {
+        toast(err.message || "Error");
+      }
+    }
+
+    async function borrarCategoria(codigo, etiqueta) {
+      if (codigo === "artista") {
+        toast("La categoría Artista no se puede eliminar");
+        return;
+      }
+      const nombre = etiqueta || codigo;
+      if (
+        !confirm(
+          `¿Eliminar la categoría «${nombre}»?\nSe borran todas sus preguntas, respuestas e instancias de gira.`,
+        )
+      ) {
+        return;
+      }
+      try {
+        await api({ action: "delete_categoria", codigo });
+        toast("Categoría eliminada");
+        if (openCat === codigo) openCat = "";
         await load();
       } catch (err) {
         toast(err.message || "Error");
@@ -378,16 +903,22 @@
           etiqueta,
         });
         toast("Opción agregada");
-        await load();
+        const data = await api({ action: "list" });
+        preguntas = data.preguntas || [];
+        render();
       } catch (err) {
         toast(err.message || "Error");
       }
     }
 
+
+
     window.savePregunta = savePregunta;
     window.saveOpcion = saveOpcion;
     window.toggleOpcion = toggleOpcion;
     window.borrarOpcion = borrarOpcion;
+    window.borrarPregunta = borrarPregunta;
+    window.borrarCategoria = borrarCategoria;
     window.addOpcion = addOpcion;
 
     load();
