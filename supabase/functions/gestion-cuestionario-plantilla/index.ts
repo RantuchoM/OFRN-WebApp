@@ -94,7 +94,7 @@ Deno.serve(async (req) => {
           {
             codigo,
             etiqueta,
-            hint: hint || `Seguimiento de ${etiqueta} para la gira.`,
+            hint: hint || `Seguimiento de ${etiqueta} (todas las giras).`,
             orden,
             ambito: "gira",
             activa: true,

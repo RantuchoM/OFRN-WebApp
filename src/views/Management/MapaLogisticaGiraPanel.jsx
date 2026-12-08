@@ -159,9 +159,11 @@ export default function MapaLogisticaGiraPanel() {
   return (
     <div className="space-y-4">
       <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-xs text-slate-600">
-        Seguimiento a nivel <span className="font-bold">orquesta / gira</span>:
-        pedido enviado, recibido, confirmado (con fecha, check y nota) y
-        proveedor. Independiente del cuestionario por artista.
+        Las preguntas son las de la{" "}
+        <span className="font-bold">plantilla global</span> (iguales para todas
+        las giras). Acá marcás el estado operativo de{" "}
+        <span className="font-bold">esta gira</span>: pedido enviado, recibido,
+        confirmado (fecha, check, nota) y proveedor.
       </div>
 
       <label className="block text-xs font-bold text-slate-600">
