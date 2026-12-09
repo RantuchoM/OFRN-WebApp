@@ -10,6 +10,7 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 - [x] UI Repertorio: botón **IMSLP** → `ImslpCatalogView`
 - [x] UI Agregar obra (`RepertoireWorkPickerModal`): botón **Explorar IMSLP** → mismo `ImslpCatalogView` embebido en `batchPickMode`; **Elegir** (estilo picker) en todas las filas; **Agregar** solicita el lote y agrega todo junto; volver con **← Buscar obra**
 - [x] Rematch Archivo↔IMSLP (`src/utils/imslpOfrnMatch.js` + `scripts/rematch-imslp-ofrn.mjs`): detectar obras ya en Archivo (ej. Farrenc Sym.3); no solicitar; sí agregar al bloque
+- [x] Rematch v2 (2026-12-09): anclas por opus/catálogo (BWV/K/RV/TWV completo)/nº+género; rechazo de conflictos; barrido general → **+43** (total `id_obra_ofrn` **200**/11240). Primer pase v1 había quedado en +31 por umbral flojo/falsos positivos.
 - [x] Service: `fetchImslpCatalog` + `solicitarImslpCatalogRow` (fecha_esperada null, tags sugeridos, mail archivista)
 - [x] Script sync pasada A (`scripts/sync-imslp-orchestra-catalog.mjs`)
 - [x] Pasada A ejecutada (2026-12-05): **5132** filas en `imslp_catalog`; **906** compositores nuevos; mails de progreso a `ofrn.archivo@gmail.com` cada 150; match OFRN inicial ~20; 5131/5132 con `id_compositor`
@@ -68,7 +69,7 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 | Edición preferida | Queda en `obras.observaciones` (`Edición preferida: …`). Si no hay ediciones parseadas, se puede confirmar igual con link IMSLP. |
 | Fecha esperada | siempre `null` al crear desde IMSLP |
 | Mail | `mails_produccion` / `nueva_obra` → `ofrn.archivo@gmail.com` |
-| Ya en OFRN | badge con `id_obra_ofrn`. Rematch cliente (`enrichImslpRowsWithOfrnMatches`) + script `rematch-imslp-ofrn.mjs` barriendo compositores en común (apellido o `id_compositor`) + título/opus/nº. Persistencia de matches nuevos al abrir IMSLP. |
+| Ya en OFRN | badge con `id_obra_ofrn`. Rematch cliente (`enrichImslpRowsWithOfrnMatches`) + script `rematch-imslp-ofrn.mjs` barriendo compositores en común (apellido o `id_compositor`) + título/opus/nº/catálogo. Ancla fuerte: opus+token, catálogo único (TWV completo), género+nº; no matchea subtítulos genéricos ni catálogos parciales. Persistencia al abrir IMSLP. |
 | Solicitada | badge + botón deshabilitado vía `id_obra_solicitada` |
 | No solicitar si Archivo | Si `id_obra_ofrn` (persistido o detectado): botón **En Archivo**, no se puede Solicitar; sí se puede **Elegir** / agregar al bloque. Service `solicitarImslpCatalogRow` también rechaza. |
 | NON-PD US | se muestran; decisión de derechos fuera del filtro |
