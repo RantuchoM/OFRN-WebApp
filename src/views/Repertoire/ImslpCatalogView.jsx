@@ -28,6 +28,7 @@ import {
 import {
   buildMaxInstrumentationFilterDefaults,
   getInstrumentationFilterLabel,
+  isInstrumentationFilterActive,
 } from "../../utils/instrumentationFilterPresets";
 import { matchesMultiTokenSearch } from "../../utils/sanitize";
 import {
@@ -301,6 +302,7 @@ export default function ImslpCatalogView({
   const [selectedTagIds, setSelectedTagIds] = useState(() => new Set());
   const [instrFilters, setInstrFilters] = useState([]);
   const [stringsFilter, setStringsFilter] = useState("all");
+  const [percussionFilter, setPercussionFilter] = useState("all");
   const [strictMode, setStrictMode] = useState(false);
   const [showInstrFilter, setShowInstrFilter] = useState(false);
   const [giraInstrHint, setGiraInstrHint] = useState("");
@@ -336,6 +338,7 @@ export default function ImslpCatalogView({
         const defaults = buildMaxInstrumentationFilterDefaults(convoked);
         setInstrFilters(defaults.rules);
         setStringsFilter(defaults.stringsFilter);
+        setPercussionFilter(defaults.percussionFilter || "all");
         setStrictMode(defaults.strictMode);
         const total = Object.values(convoked).reduce(
           (s, n) => s + (Number(n) || 0),
@@ -476,12 +479,20 @@ export default function ImslpCatalogView({
         if (!tagIds.every((id) => rowTags.has(id))) return false;
       }
 
-      if (instrFilters.length > 0 || stringsFilter !== "all") {
+      if (
+        isInstrumentationFilterActive(
+          instrFilters,
+          stringsFilter,
+          strictMode,
+          percussionFilter,
+        )
+      ) {
         const fakeWork = { instrumentacion: row.instrumentacion || "" };
         if (
           !workMatchesInstrumentationFilter(fakeWork, {
             instrFilters,
             stringsFilter,
+            percussionFilter,
             strictMode,
           })
         ) {
@@ -503,6 +514,7 @@ export default function ImslpCatalogView({
     tagsById,
     instrFilters,
     stringsFilter,
+    percussionFilter,
     strictMode,
   ]);
 
@@ -537,6 +549,7 @@ export default function ImslpCatalogView({
     selectedTagIds,
     instrFilters,
     stringsFilter,
+    percussionFilter,
     strictMode,
   ]);
 
@@ -551,7 +564,16 @@ export default function ImslpCatalogView({
     if (qBucket) n += 1;
     if (duracionMin !== "" || duracionMax !== "") n += 1;
     if (selectedTagIds.size > 0) n += 1;
-    if (instrFilters.length > 0 || stringsFilter !== "all") n += 1;
+    if (
+      isInstrumentationFilterActive(
+        instrFilters,
+        stringsFilter,
+        strictMode,
+        percussionFilter,
+      )
+    ) {
+      n += 1;
+    }
     if (sinSolistas) n += 1;
     return n;
   }, [
@@ -564,6 +586,8 @@ export default function ImslpCatalogView({
     selectedTagIds,
     instrFilters,
     stringsFilter,
+    percussionFilter,
+    strictMode,
     sinSolistas,
   ]);
 
@@ -590,6 +614,7 @@ export default function ImslpCatalogView({
     setSelectedTagIds(new Set());
     setInstrFilters([]);
     setStringsFilter("all");
+    setPercussionFilter("all");
     setStrictMode(false);
     setSinSolistas(false);
     setGiraInstrHint("");
@@ -1010,9 +1035,12 @@ export default function ImslpCatalogView({
                 type="button"
                 onClick={() => setShowInstrFilter((v) => !v)}
                 className={`w-full h-8 text-xs font-normal normal-case px-2 border rounded-lg flex items-center justify-between ${
-                  instrFilters.length > 0 ||
-                  stringsFilter !== "all" ||
-                  strictMode
+                  isInstrumentationFilterActive(
+                    instrFilters,
+                    stringsFilter,
+                    strictMode,
+                    percussionFilter,
+                  )
                     ? "bg-indigo-50 border-indigo-300 text-indigo-700 font-bold"
                     : "bg-white border-slate-300 text-slate-600"
                 }`}
@@ -1022,6 +1050,7 @@ export default function ImslpCatalogView({
                     instrFilters,
                     stringsFilter,
                     strictMode,
+                    percussionFilter,
                   )}
                 </span>
                 <IconFilter size={12} />
@@ -1037,6 +1066,8 @@ export default function ImslpCatalogView({
                   currentFilters={instrFilters}
                   stringsFilter={stringsFilter}
                   setStringsFilter={setStringsFilter}
+                  percussionFilter={percussionFilter}
+                  setPercussionFilter={setPercussionFilter}
                   strictMode={strictMode}
                   setStrictMode={setStrictMode}
                   anchorRef={instrFilterAnchorRef}

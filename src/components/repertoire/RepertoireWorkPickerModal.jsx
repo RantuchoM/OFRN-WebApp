@@ -29,6 +29,7 @@ import {
 import {
   buildMaxInstrumentationFilterDefaults,
   getInstrumentationFilterLabel,
+  isInstrumentationFilterActive,
 } from "../../utils/instrumentationFilterPresets";
 import {
   getObraEstadoMobileCardStyles,
@@ -175,6 +176,7 @@ export default function RepertoireWorkPickerModal({
   const [debouncedFilters, setDebouncedFilters] = useState(filters);
   const [instrFilters, setInstrFilters] = useState([]);
   const [stringsFilter, setStringsFilter] = useState("all");
+  const [percussionFilter, setPercussionFilter] = useState("all");
   const [strictMode, setStrictMode] = useState(false);
   const [showInstrFilter, setShowInstrFilter] = useState(false);
   const instrFilterAnchorRef = useRef(null);
@@ -258,6 +260,7 @@ export default function RepertoireWorkPickerModal({
         const defaults = buildMaxInstrumentationFilterDefaults(convoked);
         setInstrFilters(defaults.rules);
         setStringsFilter(defaults.stringsFilter);
+        setPercussionFilter(defaults.percussionFilter || "all");
         setStrictMode(defaults.strictMode);
         const total = Object.values(convoked).reduce(
           (s, n) => s + (Number(n) || 0),
@@ -277,8 +280,12 @@ export default function RepertoireWorkPickerModal({
     };
   }, [programId, applyGiraInstrumentationDefaults, supabase]);
 
-  const hasActiveInstrFilter =
-    instrFilters.length > 0 || stringsFilter !== "all" || strictMode;
+  const hasActiveInstrFilter = isInstrumentationFilterActive(
+    instrFilters,
+    stringsFilter,
+    strictMode,
+    percussionFilter,
+  );
 
   const fetchLibrary = useCallback(
     async ({ page = 0, append = false } = {}) => {
@@ -331,6 +338,7 @@ export default function RepertoireWorkPickerModal({
             workMatchesInstrumentationFilter(w, {
               instrFilters,
               stringsFilter,
+              percussionFilter,
               strictMode,
             }),
           );
@@ -378,6 +386,7 @@ export default function RepertoireWorkPickerModal({
       hasActiveInstrFilter,
       instrFilters,
       stringsFilter,
+      percussionFilter,
       strictMode,
     ],
   );
@@ -472,15 +481,12 @@ export default function RepertoireWorkPickerModal({
         return false;
       }
 
-      if (
-        instrFilters.length > 0 ||
-        stringsFilter !== "all" ||
-        strictMode
-      ) {
+      if (hasActiveInstrFilter) {
         if (
           !workMatchesInstrumentationFilter(w, {
             instrFilters,
             stringsFilter,
+            percussionFilter,
             strictMode,
           })
         ) {
@@ -538,8 +544,10 @@ export default function RepertoireWorkPickerModal({
   }, [
     worksLibrary,
     debouncedFilters,
+    hasActiveInstrFilter,
     instrFilters,
     stringsFilter,
+    percussionFilter,
     strictMode,
     sortConfig,
   ]);
@@ -874,6 +882,7 @@ export default function RepertoireWorkPickerModal({
                   instrFilters,
                   stringsFilter,
                   strictMode,
+                  percussionFilter,
                 )}
               </span>
               <IconFilter size={10} className="shrink-0" />
@@ -946,6 +955,7 @@ export default function RepertoireWorkPickerModal({
                 instrFilters,
                 stringsFilter,
                 strictMode,
+                percussionFilter,
               )}
             </span>
             <IconFilter size={10} className="shrink-0" />
@@ -1606,6 +1616,8 @@ export default function RepertoireWorkPickerModal({
           currentFilters={instrFilters}
           stringsFilter={stringsFilter}
           setStringsFilter={setStringsFilter}
+          percussionFilter={percussionFilter}
+          setPercussionFilter={setPercussionFilter}
           strictMode={strictMode}
           setStrictMode={setStrictMode}
           onApply={(newRules) => {

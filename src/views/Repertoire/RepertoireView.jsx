@@ -42,7 +42,10 @@ import TagMultiSelect from "../../components/filters/TagMultiSelect";
 import RepertoireSelectionBar from "../../components/repertoire/RepertoireSelectionBar";
 import InstrumentationFilterModal from "../../components/repertoire/InstrumentationFilterModal";
 import { calculateInstrumentation, workMatchesInstrumentationFilter } from "../../utils/instrumentation";
-import { getInstrumentationFilterLabel } from "../../utils/instrumentationFilterPresets";
+import {
+  getInstrumentationFilterLabel,
+  isInstrumentationFilterActive,
+} from "../../utils/instrumentationFilterPresets";
 import { matchesMultiTokenSearch } from "../../utils/sanitize";
 import {
   ensureObrasCache,
@@ -601,6 +604,7 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
   const [selectedTags, setSelectedTags] = useState(new Set());
   const [instrFilters, setInstrFilters] = useState([]);
   const [stringsFilter, setStringsFilter] = useState("all");
+  const [percussionFilter, setPercussionFilter] = useState("all");
   const [strictMode, setStrictMode] = useState(false);
   const [showLegacyOficialSinDrive, setShowLegacyOficialSinDrive] = useState(false);
   const [showYaProgramado, setShowYaProgramado] = useState(false);
@@ -771,7 +775,7 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
   }, [newObraParam, canEdit]);
 
   // Resetear página al filtrar
-  useEffect(() => { setCurrentPage(1); }, [filters, selectedTags, instrFilters, stringsFilter, strictMode, sortConfig, pageSize, mobileQuickSearch, showYaProgramado]);
+  useEffect(() => { setCurrentPage(1); }, [filters, selectedTags, instrFilters, stringsFilter, percussionFilter, strictMode, sortConfig, pageSize, mobileQuickSearch, showYaProgramado]);
 
   useEffect(() => {
     if (!showYaProgramado) setShowYaProgramadoExportModal(false);
@@ -976,7 +980,7 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
 
   const clearAllFilters = () => {
     setFilters({ titulo: "", compositor: "", pais: "", arreglador: "", estado: "Todos", solicitante: "", duracionMin: "", duracionMax: "", fechaDesde: "", fechaHasta: "", observaciones: "" });
-    setSelectedTags(new Set()); setInstrFilters([]); setStringsFilter("all"); setStrictMode(false);
+    setSelectedTags(new Set()); setInstrFilters([]); setStringsFilter("all"); setPercussionFilter("all"); setStrictMode(false);
     setShowLegacyOficialSinDrive(false);
     setShowYaProgramado(false);
     setMobileQuickSearch("");
@@ -1044,14 +1048,18 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
       if (selectedTags.size > 0 && !work.tags_ids.some((id) => selectedTags.has(id))) return false;
 
       if (
-        instrFilters.length > 0 ||
-        stringsFilter !== "all" ||
-        strictMode
+        isInstrumentationFilterActive(
+          instrFilters,
+          stringsFilter,
+          strictMode,
+          percussionFilter,
+        )
       ) {
         if (
           !workMatchesInstrumentationFilter(work, {
             instrFilters,
             stringsFilter,
+            percussionFilter,
             strictMode,
           })
         ) {
@@ -1090,7 +1098,7 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
         sensitivity: "base",
       });
     });
-  }, [works, filters, selectedTags, instrFilters, stringsFilter, sortConfig, strictMode, showLegacyOficialSinDrive, showYaProgramado, mobileQuickSearch]);
+  }, [works, filters, selectedTags, instrFilters, stringsFilter, percussionFilter, sortConfig, strictMode, showLegacyOficialSinDrive, showYaProgramado, mobileQuickSearch]);
 
   const filteredWorkIds = useMemo(
     () => allFilteredWorks.map((w) => w.id),
@@ -1380,14 +1388,27 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
         },
       });
     });
-    if (instrFilters.length > 0 || stringsFilter !== "all" || strictMode) {
+    if (
+      isInstrumentationFilterActive(
+        instrFilters,
+        stringsFilter,
+        strictMode,
+        percussionFilter,
+      )
+    ) {
       chips.push({
         key: "organico",
-        label: getInstrumentationFilterLabel(instrFilters, stringsFilter, strictMode),
+        label: getInstrumentationFilterLabel(
+          instrFilters,
+          stringsFilter,
+          strictMode,
+          percussionFilter,
+        ),
         tone: "yellow",
         onRemove: () => {
           setInstrFilters([]);
           setStringsFilter("all");
+          setPercussionFilter("all");
           setStrictMode(false);
           setShowMobileInstrFilter(false);
         },
@@ -1419,6 +1440,7 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
     showLegacyOficialSinDrive,
     showYaProgramado,
     stringsFilter,
+    percussionFilter,
     strictMode,
     mobileQuickSearch,
   ]);
@@ -1628,7 +1650,7 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
                     {visibleColumns.pais && <div className="space-y-2 animate-in fade-in slide-in-from-top-1"><div className="flex items-center justify-center text-center text-xs font-bold text-slate-500 uppercase cursor-pointer hover:text-indigo-600" onClick={() => handleSort("pais_nombre")}>País <SortIcon column="pais_nombre" /></div><input className="w-full text-xs p-1.5 border border-slate-300 rounded focus:border-indigo-500 outline-none" placeholder="Buscar..." value={filters.pais} onChange={(e) => setFilters({ ...filters, pais: e.target.value })} /></div>}
                     {visibleColumns.obra && <div className="space-y-2"><div className="flex items-center justify-center text-center text-xs font-bold text-slate-500 uppercase cursor-pointer hover:text-indigo-600" onClick={() => handleSort("titulo")}>Obra <SortIcon column="titulo" /></div><input className="w-full text-xs p-1.5 border border-slate-300 rounded focus:border-indigo-500 outline-none" placeholder="Buscar..." value={filters.titulo} onChange={(e) => setFilters({ ...filters, titulo: e.target.value })} /></div>}
                     {visibleColumns.arreglador && <div className="space-y-2"><div className="flex items-center justify-center text-center text-xs font-bold text-slate-500 uppercase cursor-pointer hover:text-indigo-600" onClick={() => handleSort("arreglador_full")}>Arreglador <SortIcon column="arreglador_full" /></div><input className="w-full text-xs p-1.5 border border-slate-300 rounded focus:border-indigo-500 outline-none" placeholder="Buscar..." value={filters.arreglador} onChange={(e) => setFilters({ ...filters, arreglador: e.target.value })} /></div>}
-                    {visibleColumns.organico && <div className="space-y-2 relative" ref={desktopInstrFilterAnchorRef}><div className="flex items-center justify-center text-center text-xs font-bold text-slate-500 uppercase">Orgánico</div><button onClick={() => setShowInstrFilter(!showInstrFilter)} className={`w-full text-xs p-1.5 border rounded flex items-center justify-between ${instrFilters.length > 0 || stringsFilter !== "all" ? "bg-indigo-50 border-indigo-300 text-indigo-700 font-bold" : "bg-white border-slate-300 text-slate-500"}`}><span>{getInstrumentationFilterLabel(instrFilters, stringsFilter, strictMode)}</span><IconFilter size={10} /></button>{showInstrFilter && <InstrumentationFilterModal onClose={() => setShowInstrFilter(false)} currentFilters={instrFilters} stringsFilter={stringsFilter} setStringsFilter={setStringsFilter} strictMode={strictMode} setStrictMode={setStrictMode} onApply={(newRules) => { setInstrFilters(newRules); setShowInstrFilter(false); }} anchorRef={desktopInstrFilterAnchorRef} />}</div>}
+                    {visibleColumns.organico && <div className="space-y-2 relative" ref={desktopInstrFilterAnchorRef}><div className="flex items-center justify-center text-center text-xs font-bold text-slate-500 uppercase">Orgánico</div><button onClick={() => setShowInstrFilter(!showInstrFilter)} className={`w-full text-xs p-1.5 border rounded flex items-center justify-between ${isInstrumentationFilterActive(instrFilters, stringsFilter, strictMode, percussionFilter) ? "bg-indigo-50 border-indigo-300 text-indigo-700 font-bold" : "bg-white border-slate-300 text-slate-500"}`}><span>{getInstrumentationFilterLabel(instrFilters, stringsFilter, strictMode, percussionFilter)}</span><IconFilter size={10} /></button>{showInstrFilter && <InstrumentationFilterModal onClose={() => setShowInstrFilter(false)} currentFilters={instrFilters} stringsFilter={stringsFilter} setStringsFilter={setStringsFilter} percussionFilter={percussionFilter} setPercussionFilter={setPercussionFilter} strictMode={strictMode} setStrictMode={setStrictMode} onApply={(newRules) => { setInstrFilters(newRules); setShowInstrFilter(false); }} anchorRef={desktopInstrFilterAnchorRef} />}</div>}
                     {visibleColumns.duracion && <div className="space-y-2"><div className="flex items-center justify-center text-center text-xs font-bold text-slate-500 uppercase">Duración (min)</div><div className="flex gap-1"><input className="w-full text-xs p-1 border border-slate-300 rounded text-center outline-none" placeholder="Min" type="number" value={filters.duracionMin} onChange={(e) => setFilters({ ...filters, duracionMin: e.target.value })} /><input className="w-full text-xs p-1 border border-slate-300 rounded text-center outline-none" placeholder="Max" type="number" value={filters.duracionMax} onChange={(e) => setFilters({ ...filters, duracionMax: e.target.value })} /></div></div>}
                     {visibleColumns.estado && (
                       <div className="space-y-2">
@@ -1766,7 +1788,7 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
                         </div>
                       )}
                       {visibleColumns.arreglador && <div className="truncate text-slate-500 text-xs">{work.arreglador_full || "-"}</div>}
-                      {visibleColumns.organico && <div className="flex justify-center"><span className={`bg-slate-50 border border-slate-100 px-1.5 py-0.5 rounded font-mono text-xs w-full text-center leading-tight ${instrFilters.length > 0 || stringsFilter !== "all" ? "bg-yellow-50 text-yellow-700 border-yellow-200 font-bold" : ""}`}>{work.instrumentacion || "-"}</span></div>}
+                      {visibleColumns.organico && <div className="flex justify-center"><span className={`bg-slate-50 border border-slate-100 px-1.5 py-0.5 rounded font-mono text-xs w-full text-center leading-tight ${isInstrumentationFilterActive(instrFilters, stringsFilter, strictMode, percussionFilter) ? "bg-yellow-50 text-yellow-700 border-yellow-200 font-bold" : ""}`}>{work.instrumentacion || "-"}</span></div>}
                       {visibleColumns.duracion && <div className="text-center font-mono text-slate-500 text-xs">{formatDuration(work.duracion_segundos)}</div>}
                       {visibleColumns.estado && (
                         <div className="text-center">
@@ -2276,13 +2298,13 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
                           type="button"
                           onClick={() => setShowMobileInstrFilter((v) => !v)}
                           className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2 py-1.5 text-xs font-bold ${
-                            instrFilters.length > 0 || stringsFilter !== "all" || strictMode
+                            isInstrumentationFilterActive(instrFilters, stringsFilter, strictMode, percussionFilter)
                               ? "border-yellow-300 bg-yellow-50 text-yellow-700"
                               : "border-slate-200 bg-white text-slate-600"
                           }`}
                         >
                           <span className="truncate">
-                            {getInstrumentationFilterLabel(instrFilters, stringsFilter, strictMode)}
+                            {getInstrumentationFilterLabel(instrFilters, stringsFilter, strictMode, percussionFilter)}
                           </span>
                           <IconFilter size={12} />
                         </button>
@@ -2355,6 +2377,8 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
                   currentFilters={instrFilters}
                   stringsFilter={stringsFilter}
                   setStringsFilter={setStringsFilter}
+                  percussionFilter={percussionFilter}
+                  setPercussionFilter={setPercussionFilter}
                   strictMode={strictMode}
                   setStrictMode={setStrictMode}
                   onApply={(newRules) => {
@@ -2428,7 +2452,7 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
                               {formatDuration(work.duracion_segundos)}
                             </span>
                             <span className={`max-w-[9.5rem] truncate rounded border px-1.5 py-0.5 font-mono text-[10px] ${
-                              instrFilters.length > 0 || stringsFilter !== "all"
+                              isInstrumentationFilterActive(instrFilters, stringsFilter, strictMode, percussionFilter)
                                 ? "border-yellow-200 bg-yellow-50 text-yellow-700 font-bold"
                                 : "border-slate-200 bg-white/80 text-slate-500"
                             }`}>

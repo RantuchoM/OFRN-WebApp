@@ -23,8 +23,7 @@ const BASE_INSTRUMENTS = [
 ];
 
 const INSTRUMENTS_OPTS = [
-  { label: "Percusión", value: "perc" },
-  { label: "Timbal", value: "timp" },
+  { label: "Percusión (Tim+Perc)", value: "perc" },
   { label: "Arpa", value: "harp" },
   { label: "Piano/Cel", value: "key" },
   { label: "Cuerdas", value: "str" },
@@ -87,6 +86,8 @@ export default function InstrumentationFilterModal({
   currentFilters,
   stringsFilter,
   setStringsFilter,
+  percussionFilter = "all",
+  setPercussionFilter,
   strictMode,
   setStrictMode,
   anchorRef,
@@ -120,6 +121,7 @@ export default function InstrumentationFilterModal({
     currentFilters,
     stringsFilter,
     strictMode,
+    percussionFilter,
   );
 
   const addRule = () =>
@@ -132,10 +134,15 @@ export default function InstrumentationFilterModal({
     setRules(rules.map((r) => (r.id === id ? { ...r, [field]: val } : r)));
 
   const handleApply = () =>
-    onApply(rules.filter((r) => r.value !== "" && r.value !== null));
+    onApply(
+      rules
+        .filter((r) => r.value !== "" && r.value !== null)
+        .filter((r) => r.instrument !== "timp"),
+    );
 
   const applyPreset = (preset) => {
     setStringsFilter(preset.stringsFilter);
+    setPercussionFilter?.(preset.percussionFilter || "all");
     setStrictMode(preset.strictMode);
     setRules(buildRulesState(preset.rules));
     onApply(preset.rules);
@@ -153,6 +160,7 @@ export default function InstrumentationFilterModal({
       })),
     );
     setStringsFilter("all");
+    setPercussionFilter?.("all");
     setStrictMode(false);
     onApply([]);
   };
@@ -243,6 +251,28 @@ export default function InstrumentationFilterModal({
                 }`}
               >
                 {m === "all" ? "Indif." : m === "with" ? "Con" : "Sin"}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="mb-3 bg-slate-50 p-2 rounded-lg border border-slate-100">
+          <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">
+            Percusión (incluye Timbal)
+          </label>
+          <div className="flex gap-1">
+            {["all", "with", "without"].map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setPercussionFilter?.(m)}
+                className={`flex-1 text-[10px] font-bold py-1 px-2 rounded border ${
+                  percussionFilter === m
+                    ? "bg-indigo-600 text-white border-indigo-600"
+                    : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50"
+                }`}
+              >
+                {m === "all" ? "Indif." : m === "with" ? "Incluye" : "No incluye"}
               </button>
             ))}
           </div>

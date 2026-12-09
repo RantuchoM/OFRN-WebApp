@@ -56,7 +56,8 @@ export const getInstrumentValue = (workString, instrumentKey) => {
   if (!workString) return 0;
   const key = String(instrumentKey).toLowerCase();
 
-  if (key === "timp") return /timp/i.test(workString) ? 1 : 0;
+  if (key === "timp") return /timp|timbal/i.test(workString) ? 1 : 0;
+  // Solo Perc (sin Timbal). El total Tim+Perc es parsePercussionTotalFromString.
   if (key === "perc") {
     const match = workString.match(/perc(?:\.x|x|\+)?(\d+)?/i);
     return match ? (match[1] ? parseInt(match[1], 10) : 1) : 0;
@@ -87,22 +88,16 @@ export function parsePercussionTotalFromString(instString) {
   if (!instString) return 0;
 
   let total = 0;
-  const timpMatch = instString.match(/Timp\.\s*(?:\+(\d+))?/i);
-  if (timpMatch) {
-    const extra = parseInt(timpMatch[1] || "0", 10) || 0;
-    total += 1 + extra;
+  const timpPlus = instString.match(/Timp\.\s*\+(\d+)/i);
+  if (timpPlus) {
+    total += 1 + (parseInt(timpPlus[1], 10) || 0);
+  } else if (/timp|timbal/i.test(instString)) {
+    total += 1;
   }
 
   const percMatch = instString.match(/Perc(?:\.x(\d+))?/i);
   if (percMatch) {
-    const explicitPerc = percMatch[1] ? parseInt(percMatch[1], 10) || 0 : 1;
-    total += explicitPerc;
-  }
-
-  if (!timpMatch && !percMatch) {
-    total =
-      (getInstrumentValue(instString, "timp") || 0) +
-      (getInstrumentValue(instString, "perc") || 0);
+    total += percMatch[1] ? parseInt(percMatch[1], 10) || 0 : 1;
   }
 
   return total;
@@ -417,20 +412,35 @@ export function isWorkInstrumentationClearlyDetermined(obra) {
 /** Filtro de orgánico: obras sin orgánico claro no se excluyen. */
 export function workMatchesInstrumentationFilter(
   obra,
-  { instrFilters = [], stringsFilter = "all", strictMode = false } = {},
+  {
+    instrFilters = [],
+    stringsFilter = "all",
+    percussionFilter = "all",
+    strictMode = false,
+  } = {},
 ) {
   if (!isWorkInstrumentationClearlyDetermined(obra)) return true;
 
   const instr = resolveWorkInstrumentationForFilter(obra);
   const hasStr = hasStrings(instr);
+  const percTotal = parsePercussionTotalFromString(instr);
 
   if (stringsFilter !== "all") {
     if (stringsFilter === "with" && !hasStr) return false;
     if (stringsFilter === "without" && hasStr) return false;
   }
 
+  if (percussionFilter !== "all") {
+    if (percussionFilter === "with" && percTotal <= 0) return false;
+    if (percussionFilter === "without" && percTotal > 0) return false;
+  }
+
   const passActiveRules = instrFilters.every((rule) => {
-    const countInWork = getInstrumentValue(instr, rule.instrument);
+    // En reglas numéricas, `perc` cuenta Timbal + Percusión (mismo criterio que el filtro binario).
+    const countInWork =
+      rule.instrument === "perc"
+        ? parsePercussionTotalFromString(instr)
+        : getInstrumentValue(instr, rule.instrument);
     const targetVal = parseInt(rule.value, 10) || 0;
     if (rule.operator === "eq") return countInWork === targetVal;
     if (rule.operator === "gte") return countInWork >= targetVal;
@@ -441,6 +451,7 @@ export function workMatchesInstrumentationFilter(
 
   if (strictMode) {
     const activeKeys = new Set(instrFilters.map((r) => r.instrument));
+    // Timbal cubierto vía total de percusión; no listar `timp` aparte.
     const masterList = [
       "fl",
       "ob",
@@ -450,15 +461,18 @@ export function workMatchesInstrumentationFilter(
       "tpt",
       "tbn",
       "tba",
-      "timp",
       "perc",
       "harp",
       "key",
     ];
     for (const key of masterList) {
-      if (!activeKeys.has(key) && (getInstrumentValue(instr, key) || 0) > 0) {
-        return false;
+      if (activeKeys.has(key)) continue;
+      if (key === "perc") {
+        if (percussionFilter !== "all") continue;
+        if (percTotal > 0) return false;
+        continue;
       }
+      if ((getInstrumentValue(instr, key) || 0) > 0) return false;
     }
     if (stringsFilter === "all" && hasStr) return false;
     if (instr.includes("+")) return false;
