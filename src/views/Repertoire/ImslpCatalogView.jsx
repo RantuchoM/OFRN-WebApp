@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
   IconCheck,
@@ -19,10 +20,15 @@ import {
 import { useAuth } from "../../context/AuthContext";
 import InstrumentationFilterModal from "../../components/repertoire/InstrumentationFilterModal";
 import TagMultiSelect from "../../components/filters/TagMultiSelect";
+import { fetchRosterForGira } from "../../hooks/useGiraRoster";
 import {
+  computeInstrumentationConvokedFromRoster,
   workMatchesInstrumentationFilter,
 } from "../../utils/instrumentation";
-import { getInstrumentationFilterLabel } from "../../utils/instrumentationFilterPresets";
+import {
+  buildMaxInstrumentationFilterDefaults,
+  getInstrumentationFilterLabel,
+} from "../../utils/instrumentationFilterPresets";
 import { matchesMultiTokenSearch } from "../../utils/sanitize";
 import {
   fetchImslpCatalog,
@@ -219,6 +225,8 @@ export function resolveImslpObraId(row) {
  *   Legacy: Elegir solo si ya hay obra OFRN/solicitud.
  * @param {Iterable<number>|Set<number>|number[]} [props.pendingObraIds]
  * @param {boolean} [props.autoPickAfterSolicitar]
+ * @param {string|number|null} [props.programId] Gira para default de orgánico (máximo convocado).
+ * @param {boolean} [props.applyGiraInstrumentationDefaults] Si true, aplica filtro lte del roster de la gira.
  * @param {string} [props.portalZClass] z-index de modales portal (score/audio/solicitar).
  * @param {string} [props.className] Clases extra del contenedor raíz.
  */
@@ -232,11 +240,21 @@ export default function ImslpCatalogView({
   onPickObra = null,
   pendingObraIds = null,
   autoPickAfterSolicitar = false,
+  programId = null,
+  applyGiraInstrumentationDefaults = true,
   portalZClass = "z-[100]",
   className = "",
 }) {
   const { user, isEditor, isArchivista } = useAuth();
+  const [searchParams] = useSearchParams();
   const canSolicitar = Boolean(isEditor || isArchivista);
+  const effectiveProgramId = useMemo(() => {
+    if (programId != null && String(programId).trim() !== "") {
+      return programId;
+    }
+    const fromUrl = searchParams.get("giraId");
+    return fromUrl || null;
+  }, [programId, searchParams]);
   const canImportUrl = canSolicitar;
   const batchEnabled =
     Boolean(batchPickMode) && typeof onToggleImslpRow === "function";
@@ -285,6 +303,7 @@ export default function ImslpCatalogView({
   const [stringsFilter, setStringsFilter] = useState("all");
   const [strictMode, setStrictMode] = useState(false);
   const [showInstrFilter, setShowInstrFilter] = useState(false);
+  const [giraInstrHint, setGiraInstrHint] = useState("");
   // Arranca colapsado para priorizar resultados; se abre con Filtros / foco en título.
   const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [page, setPage] = useState(1);
@@ -298,6 +317,44 @@ export default function ImslpCatalogView({
   const [importingUrl, setImportingUrl] = useState(false);
   const resultsScrollRef = useRef(null);
   const lastScrollTopRef = useRef(0);
+  const instrFilterAnchorRef = useRef(null);
+
+  useEffect(() => {
+    if (!applyGiraInstrumentationDefaults || !effectiveProgramId || !supabase) {
+      return undefined;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const { roster } = await fetchRosterForGira(
+          supabase,
+          { id: effectiveProgramId },
+          { lite: true },
+        );
+        if (cancelled) return;
+        const convoked = computeInstrumentationConvokedFromRoster(roster);
+        const defaults = buildMaxInstrumentationFilterDefaults(convoked);
+        setInstrFilters(defaults.rules);
+        setStringsFilter(defaults.stringsFilter);
+        setStrictMode(defaults.strictMode);
+        const total = Object.values(convoked).reduce(
+          (s, n) => s + (Number(n) || 0),
+          0,
+        );
+        if (total > 0) {
+          setGiraInstrHint(
+            `Filtro inicial: orgánico máximo convocado en la gira (${defaults.rules.filter((r) => Number(r.value) > 0).length} familias).`,
+          );
+          setFiltersExpanded(true);
+        }
+      } catch (e) {
+        console.warn("ImslpCatalogView: orgánico gira", e);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [applyGiraInstrumentationDefaults, effectiveProgramId, supabase]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -535,6 +592,7 @@ export default function ImslpCatalogView({
     setStringsFilter("all");
     setStrictMode(false);
     setSinSolistas(false);
+    setGiraInstrHint("");
   };
 
   const closeImportUrl = () => {
@@ -943,13 +1001,18 @@ export default function ImslpCatalogView({
                 onChange={setSelectedTagIds}
               />
             </div>
-            <div className="flex flex-col gap-1 text-[10px] font-bold uppercase text-slate-500 relative">
+            <div
+              className="flex flex-col gap-1 text-[10px] font-bold uppercase text-slate-500 relative"
+              ref={instrFilterAnchorRef}
+            >
               Orgánico
               <button
                 type="button"
                 onClick={() => setShowInstrFilter((v) => !v)}
                 className={`w-full h-8 text-xs font-normal normal-case px-2 border rounded-lg flex items-center justify-between ${
-                  instrFilters.length > 0 || stringsFilter !== "all"
+                  instrFilters.length > 0 ||
+                  stringsFilter !== "all" ||
+                  strictMode
                     ? "bg-indigo-50 border-indigo-300 text-indigo-700 font-bold"
                     : "bg-white border-slate-300 text-slate-600"
                 }`}
@@ -963,6 +1026,11 @@ export default function ImslpCatalogView({
                 </span>
                 <IconFilter size={12} />
               </button>
+              {giraInstrHint ? (
+                <p className="normal-case font-medium text-[10px] text-indigo-600/90 leading-snug">
+                  {giraInstrHint}
+                </p>
+              ) : null}
               {showInstrFilter && (
                 <InstrumentationFilterModal
                   onClose={() => setShowInstrFilter(false)}
@@ -971,6 +1039,7 @@ export default function ImslpCatalogView({
                   setStringsFilter={setStringsFilter}
                   strictMode={strictMode}
                   setStrictMode={setStrictMode}
+                  anchorRef={instrFilterAnchorRef}
                   onApply={(rules) => {
                     setInstrFilters(rules);
                     setShowInstrFilter(false);

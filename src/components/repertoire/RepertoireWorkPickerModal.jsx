@@ -1401,6 +1401,10 @@ export default function RepertoireWorkPickerModal({
                 batchPickMode
                 onToggleImslpRow={toggleImslpRow}
                 pendingImslpRowIds={[...pendingImslpById.keys()]}
+                programId={programId}
+                applyGiraInstrumentationDefaults={
+                  applyGiraInstrumentationDefaults
+                }
                 portalZClass="z-[10050]"
                 className="!p-1.5 md:!p-2"
               />

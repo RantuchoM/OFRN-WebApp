@@ -241,9 +241,38 @@ export function imslpProseInstrToOfrn(raw) {
     .replace(/\n+/g, ", ")
     .replace(/\s+/g, " ")
     .trim();
-  if (!text || !/\d/.test(text)) {
-    if (/string/i.test(text)) return "Str";
-    return "";
+  if (!text) return "";
+  const head = text.replace(/\s+/g, " ").trim();
+  // Solo rótulo genérico de orquesta (sin familias) — no inventar 2.2.2.2.
+  if (
+    /^(?:(?:theater|theatre|salon|small|chamber|symphony|full|sinfonica|sinfónica)\s+)?(?:orchestra|orquesta(?:\s+sinfónica)?)(?:\s*[?:.]?)?$/i.test(
+      head,
+    )
+  ) {
+    return "Orch";
+  }
+  if (/^wind\s*band$/i.test(head) || /^banda$/i.test(head)) return "Band";
+  if (/^wind\s*quintet$/i.test(head) || /^quinteto\s+de\s+maderas$/i.test(head)) {
+    return "1.1.1.1 - 1.0.0.0";
+  }
+  // Sin dígitos: antes se cortaba aquí y se perdían listados tipo
+  // "flute, oboe, clarinet, bassoon, horn" (1 por nombre vía countNamed).
+  if (!/\d/.test(text)) {
+    if (
+      /^(?:strings?|string orchestra|cuerdas)(?:\s*[?:.]?)?$/i.test(head)
+    ) {
+      return "Str";
+    }
+    // Si no hay nombres de instrumento reconocibles, no seguir.
+    if (
+      !/\b(flute|oboe|clarinet|bassoon|horn|trumpet|trombone|tuba|violin|viola|cello|bass|harp|piano|timp|perc|organ|piccolo|cornet)\b/i.test(
+        text,
+      )
+    ) {
+      if (/string/i.test(text)) return "Str";
+      if (/orchestr/i.test(text) || /orquesta/i.test(text)) return "Orch";
+      return "";
+    }
   }
   const lower = text.toLowerCase();
 
@@ -336,6 +365,335 @@ export function resolveInstrumentacion(raw) {
   return prose || shorthand || "";
 }
 
+/**
+ * Cuenta familias OFRN a partir de nombres/descripciones de archivos de ===Parts===.
+ * Ej: Clarinet_1.pdf, Violin I, "Flute 2" → 2.?.?.? / Str.
+ */
+/** Fin de token de instrumento en nombres PDF (permite Clarinet_1). */
+const PEND = "(?=$|[\\s._\\-(),]|\\.[a-z]{2,4}$)";
+
+const PART_FAMILY_PATTERNS = [
+  {
+    key: "picc",
+    re: new RegExp(`(?:^|[\\s._\\-])(?:piccolos?|picc\\.?|pikkolo)${PEND}`, "i"),
+  },
+  {
+    key: "fl",
+    re: new RegExp(`(?:^|[\\s._\\-])(?:flutes?|flauti?|flöten?|fl\\.)${PEND}`, "i"),
+  },
+  {
+    key: "ob",
+    re: new RegExp(`(?:^|[\\s._\\-])(?:oboes?|oboi|hautbois|ob\\.)${PEND}`, "i"),
+  },
+  {
+    key: "eh",
+    re: /english\s+horns?|cors?\s+anglais|eng\.?\s*hn/i,
+  },
+  {
+    key: "bcl",
+    re: /bass\s+clarinets?|bcl|clarone/i,
+  },
+  {
+    key: "cl",
+    re: new RegExp(
+      `(?:^|[\\s._\\-])(?:clarinets?|clarinetti?|klarinetten?|cl\\.)${PEND}`,
+      "i",
+    ),
+  },
+  {
+    key: "cbn",
+    re: /contrabassoons?|double\s+bassoons?|cbn|cfg/i,
+  },
+  {
+    key: "bn",
+    re: new RegExp(
+      `(?:^|[\\s._\\-])(?:bassoons?|fagott[ei]?|bn\\.|fg\\.)${PEND}`,
+      "i",
+    ),
+  },
+  {
+    key: "hn",
+    re: new RegExp(
+      `(?:^|[\\s._\\-])(?:(?:french\\s+)?horns?|cornos?|hn\\.)${PEND}|\\bcors?\\b(?!\\s+anglais)`,
+      "i",
+    ),
+  },
+  {
+    key: "tpt",
+    re: new RegExp(
+      `(?:^|[\\s._\\-])(?:trumpets?|cornets?|trombe?|tpt\\.|trp\\.)${PEND}`,
+      "i",
+    ),
+  },
+  {
+    key: "tbn",
+    re: new RegExp(
+      `(?:^|[\\s._\\-])(?:trombones?|tbn\\.)${PEND}`,
+      "i",
+    ),
+  },
+  {
+    key: "tba",
+    re: new RegExp(`(?:^|[\\s._\\-])(?:tubas?|tba\\.)${PEND}`, "i"),
+  },
+  {
+    key: "timp",
+    re: /timpani|timp\.?|kettle\s*drums?|pauken/i,
+  },
+  {
+    key: "perc",
+    re: /percussion|\bperc\.?\b|\bdrums?\b|triangle|cymbals?|bass\s+drum|snare|tambourine|xylophone|glockenspiel|\bbells?\b/i,
+  },
+  {
+    key: "hp",
+    re: new RegExp(`(?:^|[\\s._\\-])(?:harps?|arpa|hp\\.)${PEND}`, "i"),
+  },
+  {
+    key: "key",
+    re: /pianos?|celestas?|organs?|keyboard|harmonium|\bpno\.?\b|\bpf\.?\b/i,
+  },
+  {
+    key: "str",
+    re: new RegExp(
+      `(?:^|[\\s._\\-])(?:violins?|vlns?|vn\\.|violas?|va\\.|cellos?|violoncellos?|vc\\.|contrabass(?:es)?|cb\\.|strings?|strs?|cuerdas|(?:double\\s+)?bass(?:es)?)${PEND}`,
+      "i",
+    ),
+  },
+];
+
+function partSeatNumber(token) {
+  const s = String(token || "");
+  const m =
+    s.match(
+      /(?:^|[_\s.-])(?:no\.?\s*|n[°º.]?\s*|number\s*)?([1-4])(?:\b|[_\s.-]|$)/i,
+    ) || s.match(/_([1-4])(?:_|\.|$)/);
+  if (!m) return 1;
+  const n = parseInt(m[1], 10);
+  return Number.isFinite(n) && n >= 1 && n <= 4 ? n : 1;
+}
+
+function isScoreLikePartToken(token) {
+  return /score|partitura|conductor|orchparts|complete\s*score|full\s*score/i.test(
+    String(token || ""),
+  );
+}
+
+/**
+ * @param {{ fileNames?: string[], descriptions?: string[], notes?: string }} evidence
+ * @returns {string} shorthand OFRN o ""
+ */
+export function instrumentacionFromPartsEvidence(evidence = {}) {
+  const fileNames = Array.isArray(evidence.fileNames) ? evidence.fileNames : [];
+  const descriptions = Array.isArray(evidence.descriptions)
+    ? evidence.descriptions
+    : [];
+  const notes = String(evidence.notes || "");
+  const tokens = [];
+  for (const n of fileNames) {
+    if (!n || isScoreLikePartToken(n)) continue;
+    tokens.push(String(n));
+  }
+  for (const d of descriptions) {
+    if (!d || isScoreLikePartToken(d)) continue;
+    // "Flute 1, 2" / "Violins I, II" → trozos
+    const chunks = String(d)
+      .split(/[,;/|]+/)
+      .map((c) => c.trim())
+      .filter(Boolean);
+    if (chunks.length > 1) tokens.push(...chunks);
+    else tokens.push(String(d));
+  }
+  if (notes) {
+    const included = notes.match(
+      /parts?\s+included\s*:?\s*([^.;]+(?:\.[^.;]+)*)/i,
+    );
+    if (included?.[1]) {
+      tokens.push(
+        ...included[1]
+          .split(/[,;/]+/)
+          .map((c) => c.trim())
+          .filter(Boolean),
+      );
+    } else {
+      tokens.push(notes);
+    }
+  }
+
+  if (!tokens.length) return "";
+
+  const maxBy = {
+    picc: 0,
+    fl: 0,
+    ob: 0,
+    eh: 0,
+    cl: 0,
+    bcl: 0,
+    bn: 0,
+    cbn: 0,
+    hn: 0,
+    tpt: 0,
+    tbn: 0,
+    tba: 0,
+    timp: 0,
+    perc: 0,
+    hp: 0,
+    key: 0,
+    str: 0,
+  };
+
+  for (const token of tokens) {
+    const t = decodeEntities(String(token));
+    // PDF agregado sin instrumento en el nombre
+    if (
+      /orchparts|parts\.pdf|all[_-\s]?parts|complete[_-\s]?parts/i.test(t) &&
+      !PART_FAMILY_PATTERNS.some((p) => p.key !== "str" && p.re.test(t))
+    ) {
+      continue;
+    }
+    for (const { key, re } of PART_FAMILY_PATTERNS) {
+      if (!re.test(t)) continue;
+      if (key === "str" || key === "timp" || key === "perc" || key === "key") {
+        maxBy[key] = Math.max(maxBy[key], 1);
+      } else if (key === "hp") {
+        maxBy[key] = Math.max(maxBy[key], partSeatNumber(t));
+      } else {
+        maxBy[key] = Math.max(maxBy[key], partSeatNumber(t));
+      }
+    }
+  }
+
+  const flTotal = maxBy.fl + maxBy.picc;
+  const flLabel =
+    maxBy.picc > 0 && maxBy.fl > 0
+      ? `${flTotal}(Picc)`
+      : flTotal > 0
+        ? String(flTotal)
+        : "0";
+  const obTotal = maxBy.ob + maxBy.eh;
+  const obLabel =
+    maxBy.eh > 0 && maxBy.ob > 0
+      ? `${obTotal}(EH)`
+      : obTotal > 0
+        ? String(obTotal)
+        : "0";
+  const clTotal = maxBy.cl + maxBy.bcl;
+  const clLabel = clTotal > 0 ? String(clTotal) : "0";
+  const bnTotal = maxBy.bn + maxBy.cbn;
+  const bnLabel =
+    maxBy.cbn > 0 && maxBy.bn > 0
+      ? `${bnTotal}(CFg)`
+      : bnTotal > 0
+        ? String(bnTotal)
+        : "0";
+
+  const ww = [flLabel, obLabel, clLabel, bnLabel].join(".");
+  const br = [maxBy.hn, maxBy.tpt, maxBy.tbn, maxBy.tba].join(".");
+  const hasWw = ww !== "0.0.0.0";
+  const hasBr = br !== "0.0.0.0";
+  if (
+    !hasWw &&
+    !hasBr &&
+    !maxBy.timp &&
+    !maxBy.perc &&
+    !maxBy.hp &&
+    !maxBy.key &&
+    !maxBy.str
+  ) {
+    return "";
+  }
+
+  const parts = [];
+  if (hasWw && hasBr) {
+    parts.push(ww, br);
+  } else if (hasWw) {
+    parts.push(ww);
+  } else if (hasBr) {
+    const compact = [];
+    if (maxBy.hn) compact.push(maxBy.hn === 1 ? "Hn" : `${maxBy.hn}Hn`);
+    if (maxBy.tpt) compact.push(maxBy.tpt === 1 ? "Tpt" : `${maxBy.tpt}Tpt`);
+    if (maxBy.tbn) compact.push(maxBy.tbn === 1 ? "Tbn" : `${maxBy.tbn}Tbn`);
+    if (maxBy.tba) compact.push(maxBy.tba === 1 ? "Tba" : `${maxBy.tba}Tba`);
+    if (compact.length) parts.push(compact.join("."));
+  }
+  if (maxBy.timp) {
+    parts.push(maxBy.perc ? `Timp.+${maxBy.perc}` : "Timp");
+  } else if (maxBy.perc) {
+    parts.push(maxBy.perc === 1 ? "Perc" : `Perc.x${maxBy.perc}`);
+  }
+  if (maxBy.hp === 1) parts.push("Hp");
+  else if (maxBy.hp > 1) parts.push(`${maxBy.hp}Hp`);
+  if (maxBy.key) parts.push("Key");
+  if (maxBy.str) parts.push("Str");
+  return parts.join(" - ");
+}
+
+/** Recolecta File Name/Description + notes de ===Parts=== / ===Scores and Parts===. */
+export function extractPartsEvidenceFromWikitext(wikitext) {
+  const text = String(wikitext || "");
+  const fileNames = [];
+  const descriptions = [];
+  const noteChunks = [];
+  const sections = text.split(/\n(?===)/);
+  for (const section of sections) {
+    const title = (section.split("\n", 1)[0] || "").replace(/=+/g, "").trim();
+    if (
+      !/^Parts$/i.test(title) &&
+      !/^Scores and Parts$/i.test(title)
+    ) {
+      continue;
+    }
+    const blocks = [
+      ...section.matchAll(/\{\{#fte:imslpfile([\s\S]*?)\n\}\}/g),
+    ].map((m) => m[1]);
+    for (const block of blocks) {
+      const fields = {};
+      for (const m of block.matchAll(/\|([^=|\n]+)=([^\n]*)/g)) {
+        fields[m[1].trim()] = m[2].trim();
+      }
+      for (let i = 1; i <= 80; i++) {
+        const n = fields[`File Name ${i}`];
+        if (n) fileNames.push(n);
+        const d = fields[`File Description ${i}`];
+        if (d) descriptions.push(stripWiki(d));
+      }
+      const notes = stripWiki(fields["Misc. Notes"] || "");
+      if (notes) noteChunks.push(notes);
+    }
+  }
+  return {
+    fileNames: [...new Set(fileNames)],
+    descriptions: [...new Set(descriptions)],
+    notes: noteChunks.join(" | ").slice(0, 2000),
+  };
+}
+
+export function resolveInstrumentacionWithParts(instrRaw, wikitext, editions) {
+  const fromRaw = resolveInstrumentacion(instrRaw);
+  const evidence = extractPartsEvidenceFromWikitext(wikitext);
+  if (Array.isArray(editions)) {
+    for (const ed of editions) {
+      for (const f of ed?.partsFiles || []) evidence.fileNames.push(f);
+      for (const f of ed?.fileNames || []) evidence.fileNames.push(f);
+      if (ed?.notes) {
+        evidence.notes = evidence.notes
+          ? `${evidence.notes} | ${ed.notes}`
+          : String(ed.notes);
+      }
+    }
+  }
+  evidence.fileNames = [...new Set(evidence.fileNames)];
+  const fromParts = instrumentacionFromPartsEvidence(evidence);
+  // Preferir partes si aportan familias concretas; si no, prosa/InstrDetail.
+  if (fromParts) {
+    const partsHasCounts = /\d/.test(fromParts) || /Str|Orch|Band|Key|Hn|Tpt/.test(fromParts);
+    const rawIsGeneric = !fromRaw || /^(Orch|Band|Str|Key)$/i.test(fromRaw);
+    if (rawIsGeneric || (partsHasCounts && fromParts.length >= fromRaw.length)) {
+      return fromParts;
+    }
+  }
+  return fromRaw || fromParts || "";
+}
+
 export function copyrightFromCategories(categories) {
   const cats = (categories || []).map((c) =>
     String(c?.["*"] || c || "").replace(/^Category:/, ""),
@@ -405,11 +763,12 @@ function parseFileBlock(block) {
     publisher: publisher.slice(0, 160),
     copyright,
     notes: notes.slice(0, 200),
-    fileNames: fileNames.slice(0, 12),
+    fileNames: fileNames.slice(0, 40),
     hasScore: Boolean(isScore),
     hasParts: Boolean(isParts),
-    scoreFiles: scoreFiles.slice(0, 3),
-    partsFiles: fileNames.filter((n) => !scoreFiles.includes(n)).slice(0, 8),
+    scoreFiles: scoreFiles.slice(0, 8),
+    // Guardar más partes: sirven para deducir orgánico OFRN.
+    partsFiles: fileNames.filter((n) => !scoreFiles.includes(n)).slice(0, 40),
   };
 }
 
@@ -574,7 +933,6 @@ export function enrichFromWikitext(wikitext, categories, row) {
     fieldBlock(wikitext, "InstrDetail") ||
     fieldValue(wikitext, "Instrumentation") ||
     "";
-  const instrumentacion = resolveInstrumentacion(instrRaw);
   const durationRaw = fieldValue(wikitext, "Average Duration");
   const duration_seconds = parseImslpDurationToSeconds(durationRaw);
   const key_raw = formatImslpKey(fieldValue(wikitext, "Key"));
@@ -617,6 +975,8 @@ export function enrichFromWikitext(wikitext, categories, row) {
     /===Scores and Parts===/i.test(wikitext) ||
     row.has_parts !== false;
   const editions = extractEditions(wikitext, 3);
+  const instrumentacion =
+    resolveInstrumentacionWithParts(instrRaw, wikitext, editions) || null;
   const copyright_status =
     copyrightFromCategories(categories) ||
     (editions.some((e) => /public domain/i.test(e.copyright || ""))
@@ -625,7 +985,7 @@ export function enrichFromWikitext(wikitext, categories, row) {
 
   return {
     instrumentation_raw: stripWiki(instrRaw).slice(0, 2000) || null,
-    instrumentacion: instrumentacion || null,
+    instrumentacion,
     duration_seconds,
     key_raw,
     work_number,
