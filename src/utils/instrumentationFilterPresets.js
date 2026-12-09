@@ -58,8 +58,12 @@ export const INSTRUMENTATION_FILTER_PRESETS = [
   },
 ];
 
+/** Percusión/Timbal no entran como reglas numéricas (solo toggle Lleva/No lleva/Indif.). */
+export const stripPercussionNumericRules = (rules = []) =>
+  rules.filter((r) => r.instrument !== "perc" && r.instrument !== "timp");
+
 const normalizeRules = (rules = []) =>
-  rules
+  stripPercussionNumericRules(rules)
     .map((r) => ({
       instrument: r.instrument,
       operator: r.operator,
@@ -99,13 +103,14 @@ export const getInstrumentationFilterLabel = (
     percussionFilter,
   );
   if (preset) return preset.label;
-  if (rules.length > 0) return `${rules.length} reglas`;
+  const numericRules = stripPercussionNumericRules(rules);
+  if (numericRules.length > 0) return `${numericRules.length} reglas`;
 
   const parts = [];
   if (stringsFilter === "with") parts.push("Con Cuerdas");
   if (stringsFilter === "without") parts.push("Sin Cuerdas");
-  if (percussionFilter === "with") parts.push("Incluye Percusión");
-  if (percussionFilter === "without") parts.push("No incluye Percusión");
+  if (percussionFilter === "with") parts.push("Lleva Percusión");
+  if (percussionFilter === "without") parts.push("No lleva Percusión");
   if (parts.length > 0) return parts.join(" · ");
   if (strictMode) return "Modo estricto";
   return "Filtrar";
@@ -117,7 +122,7 @@ export const isInstrumentationFilterActive = (
   strictMode = false,
   percussionFilter = "all",
 ) =>
-  rules.length > 0 ||
+  stripPercussionNumericRules(rules).length > 0 ||
   stringsFilter !== "all" ||
   strictMode ||
   percussionFilter !== "all";
@@ -138,7 +143,8 @@ const COLUMN_TO_FILTER_INSTR = {
 /**
  * Filtros por defecto para buscar obras que no superen el orgánico convocado en la gira.
  * Usa operador `lte` por familia; cuerdas: "with" si hay arcos convocados, "without" si no.
- * Percusión: Timbal + Perc sumados en una sola regla `perc` (timbal cuenta como percusión).
+ * Percusión: solo binaria (Lleva / No lleva / Indif.); Timbal cuenta como percusión.
+ * Sin Tim+Perc convocados → "No lleva"; si hay → Indif. (no hay tope numérico).
  */
 export function buildMaxInstrumentationFilterDefaults(convokedMap = {}) {
   const rules = [];
@@ -150,14 +156,13 @@ export function buildMaxInstrumentationFilterDefaults(convokedMap = {}) {
 
   const timCount = Number(convokedMap.Tim) || 0;
   const percCount = Number(convokedMap.Perc) || 0;
-  rules.push(makeRule("perc", "lte", timCount + percCount));
-
   const stringsFilter = (Number(convokedMap.Str) || 0) > 0 ? "with" : "without";
+  const percussionFilter = timCount + percCount > 0 ? "all" : "without";
 
   return {
     rules,
     stringsFilter,
-    percussionFilter: "all",
+    percussionFilter,
     strictMode: false,
   };
 }

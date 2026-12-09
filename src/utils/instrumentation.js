@@ -435,12 +435,12 @@ export function workMatchesInstrumentationFilter(
     if (percussionFilter === "without" && percTotal > 0) return false;
   }
 
-  const passActiveRules = instrFilters.every((rule) => {
-    // En reglas numéricas, `perc` cuenta Timbal + Percusión (mismo criterio que el filtro binario).
-    const countInWork =
-      rule.instrument === "perc"
-        ? parsePercussionTotalFromString(instr)
-        : getInstrumentValue(instr, rule.instrument);
+  // Percusión/Timbal solo por percussionFilter binario; ignorar restos numéricos.
+  const numericFilters = instrFilters.filter(
+    (rule) => rule.instrument !== "perc" && rule.instrument !== "timp",
+  );
+  const passActiveRules = numericFilters.every((rule) => {
+    const countInWork = getInstrumentValue(instr, rule.instrument);
     const targetVal = parseInt(rule.value, 10) || 0;
     if (rule.operator === "eq") return countInWork === targetVal;
     if (rule.operator === "gte") return countInWork >= targetVal;
@@ -450,8 +450,8 @@ export function workMatchesInstrumentationFilter(
   if (!passActiveRules) return false;
 
   if (strictMode) {
-    const activeKeys = new Set(instrFilters.map((r) => r.instrument));
-    // Timbal cubierto vía total de percusión; no listar `timp` aparte.
+    const activeKeys = new Set(numericFilters.map((r) => r.instrument));
+    // Timbal cubierto vía percussionFilter / total de percusión; no listar `timp`.
     const masterList = [
       "fl",
       "ob",

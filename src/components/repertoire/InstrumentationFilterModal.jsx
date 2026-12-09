@@ -4,6 +4,7 @@ import { IconPlus, IconTrash, IconX } from "../ui/Icons";
 import {
   INSTRUMENTATION_FILTER_PRESETS,
   findMatchingInstrumentationPreset,
+  stripPercussionNumericRules,
 } from "../../utils/instrumentationFilterPresets";
 
 const PANEL_WIDTH = 320;
@@ -23,15 +24,15 @@ const BASE_INSTRUMENTS = [
 ];
 
 const INSTRUMENTS_OPTS = [
-  { label: "Percusión (Tim+Perc)", value: "perc" },
   { label: "Arpa", value: "harp" },
   { label: "Piano/Cel", value: "key" },
   { label: "Cuerdas", value: "str" },
 ];
 
 const buildRulesState = (activeRules = []) => {
+  const cleaned = stripPercussionNumericRules(activeRules);
   const existingMap = {};
-  activeRules.forEach((r) => {
+  cleaned.forEach((r) => {
     existingMap[r.instrument] = r;
   });
   return BASE_INSTRUMENTS.map((base) => {
@@ -47,7 +48,7 @@ const buildRulesState = (activeRules = []) => {
       label: base.label,
     };
   }).concat(
-    activeRules.filter((r) => !BASE_INSTRUMENTS.some((b) => b.id === r.instrument)),
+    cleaned.filter((r) => !BASE_INSTRUMENTS.some((b) => b.id === r.instrument)),
   );
 };
 
@@ -127,7 +128,7 @@ export default function InstrumentationFilterModal({
   const addRule = () =>
     setRules([
       ...rules,
-      { id: Date.now(), instrument: "perc", operator: "eq", value: 0, isBase: false },
+      { id: Date.now(), instrument: "harp", operator: "eq", value: 0, isBase: false },
     ]);
   const removeRule = (id) => setRules(rules.filter((r) => r.id !== id));
   const updateRule = (id, field, val) =>
@@ -135,17 +136,18 @@ export default function InstrumentationFilterModal({
 
   const handleApply = () =>
     onApply(
-      rules
-        .filter((r) => r.value !== "" && r.value !== null)
-        .filter((r) => r.instrument !== "timp"),
+      stripPercussionNumericRules(
+        rules.filter((r) => r.value !== "" && r.value !== null),
+      ),
     );
 
   const applyPreset = (preset) => {
+    const cleanRules = stripPercussionNumericRules(preset.rules);
     setStringsFilter(preset.stringsFilter);
     setPercussionFilter?.(preset.percussionFilter || "all");
     setStrictMode(preset.strictMode);
-    setRules(buildRulesState(preset.rules));
-    onApply(preset.rules);
+    setRules(buildRulesState(cleanRules));
+    onApply(cleanRules);
   };
 
   const clearFilters = () => {
@@ -272,7 +274,7 @@ export default function InstrumentationFilterModal({
                     : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50"
                 }`}
               >
-                {m === "all" ? "Indif." : m === "with" ? "Incluye" : "No incluye"}
+                {m === "all" ? "Indif." : m === "with" ? "Lleva" : "No lleva"}
               </button>
             ))}
           </div>

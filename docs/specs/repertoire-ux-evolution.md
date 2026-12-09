@@ -76,7 +76,7 @@ Permitir mover obras dentro del mismo bloque y entre bloques con feedback visual
 - **Ubicaciones:** `RepertoireWorkPickerModal` (Agregar Obra en repertorio de gira + opciones de placeholder) y columna Orgánico en `RepertoireView.jsx`
 - **Default orgánico gira:** al abrir el picker con `programId`, se precargan reglas `lte` por familia según músicos convocados (excl. ausentes). Cuerdas: **Con** (`with`) si hay arcos convocados; **Sin** (`without`) si no (antes quedaba en Indif. / `all` cuando había cuerdas).
 - **Chips de un clic:** Solo cuerdas, Quinteto de maderas, Quinteto de metales, Vientos (sin cuerdas), Solo percusión
-- **Percusión binaria (2026-12-09):** panel con Indif. / Incluye / No incluye (`percussionFilter`); el Timbal cuenta como percusión (`parsePercussionTotalFromString`). Extra numérico `perc` = Tim+Perc; se quitó Timbal del desplegable Extra. Defaults de gira: una sola regla `perc lte (Tim+Perc)`.
+- **Percusión binaria (2026-12-09):** panel Indif. / Lleva / No lleva (`percussionFilter`); Timbal cuenta como percusión. **Sin** regla numérica Extra de Percusión/Timbal (ni en defaults de gira: sin Tim+Perc → No lleva; con → Indif.).
 - **Comportamiento:** al elegir un preset se aplican `stringsFilter`, `percussionFilter`, `strictMode` y reglas de instrumentos; el botón Orgánico muestra el nombre del preset activo
 - **Modal Agregar Obra:** un preset o filtro de orgánico activo dispara la carga de la biblioteca sin exigir texto en compositor/obra/arreglador. **(2026-12-05)** La biblioteca sale del IndexedDB (`repertoireDailyCache` / `ensureObrasCache`), el mismo que Archivo, IMSLP y CommandPalette: filtro cliente + paginación local; reentrada = solo delta `updated_at > last_sync` (sin full por día; invalidación logout / schema / TTL largo). **(2026-12-06)** Botón **Explorar IMSLP** abre el catálogo embebido; **Elegir** con la misma estética del picker; **Agregar** solicita y agrega el lote junto; ver `docs/specs/imslp-catalog-repertorio.md`.
 - **Búsqueda por compositor/arreglador (2026-11-02):** el picker resuelve IDs en `compositores` + `obras_compositores` en servidor (mismo criterio multi-token que el resto de la app). Antes filtraba en cliente sobre las primeras ~2000 obras ordenadas por título, así que por compositor faltaban obras que sí aparecían buscando por título (`ilike` en DB). Con persona, se trae el set completo de obras ligadas (tope 2000 links); el orgánico sigue filtrándose en cliente.
@@ -95,7 +95,7 @@ Permitir mover obras dentro del mismo bloque y entre bloques con feedback visual
 | Quinteto de maderas | Sin | Indif. | Sí | fl/ob/cl/bn/hn = 1 |
 | Quinteto de metales | Sin | Indif. | Sí | hn=1, tpt=2, tbn=1, tba=1 |
 | Vientos (sin cuerdas) | Sin | Indif. | No | Solo excluye cuerdas |
-| Solo percusión | Sin | Incluye | Sí | Solo percusión (Timbal cuenta) |
+| Solo percusión | Sin | Lleva | Sí | Solo percusión (Timbal cuenta) |
 
 ---
 
