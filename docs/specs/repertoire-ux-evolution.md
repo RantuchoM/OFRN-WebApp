@@ -1826,7 +1826,7 @@ Había **53** obras sin fila `obras_compositores` con `rol = compositor`. Seed `
 
 ### Completado (2026-12-08) — Kondo *Super Mario Theme Song* [cuarteto de vientos] (obra **3935**)
 
-Fuente: `Downloads` (5 PDFs MuseScore Wind Quartet + 2 `.mscz`). Sin split/crop (partes ya sueltas). `link_drive` directo en [Para acomodar](https://drive.google.com/open?id=1fOz1Z021_8BPFFz50QJHmNNbedORU4Y1) (**no** `copiar_carpeta_a_archivo`). Compositor **Koji Kondo** (id 187); MuseScore sin arranger/meta. Orgánico `1.1.1.1 - 0.0.0.0`. Duración/`link_youtube` = `NULL` (sin fuente fiable del arreglo).
+Fuente: `Downloads` (5 PDFs MuseScore Wind Quartet + 2 `.mscz`). Sin split/crop (partes ya sueltas). `link_drive` directo en [Para acomodar](https://drive.google.com/open?id=1fOz1Z021_8BPFFz50QJHmNNbedORU4Y1) (**no** `copiar_carpeta_a_archivo`). Compositor **Koji Kondo** (id 187); MuseScore sin arranger/meta. Orgánico `1.1.1.1 - 0.0.0.0`. `link_youtube` sigue `NULL`. Duración estimada **120 s** (tema de Kondo en Deezer, 2:00; no es el timing del cuarteto).
 
 | Artefacto | Rol |
 |-----------|-----|
@@ -1837,4 +1837,18 @@ Fuente: `Downloads` (5 PDFs MuseScore Wind Quartet + 2 `.mscz`). Sin split/crop 
 
 - [x] 5 PDFs canónicos + 2 MuseScore en Para acomodar
 - [x] Particellas con `url_archivo` Drive
-- [ ] Duración / YouTube del arreglo (dejar NULL hasta fuente clara)
+- [x] Duración estimada 120 s (tema de Kondo, 2026-12-09). YouTube del arreglo sigue NULL.
+
+### Completado (2026-12-09) — Duración estimada en repertorio propio sin IMSLP
+
+Había **300** obras OFRN (no vinculadas a `imslp_catalog`) con `duracion_segundos` null o 0. Se cargaron **155**. No se usó la cuota de YouTube Data API.
+
+| Fuente | Obras | Criterio |
+|--------|------:|----------|
+| Audio de Drive (`obras.audios`, ffprobe) | 10 | Duración real del mp3 adjunto |
+| `link_youtube` ya cargado | 5 | `lengthSeconds` del video |
+| Grabación de referencia (Deezer / iTunes) o duración publicada | 140 | Solo si el título coincidía; se descartaron movimientos sueltos cuando la ficha es la obra completa, y el match de *Messiah* que era solo «Comfort ye» |
+
+Quedan **~145** sin duración: sin grabación identificable (Agri, Zalcman, Castiñeira, estudios de Retamosa, Fripp/LCG, etc.), título ambiguo (Interstellar, Chihiro, highlights de Jurassic, *Messiah* completo, suites de Romeo, octeto Beethoven Op. 103 — solo apareció un movimiento) o ficha abierta (compilado Queen, selección Troilo, suites por confirmar, estreno).
+
+- [x] 155 `duracion_segundos` en linked (solo filas que seguían vacías)
