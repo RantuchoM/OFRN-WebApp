@@ -5,7 +5,7 @@ Tras `20261123192550_sync_giras_sinfonico_camara_2027_desde_sheets`, las franjas
 
 ## Alcance
 - Corregir conciertos fuera de franja según *Programas Sinfónicos y de Cámara 2027*.
-- **Fuera de alcance:** Jazz Band de febrero (aún no cargada).
+- Jazz Band febrero: dejar en **Borrador** y venues «A definir» en la localidad del PDF.
 
 ## Cambios (migración `20261209172519_fix_conciertos_2027_fuera_franja`)
 - [x] Voces: 2º concierto → sáb 6 mar 12h
@@ -14,6 +14,11 @@ Tras `20261123192550_sync_giras_sinfonico_camara_2027_desde_sheets`, las franjas
 - [x] Beethoven 200: horas jue/sáb; soft-delete del dom 19
 - [x] Ciclos Cámara I / II: fechas por ensamble (solapa PDF)
 - [x] Ciclo III: didácticos +13 días (7–8 oct → 20–21 oct)
+
+## Jazz Band febrero (migración `20261209173006_jazz_band_feb_borrador_locaciones_a_definir`)
+- [x] Programa Jazz Band: estado Borrador, franja 3–7 feb 2027
+- [x] Conciertos 4–7 feb en Viedma / Las Grutas / Sierra Grande / Playas Doradas con locación «A definir»
+- [x] Locaciones placeholder «A definir» creadas/asignadas por localidad del PDF
 
 ## Verificación
 ```sql
