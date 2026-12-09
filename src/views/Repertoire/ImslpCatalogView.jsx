@@ -39,6 +39,11 @@ import {
   pickImslpYoutubeUrl,
   solicitarImslpCatalogRow,
 } from "../../services/imslpCatalogService";
+import {
+  ensureObrasCache,
+  upsertImslpRowInCache,
+} from "../../utils/repertoireDailyCache";
+import { enrichImslpRowsWithOfrnMatches } from "../../utils/imslpOfrnMatch";
 import { getYoutubeVideoId } from "../../utils/repertoireAudioTracks";
 
 const PAGE_SIZE = 50;
@@ -356,19 +361,62 @@ export default function ImslpCatalogView({
     };
   }, [applyGiraInstrumentationDefaults, effectiveProgramId, supabase]);
 
+  const persistOfrnMatches = useCallback(
+    async (newlyMatched) => {
+      if (!supabase || !newlyMatched?.length) return;
+      const now = new Date().toISOString();
+      // Persistir en background (anon/authenticated pueden UPDATE imslp_catalog).
+      for (const hit of newlyMatched) {
+        try {
+          const { data, error } = await supabase
+            .from("imslp_catalog")
+            .update({ ...hit.patch, updated_at: now })
+            .eq("id", hit.imslpId)
+            .is("id_obra_ofrn", null)
+            .is("id_obra_solicitada", null)
+            .select("id, id_obra_ofrn, id_obra_solicitada, updated_at")
+            .maybeSingle();
+          if (error) throw error;
+          if (data) {
+            await upsertImslpRowInCache({
+              id: hit.imslpId,
+              ...hit.patch,
+              updated_at: data.updated_at || now,
+            });
+          }
+        } catch (e) {
+          console.warn("ImslpCatalogView: persist OFRN match", hit.imslpId, e);
+        }
+      }
+    },
+    [supabase],
+  );
+
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [catalog, tagsRes] = await Promise.all([
+      const [catalog, tagsRes, obrasCache] = await Promise.all([
         fetchImslpCatalog(supabase),
         supabase.from("palabras_clave").select("id, tag"),
+        ensureObrasCache(supabase).catch((e) => {
+          console.warn("ImslpCatalogView: obras cache", e);
+          return { rows: [] };
+        }),
       ]);
       if (tagsRes.error) throw tagsRes.error;
-      // Cache + delta; full solo vacío / schema / TTL / force.
-      setRows(catalog.rows || catalog);
+      const rawRows = catalog.rows || catalog || [];
+      const { rows: enriched, newlyMatched } = enrichImslpRowsWithOfrnMatches(
+        rawRows,
+        obrasCache?.rows || [],
+      );
+      setRows(enriched);
       setNewImslpIdsSinceAccess(catalog.newSinceLastAccess || []);
       setTagsById(new Map((tagsRes.data || []).map((t) => [t.id, t.tag])));
+      if (newlyMatched.length) {
+        // No bloquear la UI; el badge ya se ve con el enrich local.
+        void persistOfrnMatches(newlyMatched);
+      }
     } catch (e) {
       console.error(e);
       setError(e.message || "No se pudo cargar el catálogo IMSLP");
@@ -376,7 +424,7 @@ export default function ImslpCatalogView({
     } finally {
       setLoading(false);
     }
-  }, [supabase]);
+  }, [supabase, persistOfrnMatches]);
 
   useEffect(() => {
     load();
@@ -656,12 +704,32 @@ export default function ImslpCatalogView({
       toast.error("Solo archivista o editor pueden solicitar.");
       return;
     }
+    if (row.id_obra_ofrn) {
+      toast.message(
+        `Ya está en Archivo (#${row.id_obra_ofrn}). Podés agregarla al bloque, no solicitarla.`,
+      );
+      return;
+    }
     if (row.id_obra_solicitada) {
       toast.message(`Ya estaba solicitada (obra #${row.id_obra_solicitada})`);
       return;
     }
     setSelectedEditionIndex(0);
     setConfirmRow(row);
+  };
+
+  const rowSolicitarDisabled = (row) =>
+    Boolean(row.id_obra_ofrn) ||
+    Boolean(row.id_obra_solicitada) ||
+    solicitingId === row.id;
+
+  const rowSolicitarLabel = (row) => {
+    if (solicitingId === row.id) {
+      return <IconLoader size={14} className="animate-spin" />;
+    }
+    if (row.id_obra_ofrn) return "En Archivo";
+    if (row.id_obra_solicitada) return "Solicitada";
+    return "Solicitar";
   };
 
   const closeSolicitarConfirm = () => {
@@ -1238,20 +1306,20 @@ export default function ImslpCatalogView({
                       {showRowSolicitar && (
                         <button
                           type="button"
-                          disabled={
-                            Boolean(row.id_obra_solicitada) ||
-                            solicitingId === row.id
-                          }
+                          disabled={rowSolicitarDisabled(row)}
                           onClick={() => openSolicitarConfirm(row)}
-                          className="text-xs font-bold px-2.5 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 disabled:opacity-40"
+                          className={`text-xs font-bold px-2.5 py-1.5 rounded-lg border disabled:opacity-40 ${
+                            row.id_obra_ofrn
+                              ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                              : "border-amber-300 bg-amber-50 text-amber-900"
+                          }`}
+                          title={
+                            row.id_obra_ofrn
+                              ? "Ya está en Archivo: se puede agregar al bloque, no solicitar"
+                              : undefined
+                          }
                         >
-                          {solicitingId === row.id ? (
-                            <IconLoader size={14} className="animate-spin" />
-                          ) : row.id_obra_solicitada ? (
-                            "Solicitada"
-                          ) : (
-                            "Solicitar"
-                          )}
+                          {rowSolicitarLabel(row)}
                         </button>
                       )}
                     </div>
@@ -1440,23 +1508,20 @@ export default function ImslpCatalogView({
                           {showRowSolicitar && (
                             <button
                               type="button"
-                              disabled={
-                                Boolean(row.id_obra_solicitada) ||
-                                solicitingId === row.id
-                              }
+                              disabled={rowSolicitarDisabled(row)}
                               onClick={() => openSolicitarConfirm(row)}
-                              className="text-xs font-bold px-2.5 py-1 rounded border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 disabled:opacity-40 disabled:cursor-not-allowed"
+                              className={`text-xs font-bold px-2.5 py-1 rounded border disabled:opacity-40 disabled:cursor-not-allowed ${
+                                row.id_obra_ofrn
+                                  ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                                  : "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                              }`}
+                              title={
+                                row.id_obra_ofrn
+                                  ? "Ya está en Archivo: se puede agregar al bloque, no solicitar"
+                                  : undefined
+                              }
                             >
-                              {solicitingId === row.id ? (
-                                <IconLoader
-                                  size={14}
-                                  className="animate-spin"
-                                />
-                              ) : row.id_obra_solicitada ? (
-                                "Solicitada"
-                              ) : (
-                                "Solicitar"
-                              )}
+                              {rowSolicitarLabel(row)}
                             </button>
                           )}
                         </div>

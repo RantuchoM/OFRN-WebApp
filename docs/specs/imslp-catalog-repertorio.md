@@ -9,6 +9,7 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 - [x] Tabla `imslp_catalog` + RLS (migración `20261205022920_imslp_catalog.sql`)
 - [x] UI Repertorio: botón **IMSLP** → `ImslpCatalogView`
 - [x] UI Agregar obra (`RepertoireWorkPickerModal`): botón **Explorar IMSLP** → mismo `ImslpCatalogView` embebido en `batchPickMode`; **Elegir** (estilo picker) en todas las filas; **Agregar** solicita el lote y agrega todo junto; volver con **← Buscar obra**
+- [x] Rematch Archivo↔IMSLP (`src/utils/imslpOfrnMatch.js` + `scripts/rematch-imslp-ofrn.mjs`): detectar obras ya en Archivo (ej. Farrenc Sym.3); no solicitar; sí agregar al bloque
 - [x] Service: `fetchImslpCatalog` + `solicitarImslpCatalogRow` (fecha_esperada null, tags sugeridos, mail archivista)
 - [x] Script sync pasada A (`scripts/sync-imslp-orchestra-catalog.mjs`)
 - [x] Pasada A ejecutada (2026-12-05): **5132** filas en `imslp_catalog`; **906** compositores nuevos; mails de progreso a `ofrn.archivo@gmail.com` cada 150; match OFRN inicial ~20; 5131/5132 con `id_compositor`
@@ -67,8 +68,9 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 | Edición preferida | Queda en `obras.observaciones` (`Edición preferida: …`). Si no hay ediciones parseadas, se puede confirmar igual con link IMSLP. |
 | Fecha esperada | siempre `null` al crear desde IMSLP |
 | Mail | `mails_produccion` / `nueva_obra` → `ofrn.archivo@gmail.com` |
-| Ya en OFRN | badge con `id_obra_ofrn` |
+| Ya en OFRN | badge con `id_obra_ofrn`. Rematch cliente (`enrichImslpRowsWithOfrnMatches`) + script `rematch-imslp-ofrn.mjs` barriendo compositores en común (apellido o `id_compositor`) + título/opus/nº. Persistencia de matches nuevos al abrir IMSLP. |
 | Solicitada | badge + botón deshabilitado vía `id_obra_solicitada` |
+| No solicitar si Archivo | Si `id_obra_ofrn` (persistido o detectado): botón **En Archivo**, no se puede Solicitar; sí se puede **Elegir** / agregar al bloque. Service `solicitarImslpCatalogRow` también rechaza. |
 | NON-PD US | se muestran; decisión de derechos fuera del filtro |
 | Orgánico vacío | filtro de instrumentación no oculta filas sin enrich (misma heurística que Archivo); UI muestra `(pendiente enrich)` |
 | Orgánico desde Parts | Si InstrDetail/prosa no alcanza, deducir OFRN desde `===Parts===` / Scores and Parts (`File Name`/`Description`/`Misc. Notes`): `instrumentacionFromPartsEvidence` + `resolveInstrumentacionWithParts`. Backfill 2026-12-09: `backfill-imslp-instrumentacion-from-parts.mjs --also-generic` → **3001** updates, **88** siguen vacíos (PDF único sin nombres), **0** fails; catálogo ~**11139** con instrumentacion. |

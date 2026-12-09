@@ -306,6 +306,11 @@ export async function fetchImslpCatalogFresh(
 export async function solicitarImslpCatalogRow(supabase, row, user, opts = {}) {
   if (!row?.id) throw new Error("Fila IMSLP inválida");
   if (!user?.id) throw new Error("Sesión inválida");
+  if (row.id_obra_ofrn) {
+    throw new Error(
+      `Ya está en Archivo (#${row.id_obra_ofrn}): no se puede solicitar.`,
+    );
+  }
   if (row.id_obra_solicitada) {
     return { obraId: row.id_obra_solicitada, already: true };
   }
