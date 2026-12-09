@@ -8,6 +8,7 @@ export default function RosterGroupSeparatorRow({
   colSpan,
   label,
   type,
+  byApellido = false,
   checked = false,
   indeterminate = false,
   disabled = false,
@@ -53,6 +54,12 @@ export default function RosterGroupSeparatorRow({
             }`}
           >
             {label}
+            {byApellido ? (
+              <span className="normal-case font-semibold tracking-normal text-slate-500">
+                {" "}
+                (por apellido)
+              </span>
+            ) : null}
           </span>
         </div>
       </td>

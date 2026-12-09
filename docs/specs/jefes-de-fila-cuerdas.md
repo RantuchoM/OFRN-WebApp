@@ -5,6 +5,8 @@ Habilitar un **jefe/a de fila** por contenedor de cuerdas, con permisos acotados
 
 ## Reglas
 - **Derivado, sin columna**: jefe = ítem con `atril_num === 1` y `lado === 0` (`1a`).
+- **Nómina:** ese jefe muestra el tag **Guía** en Rol / Instr. Si el contenedor es Violín 1, el tag es **Concertino**.
+- **Historial de Seating (Cuerdas):** solo giras `Sinfónico` y `Camerata Filarmónica` (no Ensamble/Cámara). El rango de fechas es el `DateRangePicker` de Giras (por defecto el año en curso). **Por contenedor** (vista por defecto): cinco filas (Violín 1, Violín 2, Vla, Cello, Cbj) y una columna por gira; en cada celda la sección en el orden del atril (Afuera, luego Adentro). **Por músico** cruza la nómina de cuerdas de la gira abierta con esas giras. **Ver guías** arma una fila por gira y las mismas cinco columnas con el jefe de fila (1a) de la primera config de cuerdas. El fondo tenue del tipo (índigo Sinfónico, fucsia Camerata) va en la fila de Ver guías y en el encabezado de columna de Por contenedor.
 - El jefe **no puede moverse a sí mismo** de `1a`.
 - Solo reordenar dentro de su contenedor + overrides individuales. No toca asignación grupal `C-`, CRUD de contenedores ni otros contenedores.
 - **Reorder en Seating**: el jefe no usa el panel Cuerdas; reordena con flechas ↑↓ a la derecha de cada nombre en la fila expandida del contenedor (el asiento `1a` no tiene flechas / no se mueve). El RPC exige el set completo de ítems del contenedor: si la grilla filtra por bloque/grupo, el payload une el swap visible con el resto sin tocar.
@@ -27,6 +29,8 @@ Habilitar un **jefe/a de fila** por contenedor de cuerdas, con permisos acotados
 
 ## Checklist
 - [x] Spec viva
+- [x] Tag en nómina: Guía (cuerdas) / Concertino (Violín 1)
+- [x] Historial de cuerdas: fechas + Por contenedor (defecto) / Por músico / Ver guías (sinfónico y Camerata Filarmónica)
 - [x] Helpers `seatingJefeDeFila.js`
 - [x] Migración RPCs + plantilla mail (`20261111160000_jefes_de_fila_rpcs.sql`, applied linked)
 - [x] UI jefe (reorder + M- en Seating / GlobalStringsManager modo jefe)

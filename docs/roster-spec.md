@@ -71,7 +71,8 @@ Distinta de `funcion = reemplazo`. El ausente manda a otra persona **sin abonar*
 ## 5.2 Orden de la nómina
 - Menú **Orden**: Rol, **Apellido**, Localidad, Región, Instrumento, Género. Persiste en `localStorage` (`gira_roster_sort_by`).
 - **Apellido** usa `seatingApellido` (preferencia si hay) y desempata por nombre; ausentes siguen al final.
-- **Instrumento** (`rosterInstrumentSort.js`): director y solista van arriba (sin separador). Luego **`musico` + `mus_prod`** en el separador de su instrumento / contenedor de cuerdas. **Producción** y demás roles (staff, chofer, etc.) van **abajo**, por `roles.orden` — no se mezclan con los músicos.
+- **Instrumento** (`rosterInstrumentSort.js`): director y solista van arriba (sin separador). Luego **`musico` + `mus_prod`** agrupados por instrumento. Dentro de cada instrumento el orden es el del Seating: cuerdas por contenedor y atril (1a, 1b, 2a…; primera config de cuerdas); el resto por número de parte del primer bloque (misma regla que Seating: «Fl Picc» es la última flauta; timbales antes que perc. auxiliar). Quien no tiene puesto va al final de su instrumento, por apellido de seating. Si ese instrumento no tiene seating armado —o, en cuerdas, el grupo que quedó sin contenedor— el separador muestra «(por apellido)» y el grupo se ordena por apellido. **Producción** y demás roles van **abajo**, por `roles.orden`.
+- Jefe de fila de cuerdas (asiento 1a): tag **Guía** en la columna Rol / Instr. El del contenedor Violín 1: tag **Concertino**.
 
 ## 5.3 Columnas visibles
 - Menú **Columnas**: Contacto (on por defecto), Alimentación, Localidad, Hoteles, Ensambles, Género. Destildar **Contacto** oculta teléfono/mail de la tabla (desktop).

@@ -107,14 +107,14 @@ import {
   hasNotifiableMail,
   notifiableMailOf,
 } from "../../utils/integranteMail";
-import { dedupeSeatingStringItems } from "../../utils/seatingStringItemsDedupe";
-import { fetchCuerdasDispositionGroups } from "../../utils/seatingCuerdasConfig";
 import {
+  buildRosterPartSeatingRanks,
   buildRosterSeatingSortContext,
   compareRosterByInstrument,
   getRosterInstrumentRowSeparator,
   getRosterInstrumentGroupKey,
   getRosterTableColumnCount,
+  loadRosterInstrumentSeatingSource,
 } from "../../utils/rosterInstrumentSort";
 import {
   buildRosterHotelColumnMap,
@@ -867,7 +867,7 @@ export default function GiraRoster({
   const [searchTerm, setSearchTerm] = useState("");
   const [sortBy, setSortBy] = useState(readStoredRosterSortBy);
   const [showInstrumentSeparators, setShowInstrumentSeparators] = useState(true);
-  const [seatingSortCtx, setSeatingSortCtx] = useState(null);
+  const [seatingSortSource, setSeatingSortSource] = useState(null);
 
   // Filtros Múltiples
   const [selectedFilterRoles, setSelectedFilterRoles] = useState(new Set());
@@ -904,52 +904,38 @@ export default function GiraRoster({
 
   useEffect(() => {
     if (!supabase || gira?.id == null) {
-      setSeatingSortCtx(null);
+      setSeatingSortSource(null);
       return;
     }
 
     let cancelled = false;
 
-    const loadSeatingSort = async () => {
-      try {
-        const { groups } = await fetchCuerdasDispositionGroups(
-          supabase,
-          gira.id,
-        );
-        const containers = (groups[0]?.containers || []).map((c) => ({
-          id: c.id,
-          nombre: c.nombre,
-          orden: c.orden,
-        }));
-        const items = (groups[0]?.containers || []).flatMap((c) =>
-          (c.items || []).map((it) => ({
-            id: it.id,
-            id_contenedor: it.id_contenedor,
-            id_musico: it.id_musico,
-            atril_num: it.atril_num,
-            lado: it.lado,
-            orden: it.orden,
-          })),
-        );
-
-        if (cancelled) return;
-
-        const dedupedItems = dedupeSeatingStringItems(items, containers || []);
-
-        setSeatingSortCtx(
-          buildRosterSeatingSortContext(containers || [], dedupedItems),
-        );
-      } catch (err) {
+    loadRosterInstrumentSeatingSource(supabase, gira.id)
+      .then((source) => {
+        if (!cancelled) setSeatingSortSource(source);
+      })
+      .catch((err) => {
         console.warn("GiraRoster seating sort:", err?.message);
-        if (!cancelled) setSeatingSortCtx(null);
-      }
-    };
+        if (!cancelled) setSeatingSortSource(null);
+      });
 
-    loadSeatingSort();
     return () => {
       cancelled = true;
     };
   }, [supabase, gira?.id]);
+
+  const seatingSortCtx = useMemo(() => {
+    if (!seatingSortSource) return null;
+    const ranks = buildRosterPartSeatingRanks(
+      rawRoster,
+      seatingSortSource.partSortOptions,
+    );
+    return buildRosterSeatingSortContext(
+      seatingSortSource.containers,
+      seatingSortSource.items,
+      ranks,
+    );
+  }, [seatingSortSource, rawRoster]);
 
   const musicianContainerLabelsForStrings = useMemo(() => {
     if (!seatingSortCtx) return null;
@@ -4602,6 +4588,7 @@ export default function GiraRoster({
                         colSpan={rosterTableColumnCount}
                         label={groupSeparator.label}
                         type={groupSeparator.type}
+                        byApellido={Boolean(groupSeparator.byApellido)}
                         checked={groupSelection?.checked ?? false}
                         indeterminate={groupSelection?.indeterminate ?? false}
                         disabled={groupSelection?.disabled ?? true}
@@ -4617,6 +4604,9 @@ export default function GiraRoster({
                       musician={m}
                       index={idx}
                       isSelected={isSelected}
+                      stringLeadTag={
+                        seatingSortCtx?.getStringLeadTag?.(m.id) || null
+                      }
                       rowClassName={rowClassName}
                       rowStyle={rowStyle}
                       ausenteMuted={Boolean(ausenteMuted)}

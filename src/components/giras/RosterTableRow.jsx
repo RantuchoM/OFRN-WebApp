@@ -129,6 +129,7 @@ export default function RosterTableRow({
   grupoTags = [],
   onRemoveFromGrupo,
   hotelLines = null,
+  stringLeadTag = null,
 }) {
   const showMotivoStick =
     Boolean(m.en_giras_integrantes) && !pendingBajaForRow;
@@ -270,6 +271,22 @@ export default function RosterTableRow({
               {funcionTag.label}
             </span>
           ))}
+        {stringLeadTag ? (
+          <span
+            className={`mt-0.5 inline-flex max-w-full truncate px-1 py-px rounded border text-[8px] font-bold uppercase tracking-tight ${
+              stringLeadTag === "Concertino"
+                ? "bg-amber-50 text-amber-900 border-amber-300"
+                : "bg-indigo-50 text-indigo-800 border-indigo-200"
+            }`}
+            title={
+              stringLeadTag === "Concertino"
+                ? "Jefe de fila de Violín 1"
+                : "Jefe de fila"
+            }
+          >
+            {stringLeadTag}
+          </span>
+        ) : null}
         {m.es_cobertura && (
           <span
             className="mt-0.5 inline-flex max-w-full truncate px-1 py-px rounded border text-[8px] font-bold uppercase tracking-tight bg-emerald-50 text-emerald-800 border-emerald-200"

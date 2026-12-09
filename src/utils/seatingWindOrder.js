@@ -31,6 +31,35 @@ export const getPartSlotNumberFromLabel = (label = "") => {
   return null;
 };
 
+/**
+ * «Fl Picc» / «Fl Piccolo» no es flauta 1: va después de todas las flautas numeradas.
+ * Una parte con número propio («Fl 2», «Fl 3 y Picc») conserva ese número.
+ */
+const PICCOLO_FLUTE_SORT_RANK = 100;
+
+/** «Fl 3 y Picc»: el 3 es el atril; «Fl Picc» no tiene número. */
+const embeddedFluteChair = (label) => {
+  const match = String(label || "").match(/\bfl(?:auta)?\s+(\d+)\b/i);
+  if (!match) return null;
+  const n = Number(match[1]);
+  return Number.isFinite(n) ? n : null;
+};
+
+export const isPiccoloFluteSortLabel = (label = "") => {
+  const cleaned = String(label || "")
+    .replace(/\.(pdf|docx?)$/i, "")
+    .trim();
+  if (!cleaned) return false;
+  if (getPartSlotNumberFromLabel(cleaned) != null) return false;
+  if (embeddedFluteChair(cleaned) != null) return false;
+  const low = cleaned
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "");
+  if (/\b(cl|clarinete|oboe|fagot|corno|tromp)\b/.test(low)) return false;
+  return /\bpicc/.test(low);
+};
+
 const partNumberFromPartId = (partId, particellas = []) => {
   const part = particellas.find((p) => String(p.id) === String(partId));
   const label =
@@ -38,7 +67,14 @@ const partNumberFromPartId = (partId, particellas = []) => {
     part?.instrumentos?.instrumento ||
     part?.instrumento_nombre ||
     "";
-  return getPartSlotNumberFromLabel(label);
+  const slot = getPartSlotNumberFromLabel(label);
+  if (slot != null) return slot;
+  if (/\bpicc/i.test(label)) {
+    const chair = embeddedFluteChair(label);
+    if (chair != null) return chair;
+  }
+  if (isPiccoloFluteSortLabel(label)) return PICCOLO_FLUTE_SORT_RANK;
+  return null;
 };
 
 /**
@@ -61,10 +97,17 @@ const getMusicianSeatingPartInfoForObra = (
   const partIds = getPartIdsForObra(musicianId, obraId) || [];
   if (!partIds.length) return { number: null, hasAssignment: false };
 
+  let piccolo = false;
   for (const partId of partIds) {
     const num = partNumberFromPartId(partId, particellas);
-    if (num != null) return { number: num, hasAssignment: true };
+    if (num == null) continue;
+    if (num === PICCOLO_FLUTE_SORT_RANK) {
+      piccolo = true;
+      continue;
+    }
+    return { number: num, hasAssignment: true };
   }
+  if (piccolo) return { number: PICCOLO_FLUTE_SORT_RANK, hasAssignment: true };
   return { number: null, hasAssignment: true };
 };
 
@@ -123,6 +166,7 @@ const applyImpliedPrincipalPartNumber = (byMusician) => {
  * Elige la primera obra cuyo número de parte no esté duplicado entre ≥2 músicos
  * del mismo instrumento (p. ej. dos «Flauta 1» en la obra 1 → usar la obra 2).
  * Parte sin número cuenta como 1 si hay pares con número explícito.
+ * «Fl Picc» / «Fl Piccolo» (sin número de atril) queda última, no como principal.
  * @returns {Map<string, number>} musicianId → rank (menor = antes)
  */
 export const resolveSeatingPartRanksForInstrumentGroup = (
@@ -246,7 +290,8 @@ export const buildSeatingPartSortOptions = ({
 /**
  * Ordena vientos/percusión: primero por id_instr, luego por número de parte asignada
  * (Fagot 1 antes que 2, Corno 1…4). «Fagot» sin número + «Fagot 2» → la sin número
- * cuenta como 1. Si en la 1.ª obra la misma parte está duplicada en dos músicos del
+ * cuenta como 1. «Fl Picc» / «Fl Piccolo» va después de las flautas numeradas.
+ * Si en la 1.ª obra la misma parte está duplicada en dos músicos del
  * mismo instrumento, se usa la siguiente obra sin duplicados.
  * En percusión (id 13), Perc Timp antes que el resto de perc auxiliar.
  * Desempate por apellido si no hay número.
