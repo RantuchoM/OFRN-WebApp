@@ -10,6 +10,7 @@ import {
   FRESH_START_STORAGE_KEY,
   activateLatestServiceWorker,
   FRESH_NAV_KEY,
+  FRESH_NAV_WINDOW_MS,
   clearFreshNav,
   freshNavRecently,
   freshStartDestination,
@@ -212,9 +213,16 @@ assert(freshStartHref("/refrescar.html") === "/refrescar.html", "el botón no se
   assert(!freshNavRecently(storage, now), "sin sello el auto-apply puede ir a refrescar");
   storage.setItem(FRESH_NAV_KEY, String(now));
   assert(freshNavRecently(storage, now + 1000), "el sello frena un segundo auto-apply");
-  assert(!freshNavRecently(storage, now + 61_000), "pasado el minuto el auto-apply puede repetir");
+  assert(
+    freshNavRecently(storage, now + 61_000),
+    "dentro de la ventana anti-bucle (3 min) el auto-apply sigue frenado",
+  );
+  assert(
+    !freshNavRecently(storage, now + FRESH_NAV_WINDOW_MS + 1),
+    "pasada la ventana anti-bucle el auto-apply puede repetir",
+  );
   clearFreshNav(storage);
-  assert(!freshNavRecently(storage, now + 1000), "al coincidir la versión se borra el sello");
+  assert(!freshNavRecently(storage, now + 1000), "clearFreshNav quita el sello");
 }
 
 {

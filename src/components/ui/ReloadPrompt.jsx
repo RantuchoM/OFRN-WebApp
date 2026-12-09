@@ -11,12 +11,19 @@ import {
 } from "../../utils/pwaApplyUpdate";
 import { hasUnsavedWork } from "../../utils/unsavedWork";
 import {
-  clearFreshNav,
   freshNavRecently,
   freshStartHref,
   markFreshNav,
   FRESH_OPEN_KEY,
 } from "../../utils/freshStart.js";
+import {
+  claimWaitingWorkerQuietly,
+  inFreshCooldown,
+  markFreshCooldown,
+  resolveRemoteBuildId,
+  shouldAutoFreshStart,
+  shouldShowUpdateBanner,
+} from "../../utils/pwaVersionGate.js";
 
 /** Idle poll: 15 min, and only while the tab is visible. Focus / visibility / navegación siguen chequeando al toque. */
 const VERSION_POLL_MS = 15 * 60 * 1000;
@@ -25,11 +32,6 @@ const SILENT_SW_POLL_MS = 15 * 60 * 1000;
 const TRANSPORTE_AUTO_KEY = "ofrn:transporte-auto-apply-at";
 const TRANSPORTE_AUTO_WINDOW_MS = 60_000;
 const LOCAL_BUILD_ID = import.meta.env.VITE_APP_BUILD_ID ?? "";
-
-function clearVersionMatchStamps() {
-  clearFreshNav(sessionStorage);
-  clearTransporteAutoStamp();
-}
 
 function readTransporteAutoStamp() {
   try {
@@ -209,12 +211,16 @@ function ReloadPrompt() {
  * - Al cambiar de ruta sin trabajo dirty: abre `/refrescar.html?next=` (mismo rescate que el botón).
  * - Si hay dirty (FIMBA planilla/modal, data-unsaved-work): solo banner.
  * - /entradas, /viaticos-manual y /rendiciones-manual: al detectar build nuevo
- *   van solas a `/refrescar.html`, sin banner. El sello de 60 s corta el bucle.
+ *   (solo `version.json` desfasado) van solas a `/refrescar.html`, sin banner.
+ *   Cooldown 5 min + sello fresh-nav cortan el bucle.
  * - /transporte-scrn: al detectar build nuevo, el mismo destino, una vez por entrada.
  *   El botón queda para reintentar, con estética SCRN.
+ * - `needRefresh` del SW sin desfase de version.json NO manda a /refrescar.html
+ *   (claim silencioso del waiting). Eso evitaba el loop Chrome/PWA.
  * - version.json: poll 15 min (pestaña visible) + check en foco/navegación; cache browser 60 s.
+ *   Un mismatch se confirma con `cache: reload` antes de marcar outdated.
  * - Un tap: `location.replace` a `/refrescar.html?next=` (la página suelta el SW y vuelve).
- *   Sin red: toast. El auto-apply no repite dentro de 60 s; el tap sí.
+ *   Sin red: toast. El auto-apply no repite dentro del cooldown; el tap sí.
  */
 function ReloadPromptProd() {
   const { pathname, search } = useLocation();
@@ -225,14 +231,22 @@ function ReloadPromptProd() {
   const pathnameRef = useRef(pathname);
   const searchRef = useRef(search);
   const [bannerDismissed, setBannerDismissed] = useState(false);
-  /** Build remoto distinto del embebido (sin depender solo del SW). */
+  /** Build remoto distinto del embebido (fuente de verdad para /refrescar.html). */
   const [buildOutdated, setBuildOutdated] = useState(false);
   /** Entrada desde /refrescar.html: la página ya es la versión nueva. */
-  const [openedFresh, setOpenedFresh] = useState(readFreshOpen);
+  const [openedFresh, setOpenedFresh] = useState(() => {
+    const fresh = readFreshOpen();
+    if (fresh) markFreshCooldown(sessionStorage);
+    return fresh;
+  });
+  const buildOutdatedRef = useRef(buildOutdated);
+  buildOutdatedRef.current = buildOutdated;
+  const openedFreshRef = useRef(openedFresh);
+  openedFreshRef.current = openedFresh;
 
   const {
     offlineReady: [offlineReady, setOfflineReady],
-    needRefresh: [needRefresh],
+    needRefresh: [needRefresh, setNeedRefresh],
   } = useRegisterSW({
     onRegistered(r) {
       if (r) swRegistrationRef.current = r;
@@ -244,8 +258,8 @@ function ReloadPromptProd() {
       console.error("SW registration error", error);
     },
   });
-
-  const updateAvailable = needRefresh || buildOutdated;
+  const needRefreshRef = useRef(needRefresh);
+  needRefreshRef.current = needRefresh;
 
   const openFreshStart = useCallback(
     (manual) => {
@@ -258,8 +272,14 @@ function ReloadPromptProd() {
         }
         return false;
       }
-      if (!manual && freshNavRecently(sessionStorage)) return false;
+      if (
+        !manual &&
+        (freshNavRecently(sessionStorage) || inFreshCooldown(sessionStorage))
+      ) {
+        return false;
+      }
       markFreshNav(sessionStorage);
+      markFreshCooldown(sessionStorage);
       if (isTransporte) markTransporteAutoStamp();
       const next = `${pathnameRef.current}${searchRef.current || ""}`;
       try {
@@ -285,37 +305,47 @@ function ReloadPromptProd() {
     if (registration) swRegistrationRef.current = registration;
     registration?.update();
     if (!LOCAL_BUILD_ID) {
-      if (openedFresh) setOpenedFresh(false);
+      if (openedFreshRef.current) setOpenedFresh(false);
       return;
     }
-    const remote = await fetchRemoteBuildId({ reload: openedFresh });
-    if (openedFresh) setOpenedFresh(false);
+    const remote = await resolveRemoteBuildId(fetchRemoteBuildId, {
+      localBuildId: LOCAL_BUILD_ID,
+      preferReload: openedFreshRef.current || buildOutdatedRef.current,
+    });
+    if (openedFreshRef.current) setOpenedFresh(false);
     if (!remote) return;
     if (remote === LOCAL_BUILD_ID) {
-      clearVersionMatchStamps();
+      // No borrar fresh-nav/cooldown: cortan un needRefresh espurio post-rescate.
       setBuildOutdated(false);
+      if (needRefreshRef.current) setNeedRefresh(false);
+      claimWaitingWorkerQuietly(registration);
+      clearTransporteAutoStamp();
       return;
     }
     setBuildOutdated(true);
-  }, [openedFresh]);
+  }, [setNeedRefresh]);
 
-  // Al cambiar de ruta: si hay update pendiente y no hay dirty → aplicar.
-  // Si hay dirty → dejar el banner (no interrumpir edición).
+  // Al cambiar de ruta: solo version.json desfasado dispara /refrescar.html.
+  // needRefresh solo no alcanza (evita loop con SW waiting de la misma build).
   useEffect(() => {
     const prevPath = pathnameRef.current;
     pathnameRef.current = pathname;
     searchRef.current = search;
     void checkForNewVersion();
 
-    if (openedFresh) return;
-    // El shell viejo a veces se sirve en esta URL. No es un cambio de sección:
-    // mandar otra vez a refrescar tira el `next` y abre el inicio.
     if (pathname === "/refrescar.html") return;
     if (prevPath === pathname) return;
     if (silentVersionUpdate) return;
-    if (!needRefresh && !buildOutdated) return;
-    if (hasUnsavedWork()) {
-      setBannerDismissed(false);
+    if (
+      !shouldAutoFreshStart({
+        buildOutdated,
+        openedFresh,
+        inCooldown: inFreshCooldown(sessionStorage),
+        freshNavRecent: freshNavRecently(sessionStorage),
+        hasDirty: hasUnsavedWork(),
+      })
+    ) {
+      if (buildOutdated && hasUnsavedWork()) setBannerDismissed(false);
       return;
     }
     openFreshStart(false);
@@ -324,7 +354,6 @@ function ReloadPromptProd() {
     search,
     checkForNewVersion,
     silentVersionUpdate,
-    needRefresh,
     buildOutdated,
     openFreshStart,
     openedFresh,
@@ -337,12 +366,22 @@ function ReloadPromptProd() {
     clearTransporteAutoStamp();
   }, [isTransporte]);
 
-  // Rutas silenciosas: auto-aplicar sin banner.
-  // Transporte: mismo apply que el botón, una vez por entrada, si hay versión nueva.
+  // Rutas silenciosas / Transporte: auto-aplicar solo con buildOutdated real.
   useEffect(() => {
-    if (openedFresh) return;
-    if (!needRefresh && !buildOutdated) {
+    if (!buildOutdated) {
       setBannerDismissed(false);
+      return;
+    }
+    if (
+      !shouldAutoFreshStart({
+        buildOutdated,
+        openedFresh,
+        inCooldown: inFreshCooldown(sessionStorage),
+        freshNavRecent: freshNavRecently(sessionStorage),
+        hasDirty: hasUnsavedWork(),
+      })
+    ) {
+      if (hasUnsavedWork()) setBannerDismissed(false);
       return;
     }
     if (silentVersionUpdate) {
@@ -351,10 +390,6 @@ function ReloadPromptProd() {
     }
     if (!isTransporte) return;
     if (transporteAutoFiredRef.current) return;
-    if (hasUnsavedWork()) {
-      setBannerDismissed(false);
-      return;
-    }
     if (transporteAutoRecentlyFired()) {
       transporteAutoFiredRef.current = true;
       return;
@@ -362,7 +397,13 @@ function ReloadPromptProd() {
     transporteAutoFiredRef.current = true;
     markTransporteAutoStamp();
     openFreshStart(false);
-  }, [silentVersionUpdate, isTransporte, needRefresh, buildOutdated, openFreshStart, openedFresh]);
+  }, [
+    silentVersionUpdate,
+    isTransporte,
+    buildOutdated,
+    openFreshStart,
+    openedFresh,
+  ]);
 
   useEffect(() => {
     if (!LOCAL_BUILD_ID) return undefined;
@@ -424,8 +465,19 @@ function ReloadPromptProd() {
     };
   }, [silentVersionUpdate]);
 
-  const showBanner =
-    updateAvailable && !openedFresh && !silentVersionUpdate && !bannerDismissed;
+  // needRefresh sin desfase de version.json: claim silencioso, sin banner ni rescate.
+  useEffect(() => {
+    if (!needRefresh || buildOutdated || openedFresh) return;
+    setNeedRefresh(false);
+    claimWaitingWorkerQuietly(swRegistrationRef.current);
+  }, [needRefresh, buildOutdated, openedFresh, setNeedRefresh]);
+
+  const showBanner = shouldShowUpdateBanner({
+    buildOutdated,
+    openedFresh,
+    silentRoute: silentVersionUpdate,
+    bannerDismissed,
+  });
 
   const bannerSubtitle = hasUnsavedWork()
     ? "Hay cambios sin guardar: guardá o descartá antes de actualizar."
@@ -438,8 +490,8 @@ function ReloadPromptProd() {
           tone={isTransporte ? "scrn" : "staff"}
           onUpdate={handleApplyUpdate}
           onDismiss={() => {
-            // Solo oculta el banner; needRefresh/buildOutdated siguen para
-            // aplicar en la próxima navegación limpia.
+            // Solo oculta el banner; buildOutdated sigue para
+            // aplicar en la próxima navegación limpia (si no hay cooldown).
             setBannerDismissed(true);
           }}
           subtitle={bannerSubtitle}

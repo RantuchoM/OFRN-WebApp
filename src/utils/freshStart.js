@@ -12,7 +12,8 @@ export const FRESH_OPEN_KEY = "ofrn:fresh-open";
  * solo si `version.json` sigue desfasado un momento. El tap del usuario no lo mira.
  */
 export const FRESH_NAV_KEY = "ofrn:fresh-nav-at";
-export const FRESH_NAV_WINDOW_MS = 60_000;
+/** Ventana anti-bucle tras ir a /refrescar.html (deploys seguidos / needRefresh espurio). */
+export const FRESH_NAV_WINDOW_MS = 3 * 60 * 1000;
 /**
  * Destino ya resuelto. Sobrevive la recarga intermedia (el referrer pasa a ser
  * esta misma página) y un query que el shell reescribió.
