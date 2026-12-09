@@ -47,6 +47,11 @@ import {
   hasNotifiableMail,
   notifiableMailOf,
 } from "../../utils/integranteMail";
+import RepertoireDestinationConfirm, {
+  DESTINATION_MODES,
+  composerLabelFromObra,
+  plainWorkTitle,
+} from "../../components/repertoire/RepertoireDestinationConfirm";
 
 function sortArcos(arcos) {
   return [...(arcos || [])].sort((a, b) => Number(a.id) - Number(b.id));
@@ -202,6 +207,7 @@ const IMPORT_PROGRAMAS_LIMIT = 150;
 const AdvancedImportModal = ({
   supabase,
   currentGiraId,
+  destinationBlocks = [],
   onClose,
   onImport,
 }) => {
@@ -216,6 +222,16 @@ const AdvancedImportModal = ({
   const [selectedBlockId, setSelectedBlockId] = useState(null);
   const [loadingBlocks, setLoadingBlocks] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [destinationMode, setDestinationMode] = useState(
+    destinationBlocks.length > 0
+      ? DESTINATION_MODES.APPEND
+      : DESTINATION_MODES.CREATE,
+  );
+  const [targetBlockId, setTargetBlockId] = useState(
+    destinationBlocks[0] ? String(destinationBlocks[0].id) : "",
+  );
+  const [newBlockName, setNewBlockName] = useState("");
+  const [selectedWorkKeys, setSelectedWorkKeys] = useState(() => new Set());
 
   // Lista inicial + búsqueda server-side (cubre giras antiguas fuera del tope de browse)
   useEffect(() => {
@@ -264,7 +280,14 @@ const AdvancedImportModal = ({
           id, nombre, orden,
           repertorio_obras (
             id, orden, notas_especificas, titulo_concierto,
-            obras ( id, titulo, compositores ( apellido ) )
+            obras (
+              id, titulo, estado,
+              compositores ( id, nombre, apellido ),
+              obras_compositores (
+                rol,
+                compositores ( id, nombre, apellido )
+              )
+            )
           )
         `,
         )
@@ -274,14 +297,27 @@ const AdvancedImportModal = ({
       if (error) throw error;
 
       // Filtramos bloques vacíos para no ensuciar la UI
-      const validBlocks = (data || []).filter(
-        (b) => b.repertorio_obras.length > 0,
-      );
+      const validBlocks = (data || [])
+        .map((b) => ({
+          ...b,
+          repertorio_obras: [...(b.repertorio_obras || [])].sort(
+            (a, c) => (a.orden || 0) - (c.orden || 0),
+          ),
+        }))
+        .filter((b) => b.repertorio_obras.length > 0);
       setBlocks(validBlocks);
 
       // Auto-seleccionar el primero si existe
       if (validBlocks.length > 0) {
         setSelectedBlockId(validBlocks[0].id);
+        setSelectedWorkKeys(
+          new Set(validBlocks[0].repertorio_obras.map((w) => String(w.id))),
+        );
+        if (!newBlockName.trim()) {
+          setNewBlockName(validBlocks[0].nombre || "Repertorio");
+        }
+      } else {
+        setSelectedWorkKeys(new Set());
       }
     } catch (err) {
       console.error("Error cargando bloques:", err);
@@ -290,17 +326,101 @@ const AdvancedImportModal = ({
     }
   };
 
-  const handleConfirmImport = async () => {
+  const selectedBlockObj = blocks.find((b) => b.id === selectedBlockId);
+
+  const previewWorks = useMemo(() => {
+    return (selectedBlockObj?.repertorio_obras || []).map((item) => ({
+      key: String(item.id),
+      title: plainWorkTitle(effectiveRepertorioObraTitle(item)),
+      composer: composerLabelFromObra(item.obras),
+      estado: item.obras?.estado || "Oficial",
+      sourceItem: item,
+    }));
+  }, [selectedBlockObj]);
+
+  useEffect(() => {
     if (!selectedBlockId) return;
-    setImporting(true);
-    // Buscamos el objeto bloque completo para pasarlo al padre
-    const blockToImport = blocks.find((b) => b.id === selectedBlockId);
-    await onImport(blockToImport);
-    setImporting(false);
-    onClose();
+    const block = blocks.find((b) => b.id === selectedBlockId);
+    if (!block) return;
+    setSelectedWorkKeys(
+      new Set((block.repertorio_obras || []).map((w) => String(w.id))),
+    );
+    if (destinationMode === DESTINATION_MODES.CREATE && !newBlockName.trim()) {
+      setNewBlockName(block.nombre || "Repertorio");
+    }
+  }, [selectedBlockId, blocks]);
+
+  const toggleWorkKey = (key) => {
+    setSelectedWorkKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
   };
 
-  const selectedBlockObj = blocks.find((b) => b.id === selectedBlockId);
+  const handleConfirmImport = async () => {
+    if (!selectedBlockId || !selectedBlockObj) return;
+    if (selectedWorkKeys.size === 0) {
+      toast.error("Seleccioná al menos una obra.");
+      return;
+    }
+    if (
+      destinationMode !== DESTINATION_MODES.CREATE &&
+      !targetBlockId &&
+      destinationBlocks.length > 0
+    ) {
+      toast.error("Elegí el bloque de destino.");
+      return;
+    }
+    if (
+      destinationMode === DESTINATION_MODES.CREATE &&
+      !newBlockName.trim()
+    ) {
+      toast.error("Indicá el nombre del bloque nuevo.");
+      return;
+    }
+
+    setImporting(true);
+    try {
+      const selectedItems = (selectedBlockObj.repertorio_obras || []).filter(
+        (item) => selectedWorkKeys.has(String(item.id)),
+      );
+      await onImport({
+        sourceBlock: selectedBlockObj,
+        sourceWorks: selectedItems,
+        destination: {
+          mode: destinationMode,
+          blockId:
+            destinationMode === DESTINATION_MODES.CREATE
+              ? null
+              : targetBlockId
+                ? Number(targetBlockId)
+                : null,
+          createBlockName:
+            destinationMode === DESTINATION_MODES.CREATE
+              ? newBlockName.trim()
+              : null,
+        },
+      });
+      onClose();
+    } catch (err) {
+      console.error(err);
+      toast.error(err?.message || "No se pudo importar el repertorio.");
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const destinationBlockOptions = useMemo(
+    () =>
+      (destinationBlocks || []).map((b) => ({
+        id: b.id,
+        nombre: b.nombre,
+        count: b.repertorio_obras?.length ?? b.count,
+      })),
+    [destinationBlocks],
+  );
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in">
@@ -455,11 +575,11 @@ const AdvancedImportModal = ({
                 </button>
               </div>
 
-              {/* MAIN: PREVISUALIZACIÓN */}
+              {/* MAIN: DESTINO + PREVISUALIZACIÓN */}
               <div className="flex-1 bg-slate-50 flex flex-col overflow-hidden">
                 <div className="p-3 border-b border-slate-200 bg-white flex justify-between items-center shadow-sm z-10">
                   <span className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-2">
-                    <IconFilter size={14} /> Previsualización
+                    <IconFilter size={14} /> Destino y obras
                   </span>
                   {selectedBlockObj && (
                     <span className="text-xs bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full font-bold">
@@ -473,38 +593,22 @@ const AdvancedImportModal = ({
                     <div className="h-full flex flex-col items-center justify-center text-slate-400 opacity-60">
                       <IconMusic size={48} strokeWidth={1} />
                       <p className="mt-2 text-sm">
-                        Selecciona un bloque para ver sus obras
+                        Seleccioná un bloque para ver sus obras
                       </p>
                     </div>
                   ) : (
-                    <div className="space-y-2">
-                      {selectedBlockObj?.repertorio_obras?.map((item, idx) => (
-                        <div
-                          key={item.id}
-                          className="bg-white p-3 rounded border border-slate-200 flex gap-3 items-center"
-                        >
-                          <div className="font-mono text-slate-300 text-xs w-6 text-center">
-                            {idx + 1}
-                          </div>
-                          <div>
-                            <div
-                              className="font-bold text-slate-700 text-sm [&_ul]:list-disc [&_ul]:pl-4"
-                              dangerouslySetInnerHTML={{
-                                __html: effectiveRepertorioObraTitle(item),
-                              }}
-                            />
-                            <div className="text-xs text-slate-500">
-                              {item.obras?.compositores?.apellido}
-                            </div>
-                            {item.notas_especificas && (
-                              <div className="mt-1 text-[10px] text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded inline-block">
-                                {item.notas_especificas}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
+                    <RepertoireDestinationConfirm
+                      blocks={destinationBlockOptions}
+                      destinationMode={destinationMode}
+                      onDestinationModeChange={setDestinationMode}
+                      selectedBlockId={targetBlockId}
+                      onSelectedBlockIdChange={setTargetBlockId}
+                      newBlockName={newBlockName}
+                      onNewBlockNameChange={setNewBlockName}
+                      works={previewWorks}
+                      selectedKeys={selectedWorkKeys}
+                      onToggleKey={toggleWorkKey}
+                    />
                   )}
                 </div>
 
@@ -518,7 +622,11 @@ const AdvancedImportModal = ({
                   </button>
                   <button
                     onClick={handleConfirmImport}
-                    disabled={!selectedBlockId || importing}
+                    disabled={
+                      !selectedBlockId ||
+                      importing ||
+                      selectedWorkKeys.size === 0
+                    }
                     className="px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-bold shadow-sm flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-95"
                   >
                     {importing ? (
@@ -526,7 +634,7 @@ const AdvancedImportModal = ({
                     ) : (
                       <IconCheck size={16} />
                     )}
-                    Importar Bloque
+                    Importar ({selectedWorkKeys.size})
                   </button>
                 </div>
               </div>
@@ -902,58 +1010,113 @@ export default function ProgramRepertoire({ supabase, program, onBack, onRefresh
   };
 
   // --- NUEVA LÓGICA DE IMPORTACIÓN ---
-  const handleImportBlock = async (sourceBlock) => {
-    try {
-      if (!sourceBlock || !sourceBlock.repertorio_obras?.length) {
-        return alert("El bloque seleccionado está vacío.");
-      }
+  const handleImportBlock = async ({
+    sourceBlock,
+    sourceWorks,
+    destination,
+  } = {}) => {
+    const works = (sourceWorks || sourceBlock?.repertorio_obras || [])
+      .slice()
+      .sort((a, b) => (a.orden || 0) - (b.orden || 0));
+    if (!works.length) {
+      throw new Error("El bloque seleccionado está vacío.");
+    }
 
-      // 1. Determinar bloque destino (usamos el primero disponible o el que tenga el nombre similar si existiera)
-      let targetRepoId = repertorios[0]?.id;
+    const mode = destination?.mode || DESTINATION_MODES.APPEND;
+    let targetRepoId =
+      mode === DESTINATION_MODES.CREATE
+        ? null
+        : destination?.blockId
+          ? Number(destination.blockId)
+          : repertorios[0]?.id;
 
-      // Si no hay bloque destino, creamos uno con el nombre del bloque origen
-      if (!targetRepoId) {
-        const { data: newB } = await supabase
-          .from("programas_repertorios")
-          .insert([
-            { id_programa: program.id, nombre: sourceBlock.nombre || "Repertorio" },
-          ])
-          .select()
-          .single();
-        targetRepoId = newB.id;
-      }
+    if (mode === DESTINATION_MODES.CREATE || !targetRepoId) {
+      const name =
+        String(destination?.createBlockName || "").trim() ||
+        sourceBlock?.nombre ||
+        "Repertorio";
+      const lastOrder =
+        repertorios.length > 0
+          ? Math.max(...repertorios.map((b) => b.orden || 0))
+          : 0;
+      const { data: newB, error: createError } = await supabase
+        .from("programas_repertorios")
+        .insert([
+          {
+            id_programa: program.id,
+            nombre: name,
+            orden: lastOrder + 1,
+          },
+        ])
+        .select()
+        .single();
+      if (createError) throw createError;
+      targetRepoId = newB.id;
+    }
 
-      // 2. Calcular orden inicial para apendear
-      const currentMaxOrder = repertorios[0]?.repertorio_obras?.length
-        ? Math.max(
-            ...repertorios[0].repertorio_obras.map((o) => o.orden),
-          )
-        : 0;
+    if (mode === DESTINATION_MODES.REPLACE) {
+      const { error: deleteError } = await supabase
+        .from("repertorio_obras")
+        .delete()
+        .eq("id_repertorio", targetRepoId);
+      if (deleteError) throw deleteError;
+    }
 
-      // 3. Preparar payload
-      const sourceWorks = sourceBlock.repertorio_obras.sort(
-        (a, b) => a.orden - b.orden,
-      );
-      const newRows = sourceWorks.map((w, i) => ({
+    const targetBlock =
+      mode === DESTINATION_MODES.REPLACE
+        ? null
+        : repertorios.find((b) => Number(b.id) === Number(targetRepoId));
+    const currentMaxOrder =
+      mode === DESTINATION_MODES.REPLACE
+        ? 0
+        : targetBlock?.repertorio_obras?.length
+          ? Math.max(...targetBlock.repertorio_obras.map((o) => o.orden || 0))
+          : 0;
+
+    const existingIds = new Set(
+      mode === DESTINATION_MODES.REPLACE
+        ? []
+        : (targetBlock?.repertorio_obras || [])
+            .map((o) => Number(o.id_obra || o.obras?.id))
+            .filter((id) => Number.isFinite(id)),
+    );
+
+    const newRows = [];
+    let order = currentMaxOrder;
+    for (const w of works) {
+      const obraId = Number(w.obras?.id || w.id_obra);
+      if (!Number.isFinite(obraId) || obraId <= 0) continue;
+      if (existingIds.has(obraId)) continue;
+      order += 1;
+      newRows.push({
         id_repertorio: targetRepoId,
-        id_obra: w.obras?.id || w.id_obra, // Asegurar ID correcto
-        orden: currentMaxOrder + i + 1,
+        id_obra: obraId,
+        orden: order,
         notas_especificas: w.notas_especificas,
         titulo_concierto: w.titulo_concierto || null,
         seating_provisorio: w.seating_provisorio,
         usar_seating_provisorio: w.usar_seating_provisorio,
-      }));
-
-      // 4. Insertar
-      const { error } = await supabase
-        .from("repertorio_obras")
-        .insert(newRows);
-      if (error) throw error;
-
-      await fetchFullRepertoire();
-    } catch (err) {
-      alert("Error al importar: " + err.message);
+      });
     }
+
+    if (newRows.length === 0 && mode !== DESTINATION_MODES.REPLACE) {
+      toast.message(
+        "Nada nuevo para importar: esas obras ya estaban en el bloque.",
+      );
+      return;
+    }
+
+    if (newRows.length > 0) {
+      const { error } = await supabase.from("repertorio_obras").insert(newRows);
+      if (error) throw error;
+    }
+
+    await fetchFullRepertoire();
+    toast.success(
+      mode === DESTINATION_MODES.REPLACE
+        ? `Bloque reemplazado con ${newRows.length} obra(s).`
+        : `${newRows.length} obra(s) importada(s).`,
+    );
   };
 
   const extractFileIdFromUrl = (url) => {
@@ -1643,6 +1806,7 @@ export default function ProgramRepertoire({ supabase, program, onBack, onRefresh
         <AdvancedImportModal
           supabase={supabase}
           currentGiraId={program.id}
+          destinationBlocks={repertorios}
           onClose={() => setShowImport(false)}
           onImport={handleImportBlock}
         />

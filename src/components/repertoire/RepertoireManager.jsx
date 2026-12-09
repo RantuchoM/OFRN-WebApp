@@ -2498,8 +2498,29 @@ export default function RepertoireManager({
   };
 
   /** Alta en lote desde el picker multi-select (un solo insert + refresh). */
-  const addWorksToBlock = async (workIds, targetRepertorioId = null) => {
-    const repId = targetRepertorioId || activeRepertorioId;
+  const addWorksToBlock = async (workIds, destinationOrBlockId = null) => {
+    const destination =
+      destinationOrBlockId &&
+      typeof destinationOrBlockId === "object" &&
+      !Array.isArray(destinationOrBlockId)
+        ? destinationOrBlockId
+        : null;
+    const mode = destination?.mode || "append";
+
+    let repId = null;
+    if (destination?.mode === "create") {
+      repId = null;
+    } else if (destination?.blockId) {
+      repId = Number(destination.blockId);
+    } else if (
+      destinationOrBlockId != null &&
+      typeof destinationOrBlockId !== "object"
+    ) {
+      repId = Number(destinationOrBlockId);
+    } else {
+      repId = activeRepertorioId;
+    }
+
     const ids = [
       ...new Set(
         (workIds || [])
@@ -2507,17 +2528,49 @@ export default function RepertoireManager({
           .filter((id) => Number.isFinite(id) && id > 0),
       ),
     ];
-    if (!repId || ids.length === 0) return [];
+    if (ids.length === 0) return [];
 
-    const currentRep = repertorios.find((r) => r.id === repId);
+    if (mode === "create" || !repId) {
+      const name =
+        String(destination?.createBlockName || "").trim() || "Repertorio";
+      const { data: newBlock, error: createError } = await supabase
+        .from("programas_repertorios")
+        .insert([
+          {
+            id_programa: programId,
+            nombre: name,
+            orden: repertorios.length + 1,
+          },
+        ])
+        .select()
+        .single();
+      if (createError) throw createError;
+      repId = newBlock.id;
+      setActiveRepertorioId(newBlock.id);
+    }
+
+    if (mode === "replace") {
+      const { error: deleteError } = await supabase
+        .from("repertorio_obras")
+        .delete()
+        .eq("id_repertorio", repId);
+      if (deleteError) throw deleteError;
+    }
+
+    const currentRep =
+      mode === "replace"
+        ? null
+        : repertorios.find((r) => Number(r.id) === Number(repId));
     const existingIds = new Set(
-      (currentRep?.repertorio_obras || [])
-        .map((o) => Number(o.id_obra))
-        .filter((id) => Number.isFinite(id)),
+      mode === "replace"
+        ? []
+        : (currentRep?.repertorio_obras || [])
+            .map((o) => Number(o.id_obra))
+            .filter((id) => Number.isFinite(id)),
     );
     const toInsert = ids.filter((id) => !existingIds.has(id));
     if (toInsert.length === 0) {
-      if (isAddModalOpen && !targetRepertorioId) {
+      if (isAddModalOpen) {
         setIsAddModalOpen(false);
         fetchFullRepertoire();
       }
@@ -2525,11 +2578,15 @@ export default function RepertoireManager({
     }
 
     const maxOrder =
-      currentRep?.repertorio_obras?.reduce(
-        (max, o) => (o.orden > max ? o.orden : max),
-        0,
-      ) || 0;
-    const blockInDefinition = isBlockInDefinitionMode(currentRep);
+      mode === "replace"
+        ? 0
+        : currentRep?.repertorio_obras?.reduce(
+            (max, o) => (o.orden > max ? o.orden : max),
+            0,
+          ) || 0;
+    const blockInDefinition = isBlockInDefinitionMode(
+      repertorios.find((r) => Number(r.id) === Number(repId)) || currentRep,
+    );
     const rows = toInsert.map((id_obra, index) => ({
       id_repertorio: repId,
       id_obra,
@@ -2547,7 +2604,7 @@ export default function RepertoireManager({
       throw error;
     }
 
-    if (isAddModalOpen && !targetRepertorioId) {
+    if (isAddModalOpen) {
       setIsAddModalOpen(false);
       fetchFullRepertoire();
     }
@@ -4704,7 +4761,11 @@ export default function RepertoireManager({
           }}
           mode="select"
           multiSelect
-          onSelectWorks={(workIds) => addWorksToBlock(workIds)}
+          destinationBlocks={repertorios}
+          defaultDestinationBlockId={activeRepertorioId}
+          onSelectWorks={(workIds, _works, destination) =>
+            addWorksToBlock(workIds, destination)
+          }
           onSelectWork={(workId) => addWorkToBlock(workId)}
           showCreateRequest
           onCreateRequest={() => {

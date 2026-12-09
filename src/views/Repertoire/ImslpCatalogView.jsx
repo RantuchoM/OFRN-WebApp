@@ -4,8 +4,6 @@ import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
   IconCheck,
-  IconChevronDown,
-  IconChevronUp,
   IconExternalLink,
   IconFileText,
   IconFilter,
@@ -299,6 +297,7 @@ export default function ImslpCatalogView({
   const [slice, setSlice] = useState("orchestra");
   const [sinSolistas, setSinSolistas] = useState(false);
   const [qTitle, setQTitle] = useState("");
+  const [qObra, setQObra] = useState("");
   const [qComposer, setQComposer] = useState("");
   const [qPais, setQPais] = useState("");
   const [qBucket, setQBucket] = useState("");
@@ -504,6 +503,15 @@ export default function ImslpCatalogView({
         return false;
       }
       if (
+        qObra.trim() &&
+        !matchesMultiTokenSearch(
+          [row.work_title, row.work_title_alt, row.titulo_programa],
+          qObra,
+        )
+      ) {
+        return false;
+      }
+      if (
         qComposer &&
         !matchesMultiTokenSearch(
           [row.composer_label, row.composer_apellido, row.composer_nombre],
@@ -553,6 +561,7 @@ export default function ImslpCatalogView({
     sliceRows,
     sinSolistas,
     qTitle,
+    qObra,
     qComposer,
     qPais,
     qBucket,
@@ -589,6 +598,7 @@ export default function ImslpCatalogView({
   }, [
     sinSolistas,
     qTitle,
+    qObra,
     qComposer,
     qPais,
     qBucket,
@@ -607,6 +617,7 @@ export default function ImslpCatalogView({
   const activeFilterCount = useMemo(() => {
     let n = 0;
     if (qTitle.trim()) n += 1;
+    if (qObra.trim()) n += 1;
     if (qComposer.trim()) n += 1;
     if (qPais.trim()) n += 1;
     if (qBucket) n += 1;
@@ -626,6 +637,7 @@ export default function ImslpCatalogView({
     return n;
   }, [
     qTitle,
+    qObra,
     qComposer,
     qPais,
     qBucket,
@@ -654,6 +666,7 @@ export default function ImslpCatalogView({
 
   const clearSearchFilters = () => {
     setQTitle("");
+    setQObra("");
     setQComposer("");
     setQPais("");
     setQBucket("");
@@ -690,6 +703,7 @@ export default function ImslpCatalogView({
     else if (bucket === BRASS_1211_BUCKET) setSlice("brass_1211");
     else if (bucket === PERCUSSION_BUCKET) setSlice("percussion");
     else setSlice("orchestra");
+    setQObra(row.work_title || "");
     setQTitle(row.work_title || row.composer_apellido || "");
     setPage(1);
     setFiltersExpanded(false);
@@ -910,44 +924,46 @@ export default function ImslpCatalogView({
               : ""}
           </span>
 
-          <div className="relative min-w-[9rem] flex-1 max-w-xs">
-            <IconSearch
-              size={14}
-              className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-slate-400"
-            />
-            <input
-              value={qTitle}
-              onChange={(e) => setQTitle(e.target.value)}
-              className="w-full h-8 text-xs pl-7 pr-2 border border-slate-300 rounded-lg focus:border-indigo-500 outline-none"
-              placeholder="Buscar…"
-              aria-label="Buscar título, compositor, país, orgánico o tags"
-            />
+          <div className="flex min-w-0 flex-1 basis-full items-center gap-2 md:hidden">
+            <button
+              type="button"
+              onClick={() => setFiltersExpanded((v) => !v)}
+              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${
+                filtersExpanded || activeFilterCount > 0
+                  ? "border-indigo-300 bg-indigo-50 text-indigo-700"
+                  : "border-slate-300 bg-white text-slate-600"
+              }`}
+              aria-expanded={filtersExpanded}
+              aria-label="Filtros avanzados"
+              title="Filtros avanzados"
+            >
+              <IconFilter size={18} />
+            </button>
+            <div className="relative min-w-0 flex-1">
+              <IconSearch
+                size={14}
+                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+              <input
+                type="search"
+                value={qTitle}
+                onChange={(e) => setQTitle(e.target.value)}
+                className="h-9 w-full rounded-lg border border-slate-300 bg-white pl-8 pr-8 text-xs outline-none focus:border-indigo-500"
+                placeholder="Beeth Sinf…"
+                aria-label="Búsqueda rápida"
+              />
+              {qTitle.trim() ? (
+                <button
+                  type="button"
+                  onClick={() => setQTitle("")}
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                  aria-label="Limpiar búsqueda rápida"
+                >
+                  <IconX size={14} />
+                </button>
+              ) : null}
+            </div>
           </div>
-
-          <button
-            type="button"
-            onClick={() => setFiltersExpanded((v) => !v)}
-            className={`inline-flex h-8 items-center gap-1.5 text-xs font-bold px-2.5 rounded-lg border shrink-0 ${
-              filtersExpanded || activeFilterCount > 0
-                ? "bg-indigo-50 border-indigo-300 text-indigo-800"
-                : "bg-white border-slate-300 text-slate-600 hover:bg-slate-50"
-            }`}
-            aria-expanded={filtersExpanded}
-            title={filtersExpanded ? "Ocultar filtros" : "Mostrar filtros"}
-          >
-            <IconFilter size={14} />
-            Filtros
-            {activeFilterCount > 0 && (
-              <span className="min-w-[1.1rem] h-4 px-1 rounded-full bg-indigo-600 text-white text-[10px] leading-4 text-center">
-                {activeFilterCount}
-              </span>
-            )}
-            {filtersExpanded ? (
-              <IconChevronUp size={14} />
-            ) : (
-              <IconChevronDown size={14} />
-            )}
-          </button>
 
           {canImportUrl && (
             <button
@@ -1013,8 +1029,19 @@ export default function ImslpCatalogView({
           </label>
         </div>
 
-        {filtersExpanded && (
-          <div className="border-t border-slate-100 px-2.5 md:px-3 py-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2 bg-slate-50/70">
+        <div
+          className={`${filtersExpanded ? "grid" : "hidden"} md:grid border-t border-slate-100 px-2.5 md:px-3 py-2 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-7 gap-2 bg-slate-50/70`}
+        >
+            <label className="flex flex-col gap-1 text-[10px] font-bold uppercase text-slate-500">
+              Obra
+              <input
+                value={qObra}
+                onChange={(e) => setQObra(e.target.value)}
+                className="w-full h-8 text-xs font-normal normal-case px-2 border border-slate-300 rounded-lg focus:border-indigo-500 outline-none bg-white"
+                placeholder="Buscar..."
+                aria-label="Buscar obra"
+              />
+            </label>
             <label className="flex flex-col gap-1 text-[10px] font-bold uppercase text-slate-500">
               Compositor
               <input
@@ -1147,7 +1174,6 @@ export default function ImslpCatalogView({
               )}
             </div>
           </div>
-        )}
       </div>
 
       <div

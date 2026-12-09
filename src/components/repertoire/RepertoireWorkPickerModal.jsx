@@ -42,6 +42,10 @@ import ImslpCatalogView, {
   resolveImslpObraId,
 } from "../../views/Repertoire/ImslpCatalogView";
 import { solicitarImslpCatalogRow } from "../../services/imslpCatalogService";
+import RepertoireDestinationConfirm, {
+  DESTINATION_MODES,
+  plainWorkTitle,
+} from "./RepertoireDestinationConfirm";
 
 const LIBRARY_PAGE_SIZE = 80;
 
@@ -167,6 +171,9 @@ export default function RepertoireWorkPickerModal({
   overlayClassName = "z-[9999]",
   /** Mostrar acceso al catálogo IMSLP (default: modo select). */
   showImslpExplorer = null,
+  /** Bloques del programa actual para elegir destino al confirmar. */
+  destinationBlocks = [],
+  defaultDestinationBlockId = null,
 }) {
   const [filters, setFilters] = useState({
     compositor: "",
@@ -202,7 +209,24 @@ export default function RepertoireWorkPickerModal({
   const [pendingImslpById, setPendingImslpById] = useState(() => new Map());
   const [confirmingAdd, setConfirmingAdd] = useState(false);
   const [showImslp, setShowImslp] = useState(false);
-  const [showImslpBatchConfirm, setShowImslpBatchConfirm] = useState(false);
+  const [showBatchConfirm, setShowBatchConfirm] = useState(false);
+  const [confirmSelectedKeys, setConfirmSelectedKeys] = useState(
+    () => new Set(),
+  );
+  const [destinationMode, setDestinationMode] = useState(
+    destinationBlocks.length > 0
+      ? DESTINATION_MODES.APPEND
+      : DESTINATION_MODES.CREATE,
+  );
+  const [targetBlockId, setTargetBlockId] = useState(
+    defaultDestinationBlockId
+      ? String(defaultDestinationBlockId)
+      : destinationBlocks[0]
+        ? String(destinationBlocks[0].id)
+        : "",
+  );
+  const [newBlockName, setNewBlockName] = useState("Repertorio");
+  const [openConfirmRequest, setOpenConfirmRequest] = useState(false);
 
   const { user, isEditor, isArchivista } = useAuth();
   const canSolicitarImslp = Boolean(isEditor || isArchivista);
@@ -219,6 +243,65 @@ export default function RepertoireWorkPickerModal({
     [pendingImslpRows],
   );
   const totalPendingCount = pendingIds.length + pendingImslpById.size;
+
+  const destinationBlockOptions = useMemo(
+    () =>
+      (destinationBlocks || []).map((b) => ({
+        id: b.id,
+        nombre: b.nombre,
+        count: b.repertorio_obras?.length ?? b.count,
+      })),
+    [destinationBlocks],
+  );
+
+  const confirmPreviewWorks = useMemo(() => {
+    const archive = pendingIds.map((id) => {
+      const work = pendingById.get(Number(id));
+      return {
+        key: `obra-${id}`,
+        title: plainWorkTitle(work?.titulo),
+        composer: work?.compositor_full || getComposers(work) || "",
+        estado: work?.estado || "Oficial",
+        kind: "obra",
+        obraId: Number(id),
+        work,
+      };
+    });
+    const imslp = pendingImslpRows.map((row) => {
+      const existing = resolveImslpObraId(row);
+      return {
+        key: `imslp-${row.id}`,
+        title: plainWorkTitle(
+          row.work_title || row.work_title_alt || row.titulo_programa,
+        ),
+        composer: row.composer_label || "",
+        estado: existing ? "Oficial" : "Solicitud",
+        kind: "imslp",
+        imslpId: Number(row.id),
+        obraId: existing || null,
+        row,
+      };
+    });
+    return [...archive, ...imslp];
+  }, [pendingIds, pendingById, pendingImslpRows]);
+
+  const openBatchConfirm = () => {
+    setConfirmSelectedKeys(new Set(confirmPreviewWorks.map((w) => w.key)));
+    setDestinationMode(
+      destinationBlockOptions.length > 0
+        ? DESTINATION_MODES.APPEND
+        : DESTINATION_MODES.CREATE,
+    );
+    setTargetBlockId(
+      defaultDestinationBlockId
+        ? String(defaultDestinationBlockId)
+        : destinationBlockOptions[0]
+          ? String(destinationBlockOptions[0].id)
+          : "",
+    );
+    if (!newBlockName.trim()) setNewBlockName("Repertorio");
+    setShowBatchConfirm(true);
+  };
 
   const selectedSet = useMemo(
     () => new Set((selectedWorkIds || []).map((id) => Number(id))),
@@ -599,9 +682,11 @@ export default function RepertoireWorkPickerModal({
         onSelectWork?.(existing, stubWorkFromImslp(existing, row));
         return;
       }
-      // Single-select sin obra: encolar y confirmar al toque.
+      // Single-select sin obra: encolar y abrir confirmación en el próximo paint.
       setPendingImslpById(new Map([[imslpId, row]]));
-      setShowImslpBatchConfirm(true);
+      setPendingIds([]);
+      setPendingById(new Map());
+      setOpenConfirmRequest(true);
       return;
     }
     setPendingImslpById((prev) => {
@@ -612,7 +697,7 @@ export default function RepertoireWorkPickerModal({
     });
   };
 
-  const commitPendingSelection = async (obraIds, worksById) => {
+  const commitPendingSelection = async (obraIds, worksById, destination) => {
     const ids = [
       ...new Set(
         (obraIds || [])
@@ -623,7 +708,7 @@ export default function RepertoireWorkPickerModal({
     if (!ids.length) return;
     const works = ids.map((id) => worksById.get(Number(id))).filter(Boolean);
     if (onSelectWorks) {
-      await onSelectWorks(ids, works);
+      await onSelectWorks(ids, works, destination);
     } else {
       for (const id of ids) {
         await onSelectWork?.(id, worksById.get(Number(id)));
@@ -632,20 +717,65 @@ export default function RepertoireWorkPickerModal({
     onClose?.();
   };
 
-  const runImslpBatchAndAdd = async () => {
+  const buildDestinationPayload = () => {
+    if (
+      destinationMode !== DESTINATION_MODES.CREATE &&
+      !targetBlockId &&
+      destinationBlockOptions.length > 0
+    ) {
+      throw new Error("Elegí el bloque de destino.");
+    }
+    if (destinationMode === DESTINATION_MODES.CREATE && !newBlockName.trim()) {
+      throw new Error("Indicá el nombre del bloque nuevo.");
+    }
+    return {
+      mode: destinationMode,
+      blockId:
+        destinationMode === DESTINATION_MODES.CREATE
+          ? null
+          : targetBlockId
+            ? Number(targetBlockId)
+            : null,
+      createBlockName:
+        destinationMode === DESTINATION_MODES.CREATE
+          ? newBlockName.trim()
+          : null,
+    };
+  };
+
+  const runBatchConfirmAndAdd = async () => {
     if (confirmingAdd) return;
+    const chosen = confirmPreviewWorks.filter((w) =>
+      confirmSelectedKeys.has(w.key),
+    );
+    if (chosen.length === 0) {
+      toast.error("Seleccioná al menos una obra.");
+      return;
+    }
+
     setConfirmingAdd(true);
     try {
+      const destination = buildDestinationPayload();
       const worksById = new Map(pendingById);
-      const obraIds = [...pendingIds];
+      const obraIds = [];
       let solicited = 0;
       let already = 0;
 
-      for (const row of pendingImslpRows) {
+      for (const item of chosen) {
+        if (item.kind === "obra") {
+          if (Number.isFinite(item.obraId) && item.obraId > 0) {
+            obraIds.push(item.obraId);
+          }
+          continue;
+        }
+
+        const row = item.row;
         let obraId = resolveImslpObraId(row);
         if (!obraId) {
           if (!canSolicitarImslp) {
-            toast.error("Solo archivista o editor pueden solicitar desde IMSLP.");
+            toast.error(
+              "Solo archivista o editor pueden solicitar desde IMSLP.",
+            );
             return;
           }
           if (!user?.id) {
@@ -654,22 +784,11 @@ export default function RepertoireWorkPickerModal({
           }
           const result = await solicitarImslpCatalogRow(supabase, row, user, {
             selectedEditionIndex: 0,
-            comentarios:
-              "Solicitada desde catálogo IMSLP (Agregar obra).",
+            comentarios: "Solicitada desde catálogo IMSLP (Agregar obra).",
           });
           obraId = result.obraId;
           if (result.already) already += 1;
           else solicited += 1;
-          setPendingImslpById((prev) => {
-            const next = new Map(prev);
-            if (next.has(Number(row.id))) {
-              next.set(Number(row.id), {
-                ...row,
-                id_obra_solicitada: obraId,
-              });
-            }
-            return next;
-          });
         }
         if (!obraId) continue;
         obraIds.push(obraId);
@@ -699,34 +818,30 @@ export default function RepertoireWorkPickerModal({
         toast.success(parts.join(" · "));
       }
 
-      await commitPendingSelection(obraIds, worksById);
+      await commitPendingSelection(obraIds, worksById, destination);
       setPendingImslpById(new Map());
-      setShowImslpBatchConfirm(false);
+      setPendingIds([]);
+      setPendingById(new Map());
+      setShowBatchConfirm(false);
     } catch (e) {
       console.error(e);
-      toast.error(e?.message || "No se pudo completar el lote IMSLP");
+      toast.error(e?.message || "No se pudo completar el lote");
     } finally {
       setConfirmingAdd(false);
     }
   };
 
-  const handleConfirmMultiSelect = async () => {
+  const handleConfirmMultiSelect = () => {
     if (totalPendingCount === 0 || confirmingAdd) return;
-    if (imslpToSolicitar.length > 0) {
-      setShowImslpBatchConfirm(true);
-      return;
-    }
-    if (pendingImslpById.size > 0) {
-      await runImslpBatchAndAdd();
-      return;
-    }
-    setConfirmingAdd(true);
-    try {
-      await commitPendingSelection(pendingIds, pendingById);
-    } finally {
-      setConfirmingAdd(false);
-    }
+    openBatchConfirm();
   };
+
+  useEffect(() => {
+    if (!openConfirmRequest) return;
+    if (confirmPreviewWorks.length === 0) return;
+    openBatchConfirm();
+    setOpenConfirmRequest(false);
+  }, [openConfirmRequest, confirmPreviewWorks]);
 
   const handleRowAction = async (workId, work) => {
     if (mode === "toggle") {
@@ -1664,99 +1779,83 @@ export default function RepertoireWorkPickerModal({
         />
       )}
 
-      {showImslpBatchConfirm &&
+      {showBatchConfirm &&
         createPortal(
           <div
             className="fixed inset-0 z-[10060] flex items-center justify-center bg-black/50 p-4"
             onMouseDown={(e) => {
               if (e.target === e.currentTarget && !confirmingAdd) {
-                setShowImslpBatchConfirm(false);
+                setShowBatchConfirm(false);
               }
             }}
             role="dialog"
             aria-modal="true"
-            aria-labelledby="imslp-batch-confirm-title"
+            aria-labelledby="repertoire-batch-confirm-title"
           >
             <div
-              className="bg-white w-full max-w-md rounded-xl shadow-2xl border border-slate-200 overflow-hidden max-h-[85vh] flex flex-col"
+              className="bg-white w-full max-w-lg rounded-xl shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col"
               onMouseDown={(e) => e.stopPropagation()}
             >
-              <div className="px-4 py-3 border-b bg-amber-50 flex items-start justify-between gap-2 shrink-0">
+              <div className="px-4 py-3 border-b bg-slate-50 flex items-start justify-between gap-2 shrink-0">
                 <div className="min-w-0">
                   <h3
-                    id="imslp-batch-confirm-title"
-                    className="text-sm font-bold text-amber-950"
+                    id="repertoire-batch-confirm-title"
+                    className="text-sm font-bold text-slate-800"
                   >
-                    Confirmar lote
+                    Confirmar carga
                   </h3>
-                  <p className="text-[11px] text-amber-900/80 mt-0.5">
-                    Se solicitan las obras nuevas (edición preferida del
-                    catálogo) y se agregan todas al bloque.
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Elegí el bloque de destino y destildá lo que no quieras
+                    cargar.
+                    {imslpToSolicitar.length > 0
+                      ? ` ${imslpToSolicitar.length} obra(s) de IMSLP se solicitarán si aún no están en Archivo.`
+                      : ""}
                   </p>
                 </div>
                 <button
                   type="button"
                   disabled={confirmingAdd}
-                  onClick={() => setShowImslpBatchConfirm(false)}
+                  onClick={() => setShowBatchConfirm(false)}
                   className="text-slate-400 hover:text-slate-600 disabled:opacity-40"
                   aria-label="Cerrar"
                 >
                   <IconX size={18} />
                 </button>
               </div>
-              <div className="p-4 space-y-3 overflow-y-auto flex-1 min-h-0 text-sm">
-                <p className="text-slate-700">
-                  <span className="font-bold">{totalPendingCount}</span>{" "}
-                  seleccionada{totalPendingCount !== 1 ? "s" : ""}
-                  {imslpToSolicitar.length > 0 ? (
-                    <>
-                      {" "}
-                      ·{" "}
-                      <span className="font-bold text-amber-800">
-                        {imslpToSolicitar.length} a solicitar
-                      </span>
-                    </>
-                  ) : null}
-                </p>
-                {imslpToSolicitar.length > 0 && (
-                  <ul className="space-y-1.5 max-h-48 overflow-y-auto">
-                    {imslpToSolicitar.slice(0, 12).map((row) => (
-                      <li
-                        key={row.id}
-                        className="text-xs text-slate-600 border border-slate-100 rounded-lg px-2.5 py-1.5"
-                      >
-                        <span className="font-semibold text-slate-800">
-                          {row.work_title || "—"}
-                        </span>
-                        {row.composer_label ? (
-                          <span className="text-slate-500">
-                            {" "}
-                            · {row.composer_label}
-                          </span>
-                        ) : null}
-                      </li>
-                    ))}
-                    {imslpToSolicitar.length > 12 && (
-                      <li className="text-[11px] text-slate-400 px-1">
-                        +{imslpToSolicitar.length - 12} más
-                      </li>
-                    )}
-                  </ul>
-                )}
+              <div className="p-4 overflow-y-auto flex-1 min-h-0">
+                <RepertoireDestinationConfirm
+                  blocks={destinationBlockOptions}
+                  destinationMode={destinationMode}
+                  onDestinationModeChange={setDestinationMode}
+                  selectedBlockId={targetBlockId}
+                  onSelectedBlockIdChange={setTargetBlockId}
+                  newBlockName={newBlockName}
+                  onNewBlockNameChange={setNewBlockName}
+                  works={confirmPreviewWorks}
+                  selectedKeys={confirmSelectedKeys}
+                  onToggleKey={(key) => {
+                    setConfirmSelectedKeys((prev) => {
+                      const next = new Set(prev);
+                      if (next.has(key)) next.delete(key);
+                      else next.add(key);
+                      return next;
+                    });
+                  }}
+                />
               </div>
               <div className="px-4 py-3 border-t bg-slate-50 flex justify-end gap-2 shrink-0">
                 <button
                   type="button"
                   disabled={confirmingAdd}
-                  onClick={() => setShowImslpBatchConfirm(false)}
+                  onClick={() => setShowBatchConfirm(false)}
                   className="px-3 py-1.5 rounded text-xs font-medium text-slate-600 border border-slate-200 bg-white disabled:opacity-40"
                 >
                   Cancelar
                 </button>
                 <button
                   type="button"
-                  disabled={confirmingAdd}
-                  onClick={runImslpBatchAndAdd}
+                  disabled={confirmingAdd || confirmSelectedKeys.size === 0}
+                  onClick={runBatchConfirmAndAdd}
                   className={`${accentPrimary} text-white px-3 py-1.5 rounded text-xs font-bold flex items-center gap-1.5 disabled:opacity-50`}
                 >
                   {confirmingAdd ? (
@@ -1764,7 +1863,12 @@ export default function RepertoireWorkPickerModal({
                   ) : (
                     <IconPlus size={12} />
                   )}
-                  Solicitar y agregar
+                  {imslpToSolicitar.some((row) =>
+                    confirmSelectedKeys.has(`imslp-${row.id}`),
+                  )
+                    ? "Solicitar y agregar"
+                    : "Agregar"}{" "}
+                  ({confirmSelectedKeys.size})
                 </button>
               </div>
             </div>

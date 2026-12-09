@@ -70,6 +70,11 @@ Estado de carga infinito ("Cargando...") y chips de arcos vacíos en WorkForm y 
 - Browse inicial: 150 más recientes por fecha; con búsqueda, el filtro corre en DB (cubre historial completo).
 - Excluye la gira actual; hint en UI sobre el alcance de la búsqueda.
 
+### Destino y preview (2026-12-09)
+- Tras elegir el bloque origen, se elige destino en la gira actual: **agregar al final**, **reemplazar** un bloque existente, o **crear un bloque nuevo**.
+- La previsualización muestra compositor y color por `obras.estado`; cada obra se puede destildar.
+- El mismo panel (`RepertoireDestinationConfirm`) se usa al confirmar **Agregar obra** / **Explorar IMSLP**.
+
 ---
 
 ## 5. Archivos modificados
