@@ -68,16 +68,16 @@ async function main() {
   const minScore = Number(argValue("--min-score", "70")) || 70;
   const apellidoFilter = argValue("--apellido", null);
 
-  const url =
-    process.env.SUPABASE_URL ||
-    process.env.VITE_SUPABASE_URL ||
-    "https://muxrbuivopnawnxlcjxq.supabase.co";
+  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
   const key =
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
     process.env.SUPABASE_ANON_KEY ||
-    process.env.VITE_SUPABASE_ANON_KEY ||
-    // fallback: anon del cliente web (RLS permite update en imslp_catalog)
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im11eHJidWl2b3BuYXdueGxjanhxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjQ3ODI5MzIsImV4cCI6MjA4MDM1ODkzMn0._tMDAJg2r5vfR1y0JPYd3LVDB66CcyXtj5dY4RqrxIg";
+    process.env.VITE_SUPABASE_ANON_KEY;
+  if (!url || !key) {
+    throw new Error(
+      "Faltan SUPABASE_URL y SUPABASE_ANON_KEY (o SERVICE_ROLE). Cargá .env.local.",
+    );
+  }
 
   const supabase = createClient(url, key);
 
