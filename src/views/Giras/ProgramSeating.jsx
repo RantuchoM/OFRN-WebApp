@@ -30,6 +30,7 @@ import {
   IconMail,
   IconChevronUp,
 } from "../../components/ui/Icons";
+import { stripHtml } from "../../utils/eventDisplayUtils";
 import { useAuth } from "../../context/AuthContext";
 import { useGiraRoster } from "../../hooks/useGiraRosterQuery";
 import {
@@ -541,8 +542,7 @@ const MobileSeatingTable = ({
 
   const getCompactTitle = (title) => {
     if (!title) return "";
-    const clean = title.replace(/<[^>]*>?/gm, "");
-    return clean.replace(/\s+/g, " ").trim();
+    return stripHtml(title).replace(/\s+/g, " ").trim();
   };
 
   const getPartName = (partId) => {
@@ -569,7 +569,7 @@ const MobileSeatingTable = ({
   };
 
   const showFullTitle = (obra) => {
-    alert(`${obra.composer}\n\n${obra.title.replace(/<[^>]*>?/gm, "")}`);
+    alert(`${obra.composer}\n\n${stripHtml(obra.title)}`);
   };
 
   const windsAndPerc = windMusicians;
@@ -1632,9 +1632,7 @@ export default function ProgramSeating({
           const compName = lastName || "S/D";
           const title = ro.obras.titulo || "Obra";
           const cleanTitle =
-            typeof title === "string"
-              ? title.replace(/<[^>]*>?/gm, "")
-              : "Obra";
+            (typeof title === "string" ? stripHtml(title) : "").trim() || "Obra";
 
           return {
             id: ro.id,
@@ -4777,8 +4775,9 @@ export default function ProgramSeating({
                         <div
                           className="text-[10px] font-bold text-white leading-tight text-center px-1 mb-1 w-full truncate"
                           title={obra.title}
-                          dangerouslySetInnerHTML={{ __html: obra.title }}
-                        />
+                        >
+                          {obra.title}
+                        </div>
                         {/* Indicador integridad (solo edición): verde completo, celeste con omisiones, naranja si falta */}
                         {isEditor && (
                           <div className="absolute top-1 right-1">

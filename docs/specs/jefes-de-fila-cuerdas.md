@@ -7,6 +7,7 @@ Habilitar un **jefe/a de fila** por contenedor de cuerdas, con permisos acotados
 - **Derivado, sin columna**: jefe = ítem con `atril_num === 1` y `lado === 0` (`1a`).
 - **Nómina:** ese jefe muestra el tag **Guía** en Rol / Instr. Si el contenedor es Violín 1, el tag es **Concertino**.
 - **Historial de Seating (Cuerdas):** solo giras `Sinfónico` y `Camerata Filarmónica` (no Ensamble/Cámara). El rango de fechas es el `DateRangePicker` de Giras (por defecto el año en curso). **Por contenedor** (vista por defecto): cinco filas (Violín 1, Violín 2, Vla, Cello, Cbj) y una columna por gira; en cada celda la sección en el orden del atril (Afuera, luego Adentro). **Por músico** cruza la nómina de cuerdas de la gira abierta con esas giras. **Ver guías** arma una fila por gira y las mismas cinco columnas con el jefe de fila (1a) de la primera config de cuerdas. El fondo tenue del tipo (índigo Sinfónico, fucsia Camerata) va en la fila de Ver guías y en el encabezado de columna de Por contenedor.
+- **Rotación anual:** el desplegable lista las familias habituales del seating, en ese orden (cuerdas, maderas, bronces, percusión, arpa, piano, celesta). La familia son los dos primeros dígitos del `id` de instrumento: Flauta incluye piccolo (`05…`), Oboe incluye corno inglés (`06…`), Clarinete el bajo/requinto, Fagot el contrafagot, Percusión los timbales y el resto de `13…`. El rango de fechas es el mismo `DateRangePicker`; arranca en el año de la gira abierta. Las columnas son los músicos de esa familia en la nómina de la gira, más quien tenga una parte asignada en el rango aunque no esté en esa nómina. Cada gira y cada bloque de repertorio llevan un separador; las obras van en el orden del bloque. El título de la obra y el nombre del bloque se muestran sin el HTML guardado en repertorio. En el seating, el título de cada obra también sale en texto plano.
 - El jefe **no puede moverse a sí mismo** de `1a`.
 - Solo reordenar dentro de su contenedor + overrides individuales. No toca asignación grupal `C-`, CRUD de contenedores ni otros contenedores.
 - **Reorder en Seating**: el jefe no usa el panel Cuerdas; reordena con flechas ↑↓ a la derecha de cada nombre en la fila expandida del contenedor (el asiento `1a` no tiene flechas / no se mueve). El RPC exige el set completo de ítems del contenedor: si la grilla filtra por bloque/grupo, el payload une el swap visible con el resto sin tocar.
@@ -31,6 +32,7 @@ Habilitar un **jefe/a de fila** por contenedor de cuerdas, con permisos acotados
 - [x] Spec viva
 - [x] Tag en nómina: Guía (cuerdas) / Concertino (Violín 1)
 - [x] Historial de cuerdas: fechas + Por contenedor (defecto) / Por músico / Ver guías (sinfónico y Camerata Filarmónica)
+- [x] Rotación anual: familias por los dos primeros dígitos del id + rango de fechas
 - [x] Helpers `seatingJefeDeFila.js`
 - [x] Migración RPCs + plantilla mail (`20261111160000_jefes_de_fila_rpcs.sql`, applied linked)
 - [x] UI jefe (reorder + M- en Seating / GlobalStringsManager modo jefe)

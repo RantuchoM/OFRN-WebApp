@@ -2,14 +2,104 @@ import React, { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { IconHistory, IconX, IconLoader, IconFilter, IconPrinter } from "../ui/Icons";
 import SearchableSelect from "../ui/SearchableSelect";
+import DateRangePicker from "../ui/DateRangePicker";
 import {
   seatingApellidoInicial,
   seatingApellidoNombre,
 } from "../../utils/integranteDisplayName";
+import { formatDdMmYy } from "../../utils/dates";
+import { stripHtml } from "../../utils/eventDisplayUtils";
+
+/** Familias del seating. El id de la opción son los dos primeros dígitos: 05 incluye piccolo, 06 el corno inglés, 13 los timbales. */
+const SEATING_ROTATION_INSTRUMENTS = [
+  { id: "01", label: "Violín" },
+  { id: "02", label: "Viola" },
+  { id: "03", label: "Violoncello" },
+  { id: "04", label: "Contrabajo" },
+  { id: "05", label: "Flauta" },
+  { id: "06", label: "Oboe" },
+  { id: "07", label: "Clarinete" },
+  { id: "08", label: "Fagot" },
+  { id: "09", label: "Corno" },
+  { id: "10", label: "Trompeta" },
+  { id: "11", label: "Trombón" },
+  { id: "12", label: "Tuba" },
+  { id: "13", label: "Percusión" },
+  { id: "14", label: "Arpa" },
+  { id: "15", label: "Piano" },
+  { id: "17", label: "Celesta" },
+];
+
+function instrumentFamilyId(idInstr) {
+  return String(idInstr ?? "").trim().slice(0, 2);
+}
+
+function rowsWithGroupSeparators(workRows) {
+  const out = [];
+  let prevProgram = null;
+  let prevBlock = null;
+  for (const row of workRows) {
+    if (row.programId !== prevProgram) {
+      out.push({
+        type: "program",
+        id: `program-${row.programId}`,
+        label: row.gira,
+      });
+      prevProgram = row.programId;
+      prevBlock = null;
+    }
+    if (row.blockId !== prevBlock) {
+      out.push({
+        type: "block",
+        id: `block-${row.programId}-${row.blockId}`,
+        label: row.blockName,
+      });
+      prevBlock = row.blockId;
+    }
+    out.push({ type: "work", ...row });
+  }
+  return out;
+}
+
+function sortFamilyMusicians(musicians) {
+  return [...musicians].sort(
+    (a, b) =>
+      String(a.id_instr || "").localeCompare(String(b.id_instr || ""), "es", {
+        numeric: true,
+      }) ||
+      String(a.apellido || "").localeCompare(String(b.apellido || ""), "es"),
+  );
+}
+
+async function selectInChunks(ids, size, run) {
+  const out = [];
+  for (let i = 0; i < ids.length; i += size) {
+    const slice = ids.slice(i, i + size);
+    const { data, error } = await run(slice);
+    if (error) throw error;
+    if (data?.length) out.push(...data);
+  }
+  return out;
+}
+
+function rotationYearBounds(program) {
+  const raw = String(program?.fecha_desde || "").slice(0, 4);
+  const year = /^\d{4}$/.test(raw) ? raw : String(new Date().getFullYear());
+  return { start: `${year}-01-01`, end: `${year}-12-31` };
+}
+
+function programInRange(program, rangeStart, rangeEnd) {
+  const desde = String(program?.fecha_desde || "").slice(0, 10);
+  const hasta = String(program?.fecha_hasta || program?.fecha_desde || "").slice(0, 10);
+  if (!desde) return false;
+  if (rangeEnd && desde > rangeEnd) return false;
+  if (rangeStart && hasta < rangeStart) return false;
+  return true;
+}
 
 const ModalPortal = ({ children }) => {
   return createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
       {children}
     </div>,
     document.body
@@ -18,76 +108,47 @@ const ModalPortal = ({ children }) => {
 
 export default function AnnualRotationModal({ isOpen, onClose, currentProgram, roster, supabase }) {
   const [loading, setLoading] = useState(false);
-  const [selectedInstrId, setSelectedInstrId] = useState("");
-  const [instrumentsList, setInstrumentsList] = useState([]);
-  
+  const [selectedInstrId, setSelectedInstrId] = useState("01");
+  const [dateStart, setDateStart] = useState(
+    () => rotationYearBounds(currentProgram).start,
+  );
+  const [dateEnd, setDateEnd] = useState(
+    () => rotationYearBounds(currentProgram).end,
+  );
+
   // Datos procesados
   const [rows, setRows] = useState([]); // Filas de la tabla (Obras)
   const [musicianColumns, setMusicianColumns] = useState([]); // Columnas dinámicas (Músicos)
 
-  // 1. Extraer instrumentos disponibles en el roster
+  // Generar reporte
   useEffect(() => {
-    if (isOpen && roster.length > 0) {
-      const uniqueMap = new Map();
-      roster.forEach(m => {
-        if (m.instrumentos && m.id_instr) {
-          if (!uniqueMap.has(m.id_instr)) {
-            uniqueMap.set(m.id_instr, m.instrumentos.instrumento);
-          }
-        }
-      });
-      
-      const list = Array.from(uniqueMap.entries()).map(([id, name]) => ({
-        id,
-        label: name,
-        subLabel: id,
-      }));
-      list.sort((a, b) => a.label.localeCompare(b.label));
-      setInstrumentsList(list);
-
-      if (list.length > 0 && !selectedInstrId) {
-        setSelectedInstrId(list[0].id);
-      }
-    }
-  }, [isOpen, roster]);
-
-  // 2. Generar reporte
-  useEffect(() => {
-    if (isOpen && selectedInstrId && currentProgram) {
+    if (isOpen && selectedInstrId && currentProgram && dateStart && dateEnd) {
       fetchAnnualData();
     }
-  }, [isOpen, selectedInstrId, currentProgram]);
+  }, [isOpen, selectedInstrId, currentProgram, dateStart, dateEnd]);
 
   const fetchAnnualData = async () => {
     setLoading(true);
     try {
       // A. Definir columnas de músicos (Músicos estables del instrumento)
-      const targetMusicians = roster.filter(
-        (m) => String(m.id_instr) === String(selectedInstrId),
+      const familyId = instrumentFamilyId(selectedInstrId);
+      const fromRoster = (roster || []).filter(
+        (m) => instrumentFamilyId(m.id_instr) === familyId,
       );
-      targetMusicians.sort((a, b) => a.apellido.localeCompare(b.apellido));
-      setMusicianColumns(targetMusicians);
 
-      if (targetMusicians.length === 0) {
-        setRows([]);
-        setLoading(false);
-        return;
-      }
-
-      // B. Fechas (Año actual)
-      const year = currentProgram.fecha_desde ? parseInt(currentProgram.fecha_desde.split('-')[0]) : new Date().getFullYear();
-      const startOfYear = `${year}-01-01`;
-      const endOfYear = `${year}-12-31`;
-
-      // C. Programas (Giras)
-      const { data: programs, error: progError } = await supabase
+      // B. Giras que pisan el rango (fecha_hasta vacía cuenta como el día de inicio)
+      const { data: programsRaw, error: progError } = await supabase
         .from("programas")
-        .select("id, nomenclador, mes_letra, fecha_desde")
-        .gte("fecha_desde", startOfYear)
-        .lte("fecha_desde", endOfYear)
+        .select("id, nomenclador, mes_letra, fecha_desde, fecha_hasta")
+        .lte("fecha_desde", dateEnd)
+        .or(`fecha_hasta.gte.${dateStart},fecha_hasta.is.null`)
         .order("fecha_desde", { ascending: true });
 
-      if (progError || !programs || programs.length === 0) {
+      const programs = (programsRaw || []).filter((program) =>
+        programInRange(program, dateStart, dateEnd),
+      );
+
+      if (progError || programs.length === 0) {
         setRows([]);
         setLoading(false);
         return;
@@ -100,7 +161,7 @@ export default function AnnualRotationModal({ isOpen, onClose, currentProgram, r
         .from("repertorio_obras")
         .select(`
           id, orden, 
-          programas_repertorios!inner ( id_programa ), 
+          programas_repertorios!inner ( id, id_programa, nombre, orden ), 
           obras (
             id, 
             titulo, 
@@ -115,13 +176,41 @@ export default function AnnualRotationModal({ isOpen, onClose, currentProgram, r
       if (repError) throw repError;
 
       // E. Asignaciones (Seating)
-      const { data: assignments } = await supabase
-        .from("seating_asignaciones")
-        .select(`
+      const assignments = await selectInChunks(programIds, 15, (slice) =>
+        supabase
+          .from("seating_asignaciones")
+          .select(`
           id_programa, id_obra, id_particella, id_musicos_asignados,
           obras_particellas (nombre_archivo)
         `)
-        .in("id_programa", programIds);
+          .in("id_programa", slice),
+      );
+
+      const assignedIds = new Set();
+      for (const row of assignments || []) {
+        for (const id of row.id_musicos_asignados || []) {
+          if (id != null && id !== "") assignedIds.add(String(id));
+        }
+      }
+      const rosterIds = new Set(fromRoster.map((m) => String(m.id)));
+      const missingIds = [...assignedIds].filter((id) => !rosterIds.has(id));
+      const extras = missingIds.length
+        ? await selectInChunks(missingIds, 80, (slice) =>
+            supabase
+              .from("integrantes")
+              .select("id, nombre, apellido, nombre_preferencia, apellido_preferencia, id_instr, instrumentos(instrumento)")
+              .in("id", slice)
+              .like("id_instr", `${familyId}%`),
+          )
+        : [];
+      const targetMusicians = sortFamilyMusicians([...fromRoster, ...extras]);
+      setMusicianColumns(targetMusicians);
+
+      if (targetMusicians.length === 0) {
+        setRows([]);
+        setLoading(false);
+        return;
+      }
 
       // F. Construir filas (Una fila por Obra en cada Gira)
       const reportRows = [];
@@ -129,9 +218,13 @@ export default function AnnualRotationModal({ isOpen, onClose, currentProgram, r
       programs.forEach(prog => {
         // Obras de este programa
         const worksInProg = repObras?.filter(ro => ro.programas_repertorios?.id_programa === prog.id) || [];
-        
-        // Ordenar por orden de ejecución dentro de la gira
-        worksInProg.sort((a, b) => (a.orden || 0) - (b.orden || 0));
+
+        worksInProg.sort((a, b) => {
+          const blockOrder =
+            (a.programas_repertorios?.orden ?? 0) - (b.programas_repertorios?.orden ?? 0);
+          if (blockOrder !== 0) return blockOrder;
+          return (a.orden || 0) - (b.orden || 0);
+        });
 
         worksInProg.forEach(ro => {
           // Extraer nombre compositor
@@ -143,24 +236,28 @@ export default function AnnualRotationModal({ isOpen, onClose, currentProgram, r
                 .join(" / ");
           }
 
+          const block = ro.programas_repertorios || {};
           const row = {
-            id: `${prog.id}-${ro.id}`, // Key única
+            id: `${prog.id}-${ro.id}`,
+            programId: prog.id,
+            blockId: block.id ?? "sin-bloque",
+            blockName: stripHtml(block.nombre).trim() || "Repertorio",
             gira: `${prog.mes_letra} - ${prog.nomenclador}`,
             compositor: composerName,
-            obra: ro.obras?.titulo || "Sin título",
-            assignments: {} // Mapa: { musicoId: "Flauta 1" }
+            obra: stripHtml(ro.obras?.titulo).trim() || "Sin título",
+            assignments: {},
           };
 
           let hasAnyAssignment = false; // Flag para filtrar
 
           // Llenar asignaciones para esta fila
           targetMusicians.forEach(mus => {
-            const assign = assignments?.find(a => 
-              a.id_programa === prog.id &&
-              a.id_obra === ro.obras.id &&
-              a.id_musicos_asignados && 
-              a.id_musicos_asignados.includes(mus.id)
-            );
+            const assign = assignments?.find((a) => {
+              if (a.id_programa !== prog.id || a.id_obra !== ro.obras?.id) return false;
+              return (a.id_musicos_asignados || [])
+                .map(String)
+                .includes(String(mus.id));
+            });
 
             if (assign) {
               row.assignments[mus.id] = assign.obras_particellas?.nombre_archivo || "Asignado";
@@ -177,7 +274,7 @@ export default function AnnualRotationModal({ isOpen, onClose, currentProgram, r
         });
       });
 
-      setRows(reportRows);
+      setRows(rowsWithGroupSeparators(reportRows));
 
     } catch (error) {
       console.error("Error generando reporte anual:", error);
@@ -203,6 +300,14 @@ export default function AnnualRotationModal({ isOpen, onClose, currentProgram, r
               <IconHistory className="text-indigo-600" /> Rotación Anual
             </h3>
             
+            <DateRangePicker
+              start={dateStart}
+              end={dateEnd}
+              onChange={({ start, end }) => {
+                setDateStart(start || "");
+                setDateEnd(end || "");
+              }}
+            />
             <div className="relative min-w-[220px]">
               <IconFilter
                 className="absolute left-2 top-2.5 text-slate-400 z-10"
@@ -210,11 +315,12 @@ export default function AnnualRotationModal({ isOpen, onClose, currentProgram, r
               />
               <div className="pl-6">
                 <SearchableSelect
-                  options={instrumentsList}
+                  options={SEATING_ROTATION_INSTRUMENTS}
                   value={selectedInstrId}
                   onChange={setSelectedInstrId}
                   placeholder="Elegí un instrumento..."
                   className="text-xs"
+                  clearable={false}
                 />
               </div>
             </div>
@@ -258,17 +364,49 @@ export default function AnnualRotationModal({ isOpen, onClose, currentProgram, r
                   <th className="p-3 w-64 bg-slate-100 border-b border-r border-slate-200 font-bold">Obra</th>
                   
                   {/* COLUMNAS DINÁMICAS (MÚSICOS) */}
-                  {musicianColumns.map(m => (
+                  {musicianColumns.map(m => {
+                    const variant = String(m.instrumentos?.instrumento || "").trim();
+                    const familyLabel =
+                      SEATING_ROTATION_INSTRUMENTS.find(
+                        (item) => item.id === instrumentFamilyId(selectedInstrId),
+                      )?.label || "";
+                    const showVariant = variant && variant !== familyLabel;
+                    return (
                     <th key={m.id} className="p-2 min-w-[100px] bg-slate-50 border-b border-r border-slate-200 font-bold text-center">
                       <div className="truncate" title={seatingApellidoNombre(m)}>
                         {seatingApellidoInicial(m)}
                       </div>
+                      {showVariant ? (
+                        <div className="truncate text-[9px] font-semibold normal-case text-slate-400" title={variant}>
+                          {variant}
+                        </div>
+                      ) : null}
                     </th>
-                  ))}
+                    );
+                  })}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {rows.map((row, idx) => (
+              <tbody>
+                {rows.map((row) => {
+                  const colSpan = 3 + musicianColumns.length;
+                  if (row.type === "program" || row.type === "block") {
+                    const isProgram = row.type === "program";
+                    return (
+                      <tr key={row.id}>
+                        <td
+                          colSpan={colSpan}
+                          className={
+                            isProgram
+                              ? "sticky left-0 px-3 py-2 bg-slate-800 text-white text-[11px] font-bold uppercase tracking-wide"
+                              : "sticky left-0 px-3 py-1.5 pl-6 bg-indigo-50 text-indigo-800 text-[11px] font-semibold border-y border-indigo-100"
+                          }
+                        >
+                          {row.label}
+                        </td>
+                      </tr>
+                    );
+                  }
+                  return (
                   <tr key={row.id} className="hover:bg-indigo-50/30 transition-colors group">
                     
                     {/* GIRA (STICKY) */}
@@ -304,7 +442,8 @@ export default function AnnualRotationModal({ isOpen, onClose, currentProgram, r
                       );
                     })}
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           )}
@@ -313,7 +452,7 @@ export default function AnnualRotationModal({ isOpen, onClose, currentProgram, r
         {/* FOOTER */}
         <div className="p-3 border-t border-slate-200 bg-slate-50 flex justify-between items-center shrink-0">
             <span className="text-xs text-slate-400 italic">
-                * Matriz de asignaciones para el año {new Date(currentProgram?.fecha_desde).getFullYear()}. (Solo obras con participación)
+                * Matriz de asignaciones del {formatDdMmYy(dateStart) || "—"} al {formatDdMmYy(dateEnd) || "—"}. (Solo obras con participación)
             </span>
             <button onClick={onClose} className="px-5 py-2 bg-white border border-slate-300 text-slate-700 font-bold rounded hover:bg-slate-50 text-xs shadow-sm">
                 Cerrar Reporte
