@@ -1,6 +1,6 @@
 /**
  * Paleta y clases Tailwind unificadas para estados de obra (`obras.estado`).
- * Consumidores: RepertoireView, RepertoireManager, RepertoireWorkPickerModal, WorkForm.
+ * Consumidores: RepertoireView, RepertoireManager, RepertoireWorkPickerModal, WorkForm, CommandPalette.
  */
 
 export function normalizeObraEstado(estado) {
@@ -105,6 +105,42 @@ export function getObraEstadoProgramRowClass(estado) {
     Oficial: "bg-emerald-50 hover:bg-emerald-100 border-l-2 border-emerald-400",
   };
   return map[key] ?? "bg-amber-50 hover:bg-amber-100";
+}
+
+/**
+ * Fila de la paleta (vista Repertorio).
+ * Mismos tonos que Archivo y programa; opacidad plena para que se lean sobre el modal blanco.
+ * Pendiente queda slate (Archivo), distinto de Solicitud. La fila activa oscurece el mismo tono
+ * y suma un anillo violeta: el cursor no pisa el color de estado.
+ */
+export function getObraEstadoPaletteRowClass(estado, { selected = false } = {}) {
+  const key = normalizeObraEstado(estado);
+  const map = {
+    Informativo: selected
+      ? "bg-blue-100 text-slate-800 border-l-[3px] border-blue-500 ring-2 ring-inset ring-violet-500"
+      : "bg-blue-50 text-slate-700 border-l-[3px] border-blue-400 hover:bg-blue-100",
+    Solicitud: selected
+      ? "bg-amber-100 text-slate-800 border-l-[3px] border-amber-500 ring-2 ring-inset ring-violet-500"
+      : "bg-amber-50 text-slate-700 border-l-[3px] border-amber-400 hover:bg-amber-100",
+    Pendiente: selected
+      ? "bg-slate-200 text-slate-800 border-l-[3px] border-slate-400 ring-2 ring-inset ring-violet-500"
+      : "bg-slate-100 text-slate-700 border-l-[3px] border-slate-300 hover:bg-slate-200",
+    "Para arreglar": selected
+      ? "bg-orange-200 text-slate-900 border-l-[3px] border-orange-600 ring-2 ring-inset ring-violet-500"
+      : "bg-orange-100 text-slate-800 border-l-[3px] border-orange-500 hover:bg-orange-200",
+    Entregado: selected
+      ? "bg-sky-100 text-slate-800 border-l-[3px] border-sky-500 ring-2 ring-inset ring-violet-500"
+      : "bg-sky-50 text-slate-700 border-l-[3px] border-sky-400 hover:bg-sky-100",
+    Oficial: selected
+      ? "bg-emerald-100 text-slate-800 border-l-[3px] border-emerald-500 ring-2 ring-inset ring-violet-500"
+      : "bg-emerald-50 text-slate-700 border-l-[3px] border-emerald-400 hover:bg-emerald-100",
+  };
+  return (
+    map[key] ??
+    (selected
+      ? "bg-slate-200 text-slate-800 border-l-[3px] border-slate-400 ring-2 ring-inset ring-violet-500"
+      : "bg-slate-50 text-slate-700 border-l-[3px] border-slate-300 hover:bg-slate-100")
+  );
 }
 
 /** Chip de columna Estado en RepertoireView (solo clases de color; el texto puede variar). */

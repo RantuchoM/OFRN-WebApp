@@ -11,6 +11,7 @@ import {
   buildImslpWorkUrl,
   parseImslpPageTitle,
 } from "./imslpInstrDetail.mjs";
+import { matchComposer as matchComposerLib } from "./matchComposer.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "../..");
@@ -346,17 +347,7 @@ function tagNamesForBucket(bucket, workTitle) {
 }
 
 function matchComposer(composers, apellido, nombre) {
-  const a = fold(apellido);
-  if (!a) return null;
-  const n = fold(nombre);
-  const same = composers.filter((c) => fold(c.apellido) === a);
-  if (!same.length) return null;
-  if (!n) return same[0];
-  return (
-    same.find((c) => fold(c.nombre) === n) ||
-    same.find((c) => fold(c.nombre).includes(n) || n.includes(fold(c.nombre))) ||
-    same[0]
-  );
+  return matchComposerLib(composers, apellido, nombre, fold);
 }
 
 async function sendMail(supabase, extras) {

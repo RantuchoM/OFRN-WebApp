@@ -104,7 +104,7 @@ Permitir mover obras dentro del mismo bloque y entre bloques con feedback visual
 | Archivo | Cambios |
 |--------|--------|
 | `src/components/repertoire/BowingSetManager.jsx` | Nuevo: modos edit/assign, modal con portal, Tailwind. |
-| `src/utils/obraEstadoStyles.js` | Paleta unificada de colores/clases por `obras.estado` (filas, cards móviles, badges, tags, WorkForm). |
+| `src/utils/obraEstadoStyles.js` | Paleta unificada de colores/clases por `obras.estado` (filas, cards móviles, badges, tags, WorkForm, filas de la paleta Ctrl+K). |
 | `src/components/repertoire/RepertoireManager.jsx` | BowingSetManager assign, columna GripVertical, DndContext, SortableContext, SortableRepertorioRow, handleDragEnd, savingPosition, dragOverId. |
 | `src/components/repertoire/InstrumentationFilterModal.jsx` | Modal compartido de filtro por orgánico con presets. |
 | `src/components/repertoire/RepertoireWorkPickerModal.jsx` | Modal «Buscar Obra»; vista móvil con tarjetas al estilo RepertoireManager; acceso **Explorar IMSLP**. |
@@ -469,6 +469,72 @@ Optimizar `src/views/Repertoire/RepertoireView.jsx` en pantallas móviles para m
 - [x] PDFs canónicos en Drive y seed ejecutado (obra 3932, estado Oficial)
 - [x] Carpeta movida a `ORQUESTA\Glinka, M. - Jota Aragonesa` (mismo id Drive)
 - [x] Agregada al comienzo del programa **207** («Ecos del alma», bloque repertorio 172, `orden = 1`)
+
+### Link IMSLP en obra (`obras.link_imslp`, 2026-12-09)
+- Columna `link_imslp` + backfill desde observaciones/`imslp_catalog` (migración `20261209192805`).
+- `solicitarImslpCatalogRow` siempre escribe `link_imslp` junto con observaciones.
+- WorkForm: campo «Link de IMSLP» persistido (ya no es solo estado local para Buscar sugerencias); al acomodar los seeds deben setear/conservar `link_imslp`.
+
+### Pipeline unificado de solicitudes IMSLP (2026-12-11)
+- Deuda saldada: el trío `fetch-*.py` / `process-*-local.mjs` / `generate-*-sync.mjs` por obra (casi idéntico en cada solicitud) se reemplazó por **un CLI**: `node scripts/imslp-work.mjs <list|fetch|process|generate|archive|run> <slug>` (`scripts/lib/imslpWorkRunner.mjs`). Cada obra es solo un catálogo declarativo en `scripts/lib/imslpWorks/<slug>.mjs` (`downloads`, `wholes`, `splits`, `instrumentacion`, `catalogMatch`, `extraSql`, `archiveFolder`, `driveFolderId`).
+- `fetch` en Node (sin Python): resuelve la ficha `ImagefromIndex`, prueba CDN `data-id`, luego `imslp.eu` → `imslp.org` → `s9.imslp.org` → disclaimer; valida `%PDF-`. `generate` imprime aviso si `calculateInstrumentation` difiere del orgánico del catálogo, y siempre vincula `obras_compositores` (idempotente). `archive` mueve la carpeta según `archiveFolder` una vez cargado el seed. `--dir` opera sobre una carpeta ya archivada.
+- Migradas: Farrenc (3940), Schoenberg (3941), Beethoven Sinfonía 1 (4033). Verificado: el seed regenerado es idéntico al anterior (salvo el insert idempotente del compositor). Pendiente: migrar las obras con `crops`/`merges` (Elgar, Dvořák Suite Checa, etc.) y los ~140 scripts legacy cuando se vuelvan a tocar.
+
+### Schoenberg — Notturno para Cuerdas y Arpa (2026-12-10)
+- Solicitud **obra 3941** (importada por URL de Google con parámetros `&ved=…`, que quedaron en título/`imslp_page_title`) completada: score + partes tipografiadas Luca Albanese (CC BY-NC-SA 4.0, 2019) #593958–#593965. Estas fichas se sirven desde el espejo `imslp.eu` (en `imslp.org` dan 404): el fetch genérico (`imslp-work.mjs fetch`) prueba `imslp.eu` primero.
+- Carpeta [Drive](https://drive.google.com/open?id=1Nl8t_7_oXlUp540rWYlzOZqTGKk0EldM) (`CUERDAS\Schoenberg, A. - Notturno`): **8 particellas** (SCORE + Violín Solo + Arpa + Vn1/2, Va, Vc, Cb), una hoja por parte, sin portada. Sin nº de catálogo en el nombre.
+- Orgánico `Vn - Hp - Str` (violín solista). `obras.titulo` solo línea 1 (obra de un movimiento, Adagio); `duracion_segundos` 240 (IMSLP 4 min); YouTube Oslo Philharmonic (`AOMrINN56sw`, 3:40); `link_imslp` ficha wiki. Compositor vinculado (id 787, `obras_compositores` faltaba). `imslp_catalog` 11243: título/URL saneados e `id_obra_ofrn = 3941`.
+- Fix: `parseImslpWikiPageTitleFromUrl` ahora decodifica doble y recorta parámetros de tracking (`&ved`, `&opi`, `&cd`, `&psig`, `&ust`, …).
+- [x] PDFs canónicos, seed ejecutado (Oficial) y carpeta movida a `CUERDAS` (cuerdas + arpa, sin vientos ni percusión)
+
+### Beethoven — Sinfonía Nro. 1 en Do mayor, Op. 21 (2026-12-11)
+- Solicitud **obra 4033** (catálogo IMSLP) completada: score #862762 + partes #862763–#862774 (Feduol, PD-EU; bajadas del espejo `imslp.eu`).
+- Carpeta [Drive](https://drive.google.com/open?id=1SPEmwmclqVO38yUEJ53Itk0bHkhyXAZR) (`ORQUESTA\Beethoven, Ludwig van\Beethoven, L. - Sinfonía Nro 1, Op. 21`): **19 particellas** (SCORE + Fl 1y2, Ob 1y2, Cl C 1y2, Fg 1y2, Corno C 1y2, Tpt C 1y2, Timbal, Vn1/2, Va, Vc, Cb). Cada PDF trae las dos sillas en una hoja (`1y2`); las partes ya arrancan en música (sin portada).
+- Orgánico `2.2.2.2 - 2.2.0.0 - Timp - Str`. Clarinetes, cornos y trompetas en Do.
+- `obras.titulo` con 4 movimientos (IMSLP, en italiano), `duracion_segundos` 1500 (25′ Average Duration), YouTube Karajan/Berliner Philharmoniker 1984 (`kJ8dNEnrZUw`), `link_imslp` ficha wiki. `imslp_catalog.id_obra_ofrn = 4033`. Se corrigió además el `&amp;ndash;` literal que traía el título de la solicitud.
+- Catálogo: `scripts/lib/imslpWorks/beethoven-sym1-op21.mjs` (CLI `imslp-work.mjs`) → `supabase/seed_beethoven_sym1_op21_sync.sql`.
+- [x] PDFs canónicos, seed ejecutado (Oficial) y carpeta movida a `ORQUESTA\Beethoven, Ludwig van` (mismo id Drive)
+
+### Farrenc — Sinfonía Nro. 2 en Re mayor, Op. 35 (2026-12-10)
+- Solicitud **obra 3940** (catálogo IMSLP) completada: score + partes tipografiadas Renioult (CC0, 2025) #986966, #986980–#986991.
+- Carpeta [Drive](https://drive.google.com/open?id=1INhkcHeviuNkToErUKma6JSanxsFi-l0) (`ORQUESTA\Farrenc, Louise\Farrenc, L. - Sinfonía Nro 2, Op. 35`): **19 particellas** (SCORE + Fl 1y2, Ob 1y2, Cl A 1y2, Fg 1y2, Corno D 1y2, Tpt D 1y2, Timbal, Vn1/2, Va, Vc, Cb). Cada PDF viene con las dos sillas en una hoja (`1y2`).
+- Orgánico `2.2.2.2 - 2.2.0.0 - Timp - Str`. Clarinetes en La; cornos y trompetas en Re.
+- `obras.titulo` con 4 movimientos (IMSLP), `duracion_segundos` 2075 (Insula/Equilbey, IDAGIO 34:35; IMSLP sin Average Duration), YouTube Insula orchestra / Equilbey (`d6j0rBMSWaQ`), `link_imslp` ficha wiki. `imslp_catalog.id_obra_ofrn = 3940`.
+- Catálogo: `scripts/lib/imslpWorks/farrenc-sym2-op35.mjs` (CLI `imslp-work.mjs`) → `supabase/seed_farrenc_sym2_op35_sync.sql`.
+- [x] PDFs canónicos, seed ejecutado (Oficial) y carpeta movida a `ORQUESTA\Farrenc, Louise` (mismo id Drive)
+
+### Elgar — Concierto para Violoncello en mi menor, Op. 85 (2026-12-09)
+- Solicitud **obra 3939** (catálogo IMSLP) completada: score Novello/Eulenburg #22192 + solo Novello #31083 + OPP Kalmus (#45002–#45012, timp #19804, Vc tutti #27944).
+- Carpeta [Drive](https://drive.google.com/open?id=1xrF7HJ1zraa0Jne8uCNMrds5u2Mm7elv) (`ORQUESTA\Elgar, E. - Concierto Violoncello, Op. 85`): **26 particellas** (SCORE + Violoncello Solo + Fl1/2, Ob1/2, Cl A 1/2, Fg1/2, Corno F 1–4, Tpt C 1/2, Tb1–3, Tuba, Timp, Vn1/2, Va, Vc, Cb).
+- Orgánico `Vc - 2(Picc).2.2.2 - 4.2.3.1 - Timp - Str`. Fl 2 dobla piccolo (`nota_organico = Picc`). Clarinetes en La; trompas en Fa; trompetas en Do.
+- `obras.titulo` con 4 movimientos (IMSLP), `duracion_segundos` 1680 (28′ Average Duration), YouTube du Pré/LSO/Barbirolli (`XwMON0FsAaA`). `imslp_catalog.id_obra_ofrn = 3939`.
+
+| Script | Rol |
+|--------|-----|
+| `scripts/fetch-elgar-cello-op85-imslp.py` | Descarga IMSLP CDN |
+| `scripts/lib/elgarCelloOp85Catalog.mjs` | Splits/wholes + metadata |
+| `scripts/process-elgar-cello-op85-local.mjs` | Split + rename local |
+| `scripts/generate-elgar-cello-op85-sync.mjs` | Genera `supabase/seed_elgar_cello_op85_sync.sql` |
+
+- [x] PDFs canónicos en Drive y seed ejecutado (obra 3939, estado Oficial)
+- [x] Carpeta movida a `ORQUESTA\Elgar, E. - Concierto Violoncello, Op. 85` (mismo id Drive)
+
+### Dvořák — Suite Checa / Czech Suite en Re mayor, Op. 39 (2026-12-09)
+- Solicitud **obra 3938** (catálogo IMSLP) completada: Schlesinger first edition (Luck's 05437 partes #407944–#407962 + score Sibley #219276).
+- Carpeta [Drive](https://drive.google.com/open?id=1wwIArZSCYwWEpTdUCVnWFjliQjupPFDp) (`ORQUESTA\Dvorak, A. - Czech Suite, Op. 39`): **20 particellas** (SCORE sin portada/blank + Fl1/2, Ob1/2, Ob EH, Cl Bb 1/2, Fg1/2, Corno D 1/2, Tpt D 1/2, Timp, Vn1/2, Va, Vc, Cb).
+- Orgánico `2.3(EH).2.2 - 2.2.0.0 - Timp - Str`. Clarinetes Bb/A en la misma hoja; trompas crooks D/F; trompetas en Re. EH solo en Romance (`nota_organico = EH`).
+- `obras.titulo` con 5 movimientos (IMSLP), `duracion_segundos` 1380 (23′ Average Duration), YouTube completa con partitura (`PrfoPv-FHgY`). `imslp_catalog.id_obra_ofrn = 3938`.
+
+| Script | Rol |
+|--------|-----|
+| `scripts/fetch-dvorak-czech-suite-imslp.py` | Descarga IMSLP CDN |
+| `scripts/lib/dvorakCzechSuiteCatalog.mjs` | Crops/wholes + metadata |
+| `scripts/process-dvorak-czech-suite-local.mjs` | Crop score + rename local |
+| `scripts/generate-dvorak-czech-suite-sync.mjs` | Genera `supabase/seed_dvorak_czech_suite_sync.sql` |
+
+- [x] PDFs canónicos en Drive y seed ejecutado (obra 3938, estado Oficial)
+- [x] Carpeta movida a `ORQUESTA\Dvorak, A. - Czech Suite, Op. 39` (mismo id Drive)
+- [x] YouTube agregado a posteriori (regla viva: siempre link fiable al cerrar)
 
 ### Dvořák — Sinfonía Nro. 6 en Re mayor, Op. 60 (2026-12-03)
 - Solicitud **obra 3931** completada desde IMSLP (Simrock score #26977 + Orchestra Parts Project).
@@ -1670,7 +1736,7 @@ Recortes por páginas enteras de la Suite 1 (obra 3497, Peters + corno Siemens).
 | La mañana. Allegretto pastorale | **3917** | 17 → 20 | `2.2.2.2 - 4.2.0.0 - Timp - Str` |
 | La muerte de Åse. Andante doloroso | **3918** | 5 → 5 | `Str` |
 
-Programa 6 / Ecos del alma (repertorio 172): la suite completa salió. Orden: 3917, 3918, Kol Nidrei, Kalínnikov. La suite 3497 sigue en el catálogo.
+Programa 8 / Ecos del alma (repertorio 172; bloque renombrado 2026-12-09 desde «Repertorio»/nomenclatura previa «Programa 6»): la suite completa salió. Orden: 3917, 3918, Kol Nidrei, Kalínnikov. La suite 3497 sigue en el catálogo.
 
 Páginas compartidas a propósito: contrabajo p.2 (cierra La mañana y sigue Åse) está en las dos obras. Trompetas: la única página de La mañana también trae «En la gruta del rey de la montaña». Cornos: páginas 1–2 del PDF conjunto (4 cornos en la misma hoja), un solo archivo `Corno F 1y2y3y4`.
 
@@ -1852,3 +1918,48 @@ Había **300** obras OFRN (no vinculadas a `imslp_catalog`) con `duracion_segund
 Quedan **~145** sin duración: sin grabación identificable (Agri, Zalcman, Castiñeira, estudios de Retamosa, Fripp/LCG, etc.), título ambiguo (Interstellar, Chihiro, highlights de Jurassic, *Messiah* completo, suites de Romeo, octeto Beethoven Op. 103 — solo apareció un movimiento) o ficha abierta (compilado Queen, selección Troilo, suites por confirmar, estreno).
 
 - [x] 155 `duracion_segundos` en linked (solo filas que seguían vacías)
+
+### Completado (2026-12-09) — Bloques `Programa n` temporada 2027 (solo con PDF en Sheets)
+
+Fuente: [Programas Sinfónicos y de Cámara 2027](https://docs.google.com/spreadsheets/d/1GGoNRGQYoXEjeZw0aiKM-xt30OXklSGD6B7ZkUeMvZI/edit?gid=0#gid=0) col. K. Criterio: renombrar `programas_repertorios.nombre` a `Programa n` **solo** si hay PDF; sin PDF el bloque queda `Repertorio`.
+
+| Gira | Bloque |
+|-----:|--------|
+| 201 | Programa 1 |
+| 202 | Programa 2 |
+| 203 | Programa 3 |
+| 204 | Programa 4 (igual Programa 2), Programa 5, Programa 6 (ya estaban; PDF FIMBA unificado) |
+| 207 | Programa 8 |
+| 205 | Programa 9 |
+| 210 | Programa 12 |
+| 211 | Programa 13, Programa 14 (ya renombrados) |
+| 212 | Programa 15 |
+| 213 | Programa 16 |
+| 215 | Programa 18 |
+| 216 | Programa 19 |
+
+Sin renombrar (sin PDF): 206 Nostalgia, 208 Lhez, 209 Sombra y luz, 214/312 Música argentina, etc.
+
+- [x] 10 renames `Repertorio` → `Programa n` en linked
+- [x] 211 (13/14) y 204 (4/5/6) sin tocar
+
+## 12. Ciclo de Cámara II — Nueva Música Argentina (2026-12-10)
+
+Spec completa: `docs/specs/ciclo-camara-nueva-musica-argentina.md`.
+
+- [x] Catálogo `ciclo_camara_nma_obras` + RPC `ciclo_camara_nma_toggle` / `ciclo_camara_nma_ocupacion` + trigger de máx. 2 ensambles (linked).
+- [x] Pestaña «Ciclo Cámara II» en `EnsembleCoordinatorView` y secciones NMA en `CuradoriaView`.
+- [x] Chip «Ciclo NMA» en `RepertoireView` y `RepertoireWorkPickerModal` (consulta batch, `useCicloNmaObraMap`).
+- [x] `RepertoireManager`: prop opcional `onDetailChange` y alerta ante rechazo del ciclo.
+- [ ] Carga del catálogo (agente de datos) y verificación visual con datos reales.
+
+## 13. Links de audio/video multi-link (2026-12-10)
+
+`obras.link_youtube` (columna `text`, sin cambio de esquema ni migración) admite **uno o varios links**, uno por línea (`\n`). Al leer también se aceptan espacios, comas y `;` como separadores. Un único link se comporta igual que siempre.
+
+- [x] Helper `src/utils/audioLinks.js` (`parseAudioLinks`, `getYoutubeVideoId`, `appendAudioLink`, `joinAudioLinks`…): tipos `youtube` (watch / youtu.be / embed / v / shorts / live; ignora `t=` y `&list=` si hay video), `youtube_playlist` (`list=` sin video → `embed/videoseries?list=`), `soundcloud` (`w.soundcloud.com/player/?url=`), `spotify` (`open.spotify.com/embed/{track|album|playlist|…}/ID`), `otro`. Test: `node src/utils/audioLinks.check.mjs`.
+- [x] `WorkForm`: «Link Audio / Video» pasa a `textarea` (placeholder «Un link por línea (YouTube, SoundCloud, Spotify)»); la vista previa embebe el link elegido (botones «Link 1, 2…» si hay varios); las sugerencias de YouTube se agregan al final del campo.
+- [x] `AudioLinksButton` (`components/repertoire`): un link → `<a>` a pestaña nueva; varios → menú (portal a `document.body`, `z-[100]`) «Link 1, 2…». Usado en `RepertoireManager` (2 lugares), `RepertoireWorkPickerModal` (tabla y tarjetas) y `CicloNmaCatalogRow` (cuando no hay audio reproducible).
+- [x] Player de repertorio (`buildRepertoireAudioTracks`): cada video de YouTube = un track (varios movimientos = varios tracks seguidos, subtítulo «Link n»). SoundCloud, Spotify y playlists no entran al player (solo se abren como link).
+- Deuda: la edge function `mails_produccion` interpola `link_youtube` crudo en un solo `<a>` (con varios links se rompe el href); `{link_youtube}` en plantillas de mail inserta el texto completo.
+

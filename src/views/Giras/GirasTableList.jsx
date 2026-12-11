@@ -163,12 +163,17 @@ function ArtistNames({
     );
   }
   return (
-    <div className="min-w-0 space-y-0.5" title={tip}>
+    <div className="flex min-w-0 flex-wrap items-baseline gap-y-0.5" title={tip}>
       {artists.map((artist, index) => (
         <div
           key={`${index}-${artist.key}`}
           className={`inline-flex max-w-full items-start gap-1 ${nameClassName}`}
         >
+          {index > 0 ? (
+            <span className="mx-0.5 opacity-50" aria-hidden>
+              ·
+            </span>
+          ) : null}
           {artist.winner ? (
             <IconTrophy
               size={11}

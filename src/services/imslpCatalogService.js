@@ -329,6 +329,7 @@ export async function solicitarImslpCatalogRow(supabase, row, user, opts = {}) {
     typeof opts.comentarios === "string" && opts.comentarios.trim()
       ? opts.comentarios.trim()
       : "Solicitada desde catálogo IMSLP (Repertorio).";
+  const imslpUrl = String(row.imslp_url || "").trim() || null;
   const payload = {
     titulo,
     estado: "Solicitud",
@@ -343,6 +344,7 @@ export async function solicitarImslpCatalogRow(supabase, row, user, opts = {}) {
     id_usuario_carga: user.id,
     link_drive: null,
     link_youtube: ytUrl,
+    link_imslp: imslpUrl,
   };
 
   const { data: obra, error } = await supabase
@@ -460,11 +462,20 @@ export function parseImslpWikiPageTitleFromUrl(raw) {
   const urlMatch = s.match(/imslp\.org\/wiki\/([^#?\s]+)/i);
   if (urlMatch) path = urlMatch[1];
   else if (/^https?:\/\//i.test(s)) return null;
-  try {
-    path = decodeURIComponent(path);
-  } catch {
-    // keep raw path
+  // Links copiados de Google (redirect): `…%26ved=…&opi=…` y comas doble-codificadas.
+  for (let i = 0; i < 2; i++) {
+    try {
+      const decoded = decodeURIComponent(path);
+      if (decoded === path) break;
+      path = decoded;
+    } catch {
+      break;
+    }
   }
+  path = path.replace(
+    /&(?:ved|opi|cd|psig|ust|sa|usg|source|rct|esrc|cad|uact|url|q)\b.*$/i,
+    "",
+  );
   const title = path.replace(/_/g, " ").trim();
   if (!title || /^(Special|Category|File|Template|Help|User):/i.test(title)) {
     return null;
@@ -553,16 +564,38 @@ export async function importImslpCatalogFromUrl(supabase, rawUrl) {
     const a = foldText(meta.composerApellido);
     const n = foldText(meta.composerNombre);
     const same = (comps || []).filter((c) => foldText(c.apellido) === a);
+    const pickBestComposer = (list) =>
+      [...list].sort((x, y) => {
+        const xp = x.id_pais != null ? 1 : 0;
+        const yp = y.id_pais != null ? 1 : 0;
+        if (yp !== xp) return yp - xp;
+        const xl = foldText(x.nombre).length;
+        const yl = foldText(y.nombre).length;
+        if (yl !== xl) return yl - xl;
+        return (x.id || 0) - (y.id || 0);
+      })[0] || null;
     let hit = null;
     if (same.length) {
-      hit = n
-        ? same.find((c) => foldText(c.nombre) === n) ||
-          same.find(
-            (c) =>
-              foldText(c.nombre).includes(n) || n.includes(foldText(c.nombre)),
-          ) ||
-          same[0]
-        : same[0];
+      if (!n) {
+        hit = pickBestComposer(same);
+      } else {
+        const exact = same.filter((c) => foldText(c.nombre) === n);
+        if (exact.length) hit = pickBestComposer(exact);
+        else {
+          const longer = same.filter((c) => {
+            const cn = foldText(c.nombre);
+            return cn.length > n.length && cn.startsWith(`${n} `);
+          });
+          if (longer.length) hit = pickBestComposer(longer);
+          else {
+            const shorter = same.filter((c) => {
+              const cn = foldText(c.nombre);
+              return cn && n.length > cn.length && n.startsWith(`${cn} `);
+            });
+            if (shorter.length === 1) hit = shorter[0];
+          }
+        }
+      }
     }
     if (!hit) {
       const { data: inserted, error: insErr } = await supabase

@@ -43,6 +43,9 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
   - [x] **Pipeline post-Category (2026-12-08):** `scripts/run-imslp-pipeline-after-b.mjs` encadena B→C→D→E→YouTube. Catálogo total **10713**. `enriched_at` / `audio_enriched_at` / `score_enriched_at` **null=0**. Pass E lote nuevo **4391**: `score_url` **2867**, multi **931**, Sin Score **1524**, fail **0**. YouTube: cuota free agotada tras ~14 búsquedas (+2 links); quedan **~5473** `youtube_searched_at` null → sigue el cron diario (~90/día).
   - [x] **Cuerdas Category Pass A (2026-12-08):** `sync-imslp-strings-category-catalog.mjs` — `Category:For strings` + Parts; bucket fijo `String Orchestra`; cache `imslp-strings-category/`. Candidatas **1185**; upsert **526** (acum 527); already **185**; noParts **472**; fail **0**; compositores+ **211**. Smoke: *Adagietto for Strings* (Kajanus).
   - [x] **Pipeline post-Cuerdas (2026-12-08):** B→C→D→E (`run-imslp-pipeline-after-b.mjs --skip-youtube`). Catálogo **11240**; `String Orchestra` **935**; `enriched_at` / `audio_enriched_at` / `score_enriched_at` null=0 (remate E: 3 filas).
+- [x] **Fusión compositores IMSLP (2026-12-09):** migración `20261209194530` — exact fold + prefijo seguro; Tchaikovsky → único id **330** (`Pyotr Ilyich`, 14 obras / 58 IMSLP); **0** grupos exactos restantes; match sync endurecido (`matchComposer.mjs` + `imslpCatalogService`).
+- [x] **Índice único compositores (2026-12-10):** migración `20261210135500` — `compositores_nombre_fold_uidx` sobre `compositores_fold_key(apellido, nombre)`.
+- [x] **Performance Explorar IMSLP (2026-12-11):** `ImslpCatalogView` precalcula texto normalizado por fila (`buildSearchHaystack` / `matchesSearchTokens` en `sanitize.js`, mismo resultado booleano que `matchesMultiTokenSearch` sin ranking), `useDeferredValue` en los 4 buscadores, contadores de pestañas memoizados en una pasada, solo se monta la lista móvil **o** la tabla (matchMedia `md`), y `persistOfrnMatches` en lotes de 8. Filtrar 11.3k filas: ~450–700 ms → ~3–7 ms (benchmark sintético, 0 diferencias de resultado).
 
 ### Conteos pasada A (por `genre_bucket`, post-dedupe)
 
@@ -66,6 +69,8 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 | Fuentes Pass A orquesta | (1) Listas curadas `List_of_Orchestra_Pieces_with_Parts_Available/*`. (2) `Category:For orchestra` + Parts (`sync-imslp-orchestra-category-catalog.mjs`). (3) Importar URL manual. |
 | Fuentes Pass A cuerdas | (1) Lista curada `…/String_Orchestra`. (2) `Category:For strings` + Parts (`sync-imslp-strings-category-catalog.mjs` → bucket `String Orchestra`). |
 | Confirmación Solicitar | Modal portal `z-[100]`: resumen obra + **elegir edición preferida** (radio sobre `editions` de Pass B/C) → solo entonces crea Solicitud + mail. Cancelar no envía. |
+| Link IMSLP | Al Solicitar (y al acomodar) se setea `obras.link_imslp` = `imslp_url` de la fila. WorkForm muestra/edita ese campo (debounced save). Fallback UI: parsear línea `IMSLP:` de observaciones. Migración `20261209192805_obras_link_imslp.sql` + backfill. |
+| Compositores duplicados IMSLP | Syncs en paralelo crearon el mismo `apellido`+`nombre` varias veces y nombres cortos (`Pyotr`) aparte del canónico (`Pyotr Ilyich`). Migración `20261209194530_merge_imslp_composer_duplicates.sql`: (1) fold exacto → 1 keeper; (2) prefijo seguro (sin obras, con filas IMSLP, no Jr/Sr) → canónico largo. Remapea `obras_compositores`, `obras.id_arreglador`, `imslp_catalog.id_compositor`. Match endurecido en `imslpCatalogService` + `scripts/lib/matchComposer.mjs` (sin fallback al primer homónimo de apellido). |
 | Edición preferida | Queda en `obras.observaciones` (`Edición preferida: …`). Si no hay ediciones parseadas, se puede confirmar igual con link IMSLP. |
 | Fecha esperada | siempre `null` al crear desde IMSLP |
 | Mail | `mails_produccion` / `nueva_obra` → `ofrn.archivo@gmail.com` |
@@ -135,7 +140,9 @@ Explorar en Archivo (Repertorio) el slice IMSLP de obras orquestales con partes 
 - `scripts/enrich-imslp-catalog-pass-e.mjs` + `scripts/lib/imslpPassE.mjs`
 - `scripts/enrich-imslp-catalog-youtube.mjs` + `scripts/lib/imslpYoutubePick.mjs`
 - `supabase/functions/youtube-search/index.ts`
+- `scripts/lib/matchComposer.mjs` (match exacto / prefijo canónico; usado por syncs Pass A)
 - `supabase/migrations/20261205022920_imslp_catalog.sql`
+- `supabase/migrations/20261209194530_merge_imslp_composer_duplicates.sql`
 - `supabase/migrations/20261205110831_imslp_catalog_audio_pass_d.sql`
 - `supabase/migrations/20261205115657_imslp_catalog_score_pass_e.sql`
 - `supabase/migrations/20261205120246_imslp_catalog_youtube_search.sql`

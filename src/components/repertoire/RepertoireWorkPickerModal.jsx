@@ -36,6 +36,9 @@ import {
   getObraEstadoPickerRowClass,
 } from "../../utils/obraEstadoStyles";
 import ObraEnProgramasChip from "./ObraEnProgramasChip";
+import CicloNmaChip from "./CicloNmaChip";
+import AudioLinksButton from "./AudioLinksButton";
+import { useCicloNmaObraMap } from "../../hooks/useCicloNmaObraMap";
 import WorkProgramHistoryModal from "./WorkProgramHistoryModal";
 import { fetchObraProgramPresence } from "../../services/obraProgramHistoryService";
 import ImslpCatalogView, {
@@ -197,6 +200,11 @@ export default function RepertoireWorkPickerModal({
   const [observacionesPreviewWork, setObservacionesPreviewWork] = useState(null);
   const [historyWork, setHistoryWork] = useState(null);
   const [programPresenceById, setProgramPresenceById] = useState(() => new Map());
+  const worksLibraryIds = useMemo(
+    () => worksLibrary.map((w) => w.id),
+    [worksLibrary],
+  );
+  const cicloNmaByObra = useCicloNmaObraMap(supabase, worksLibraryIds);
   const [togglingId, setTogglingId] = useState(null);
   const [giraInstrHint, setGiraInstrHint] = useState(null);
   const [sortConfig, setSortConfig] = useState({
@@ -1182,6 +1190,7 @@ export default function RepertoireWorkPickerModal({
                         size="xs"
                         onOpenHistory={() => setHistoryWork(w)}
                       />
+                      <CicloNmaChip entry={cicloNmaByObra.get(Number(w.id))} size="xs" />
                       {w.anio_composicion ? (
                         <span className="text-[10px] text-slate-400">
                           {w.anio_composicion}
@@ -1199,16 +1208,12 @@ export default function RepertoireWorkPickerModal({
                         </a>
                       ) : null}
                       {w.link_youtube ? (
-                        <a
-                          href={w.link_youtube}
-                          target="_blank"
-                          rel="noreferrer"
+                        <AudioLinksButton
+                          links={w.link_youtube}
                           className="text-red-600 inline-flex rounded-full bg-red-50 p-0.5"
-                          aria-label="Abrir audio / video"
-                          title="Audio / Video"
                         >
                           <IconYoutube size={14} />
-                        </a>
+                        </AudioLinksButton>
                       ) : null}
                       {normalizeSearchText(w.observaciones) ? (
                         <button
@@ -1376,12 +1381,13 @@ export default function RepertoireWorkPickerModal({
                     >
                       {organico || "—"}
                     </div>
-                    <div className="mt-0.5">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-0.5">
                       <ObraEnProgramasChip
                         presence={programPresenceById.get(Number(w.id))}
                         size="xs"
                         onOpenHistory={() => setHistoryWork(w)}
                       />
+                      <CicloNmaChip entry={cicloNmaByObra.get(Number(w.id))} size="xs" />
                     </div>
                   </td>
                   <td className="p-2 text-slate-500 truncate max-w-0">
@@ -1414,15 +1420,12 @@ export default function RepertoireWorkPickerModal({
                   </td>
                   <td className="p-2 text-center">
                     {w.link_youtube ? (
-                      <a
-                        href={w.link_youtube}
-                        target="_blank"
-                        rel="noreferrer"
+                      <AudioLinksButton
+                        links={w.link_youtube}
                         className="text-red-600 inline-block p-1 bg-red-50 rounded-full"
-                        title="Audio / Video"
                       >
                         <IconYoutube size={14} />
-                      </a>
+                      </AudioLinksButton>
                     ) : (
                       <span className="text-slate-200">-</span>
                     )}

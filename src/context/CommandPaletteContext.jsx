@@ -824,6 +824,7 @@ export const CommandPaletteProvider = ({ children }) => {
             id: `obra-${obra.id}`,
             label: obra.titulo || `Obra ${obra.id}`,
             subtitle,
+            obraEstado: obra.estado ?? null,
             icon: <IconMusicNote size={14} className="text-violet-500" />,
             section: "Obras",
             run: () => openWorkFromPalette(obra.id),

@@ -68,4 +68,5 @@ COMMENT ON COLUMN public.programas.id_folder_arcos IS 'ID de Google Drive de la 
 - **Migración gira/programa 12 (Sinf 11/26, 2026-08-31):**
   - Bloques con arcos: Gala Lírica (14), King Crimson (12), Bob Marley (16). Alba Carmona sin obras.
   - Shortcuts: `sync_bowing_to_program` × 42 (0 fallos) → subcarpetas por bloque.
+- **Alta masiva sets de arcos 2027 (2026-12-10):** Sinfónicos y Camerata Filarmónica 2027 (programas 201–213, 215, 216). Set `Arcos {nomenclador}` por obra y programa (46 sets), creado vía `sync_bowing_to_program` + fila en `obras_arcos` + `id_arco_seleccionado` en `repertorio_obras`. Omitidas: obras sin `link_drive` (Sinfonietta da camera, Imaginarios sonoros, Magnificat K.193, Suites/estreno de Falú) y programas sin repertorio (CF 03/27, CF 06/27) o sin nomenclador/carpeta Drive (programa 214). Scores `[ARCOS]` no generados.
   - Scores `[ARCOS]`: 31 PDFs movidos a las mismas subcarpetas (Gala 14, King Crimson 1, Bob Marley 16); raíz de arcos solo con las 3 carpetas de bloque.

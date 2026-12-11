@@ -1,0 +1,123 @@
+"""Descarga Elgar Concierto para Violoncello Op.85 (obra 3939) desde IMSLP → Para acomodar.
+
+Score Novello/Eulenburg reprint #22192 + solo #31083 + Orchestra Parts Project
+Kalmus/Novello #45002–#45012 + timp #19804 + cello tutti #27944.
+Uso: python -u scripts/fetch-elgar-cello-op85-imslp.py
+"""
+from __future__ import annotations
+
+import html
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(r"H:\Mi unidad\Archivo General OFRN\Para acomodar")
+FOLDER = "Elgar, E. - Concierto Violoncello, Op. 85"
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+COOKIE = "redirectPassed=1; imslpdisclaimeraccepted=yes"
+
+FILES: list[tuple[int, str]] = [
+    (22192, "IMSLP22192-SCORE.pdf"),
+    (31083, "IMSLP31083-CelloSolo.pdf"),
+    (45002, "IMSLP45002-Flute.pdf"),
+    (45003, "IMSLP45003-Oboe.pdf"),
+    (45004, "IMSLP45004-Clarinet.pdf"),
+    (45005, "IMSLP45005-Bassoon.pdf"),
+    (45006, "IMSLP45006-Horn.pdf"),
+    (45007, "IMSLP45007-Trumpet.pdf"),
+    (45008, "IMSLP45008-TromboneTuba.pdf"),
+    (19804, "IMSLP19804-Timpani.pdf"),
+    (45009, "IMSLP45009-Violin1.pdf"),
+    (45010, "IMSLP45010-Violin2.pdf"),
+    (45011, "IMSLP45011-Viola.pdf"),
+    (27944, "IMSLP27944-Cello.pdf"),
+    (45012, "IMSLP45012-Bass.pdf"),
+]
+
+
+def curl(args: list[str]) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["curl.exe", "-sL", "--compressed", "--max-time", "180", "-A", UA, *args],
+        check=False,
+        capture_output=True,
+    )
+
+
+def resolve_cdn(imslp_id: int) -> str:
+    page = f"https://imslp.org/wiki/Special:ImagefromIndex/{imslp_id}"
+    res = curl(["-H", f"Cookie: {COOKIE}", page])
+    text = res.stdout.decode("utf-8", "replace")
+    match = re.search(r'data-id="([^"]+)"', text)
+    if match:
+        return html.unescape(match.group(1))
+    raise RuntimeError(f"Sin CDN #{imslp_id}")
+
+
+def download(folder: Path, imslp_id: int, name: str) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    dest = folder / name
+    if dest.exists() and dest.stat().st_size > 500 and dest.read_bytes()[:5] == b"%PDF-":
+        print(f"  ya esta {name}", flush=True)
+        return
+    try:
+        url = resolve_cdn(imslp_id)
+    except RuntimeError:
+        url = f"https://imslp.org/wiki/Special:IMSLPDisclaimerAccept/{imslp_id}/nee"
+        print(f"  #{imslp_id} -> {name} (disclaimer)", flush=True)
+        curl(
+            [
+                "-H",
+                f"Cookie: {COOKIE}",
+                "-e",
+                "https://imslp.org/",
+                "-L",
+                "-o",
+                str(dest),
+                url,
+            ]
+        )
+    else:
+        print(f"  #{imslp_id} -> {name}", flush=True)
+        print(f"    {url}", flush=True)
+        curl(["-e", "https://imslp.org/", "-o", str(dest), url])
+    if not dest.exists() or dest.read_bytes()[:5] != b"%PDF-":
+        page2 = f"https://imslp.org/wiki/Special:IMSLPDisclaimerAccept/{imslp_id}/nee"
+        curl(
+            [
+                "-H",
+                f"Cookie: {COOKIE}",
+                "-e",
+                "https://imslp.org/",
+                "-L",
+                "-o",
+                str(dest),
+                page2,
+            ]
+        )
+    if not dest.exists() or dest.read_bytes()[:5] != b"%PDF-":
+        if dest.exists():
+            dest.unlink()
+        raise RuntimeError(f"No bajo #{imslp_id}")
+    print(f"    {dest.stat().st_size} bytes", flush=True)
+
+
+def main() -> None:
+    try:
+        sys.stdout.reconfigure(line_buffering=True)  # type: ignore[attr-defined]
+    except Exception:
+        pass
+    dest_dir = ROOT / FOLDER
+    print(f"== {FOLDER} ==", flush=True)
+    ok = 0
+    for imslp_id, name in FILES:
+        try:
+            download(dest_dir, imslp_id, name)
+            ok += 1
+        except Exception as exc:
+            print(f"  ERROR #{imslp_id}: {exc}", flush=True)
+    print(f"DONE {ok}/{len(FILES)}", flush=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,4 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -28,7 +35,11 @@ import {
   getInstrumentationFilterLabel,
   isInstrumentationFilterActive,
 } from "../../utils/instrumentationFilterPresets";
-import { matchesMultiTokenSearch } from "../../utils/sanitize";
+import {
+  buildSearchHaystack,
+  matchesSearchTokens,
+  splitSearchTokens,
+} from "../../utils/sanitize";
 import {
   fetchImslpCatalog,
   importImslpCatalogFromUrl,
@@ -368,7 +379,7 @@ export default function ImslpCatalogView({
       if (!supabase || !newlyMatched?.length) return;
       const now = new Date().toISOString();
       // Persistir en background (anon/authenticated pueden UPDATE imslp_catalog).
-      for (const hit of newlyMatched) {
+      const persistOne = async (hit) => {
         try {
           const { data, error } = await supabase
             .from("imslp_catalog")
@@ -389,6 +400,11 @@ export default function ImslpCatalogView({
         } catch (e) {
           console.warn("ImslpCatalogView: persist OFRN match", hit.imslpId, e);
         }
+      };
+      // En lotes paralelos (antes: un UPDATE por vez, en serie).
+      const BATCH = 8;
+      for (let i = 0; i < newlyMatched.length; i += BATCH) {
+        await Promise.all(newlyMatched.slice(i, i + BATCH).map(persistOne));
       }
     },
     [supabase],
@@ -437,6 +453,32 @@ export default function ImslpCatalogView({
     [rows, slice],
   );
 
+  // Una sola pasada por fila (antes: 6 filtros completos en cada render).
+  const sliceCounts = useMemo(() => {
+    const counts = {};
+    for (const tab of SLICE_TABS) counts[tab.id] = 0;
+    for (const row of rows) {
+      for (const tab of SLICE_TABS) {
+        if (rowMatchesSlice(row, tab.id)) counts[tab.id] += 1;
+      }
+    }
+    return counts;
+  }, [rows]);
+
+  // Solo se monta una lista (cards móvil o tabla desktop), no ambas.
+  const [isMdUp, setIsMdUp] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia("(min-width: 768px)").matches,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 768px)");
+    const sync = () => setIsMdUp(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
   const buckets = useMemo(() => {
     const set = new Set();
     sliceRows.forEach((r) => {
@@ -461,15 +503,11 @@ export default function ImslpCatalogView({
       .sort((a, b) => a.tag.localeCompare(b.tag, "es"));
   }, [sliceRows, tagsById]);
 
-  const filtered = useMemo(() => {
-    const minSec =
-      duracionMin === "" ? null : Math.max(0, Number(duracionMin) || 0) * 60;
-    const maxSec =
-      duracionMax === "" ? null : Math.max(0, Number(duracionMax) || 0) * 60;
-    const tagIds = [...selectedTagIds];
-
-    return sliceRows.filter((row) => {
-      if (sinSolistas && hasSoloistPrefix(row.instrumentacion)) return false;
+  // Texto de búsqueda normalizado por fila: se arma una vez por carga de catálogo
+  // (no por tecla). Evita ~15 normalizaciones/fila en cada filtrado.
+  const searchIndex = useMemo(() => {
+    const index = new WeakMap();
+    for (const row of rows) {
       const paisNombre =
         row.paises?.nombre ||
         row.compositores?.paises?.nombre ||
@@ -478,49 +516,80 @@ export default function ImslpCatalogView({
       const tagLabels = (row.suggested_tag_ids || [])
         .map((id) => tagsById.get(id))
         .filter(Boolean);
+      index.set(row, {
+        pais: buildSearchHaystack([paisNombre]),
+        obra: buildSearchHaystack([
+          row.work_title,
+          row.work_title_alt,
+          row.titulo_programa,
+        ]),
+        composer: buildSearchHaystack([
+          row.composer_label,
+          row.composer_apellido,
+          row.composer_nombre,
+        ]),
+        all: buildSearchHaystack([
+          row.work_title,
+          row.work_title_alt,
+          row.titulo_programa,
+          row.composer_label,
+          row.composer_apellido,
+          row.composer_nombre,
+          paisNombre,
+          row.instrumentacion,
+          row.instrumentation_raw,
+          row.genre_bucket,
+          genreBucketLabel(row.genre_bucket),
+          row.copyright_status,
+          ...tagLabels,
+        ]),
+      });
+    }
+    return index;
+  }, [rows, tagsById]);
+
+  // Escribir no bloquea el input: el filtrado pesado corre con prioridad baja.
+  const deferredQTitle = useDeferredValue(qTitle);
+  const deferredQObra = useDeferredValue(qObra);
+  const deferredQComposer = useDeferredValue(qComposer);
+  const deferredQPais = useDeferredValue(qPais);
+
+  const filtered = useMemo(() => {
+    const titleTokens = splitSearchTokens(deferredQTitle);
+    const obraTokens = splitSearchTokens(deferredQObra);
+    const composerTokens = splitSearchTokens(deferredQComposer);
+    const paisTokens = splitSearchTokens(deferredQPais);
+    const minSec =
+      duracionMin === "" ? null : Math.max(0, Number(duracionMin) || 0) * 60;
+    const maxSec =
+      duracionMax === "" ? null : Math.max(0, Number(duracionMax) || 0) * 60;
+    const tagIds = [...selectedTagIds];
+    const instrFilterActive = isInstrumentationFilterActive(
+      instrFilters,
+      stringsFilter,
+      strictMode,
+      percussionFilter,
+    );
+
+    return sliceRows.filter((row) => {
+      if (sinSolistas && hasSoloistPrefix(row.instrumentacion)) return false;
       // Buscador visible (como mobileQuickSearch de RepertoireView): varios campos.
-      if (
-        qTitle.trim() &&
-        !matchesMultiTokenSearch(
-          [
-            row.work_title,
-            row.work_title_alt,
-            row.titulo_programa,
-            row.composer_label,
-            row.composer_apellido,
-            row.composer_nombre,
-            paisNombre,
-            row.instrumentacion,
-            row.instrumentation_raw,
-            row.genre_bucket,
-            genreBucketLabel(row.genre_bucket),
-            row.copyright_status,
-            ...tagLabels,
-          ],
-          qTitle,
-        )
-      ) {
+      const idx = searchIndex.get(row);
+      if (titleTokens.length && !matchesSearchTokens(idx?.all, titleTokens)) {
+        return false;
+      }
+      if (obraTokens.length && !matchesSearchTokens(idx?.obra, obraTokens)) {
         return false;
       }
       if (
-        qObra.trim() &&
-        !matchesMultiTokenSearch(
-          [row.work_title, row.work_title_alt, row.titulo_programa],
-          qObra,
-        )
+        composerTokens.length &&
+        !matchesSearchTokens(idx?.composer, composerTokens)
       ) {
         return false;
       }
-      if (
-        qComposer &&
-        !matchesMultiTokenSearch(
-          [row.composer_label, row.composer_apellido, row.composer_nombre],
-          qComposer,
-        )
-      ) {
+      if (paisTokens.length && !matchesSearchTokens(idx?.pais, paisTokens)) {
         return false;
       }
-      if (qPais && !matchesMultiTokenSearch([paisNombre], qPais)) return false;
       if (qBucket && row.genre_bucket !== qBucket) return false;
 
       if (minSec != null || maxSec != null) {
@@ -535,14 +604,7 @@ export default function ImslpCatalogView({
         if (!tagIds.every((id) => rowTags.has(id))) return false;
       }
 
-      if (
-        isInstrumentationFilterActive(
-          instrFilters,
-          stringsFilter,
-          strictMode,
-          percussionFilter,
-        )
-      ) {
+      if (instrFilterActive) {
         const fakeWork = { instrumentacion: row.instrumentacion || "" };
         if (
           !workMatchesInstrumentationFilter(fakeWork, {
@@ -560,15 +622,15 @@ export default function ImslpCatalogView({
   }, [
     sliceRows,
     sinSolistas,
-    qTitle,
-    qObra,
-    qComposer,
-    qPais,
+    searchIndex,
+    deferredQTitle,
+    deferredQObra,
+    deferredQComposer,
+    deferredQPais,
     qBucket,
     duracionMin,
     duracionMax,
     selectedTagIds,
-    tagsById,
     instrFilters,
     stringsFilter,
     percussionFilter,
@@ -991,7 +1053,7 @@ export default function ImslpCatalogView({
         <div className="px-2.5 md:px-3 pb-2 flex items-center gap-2 overflow-x-auto no-scrollbar">
           <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 shrink-0">
             {SLICE_TABS.map((tab) => {
-              const n = rows.filter((r) => rowMatchesSlice(r, tab.id)).length;
+              const n = sliceCounts[tab.id] ?? 0;
               const active = slice === tab.id;
               return (
                 <button
@@ -1224,6 +1286,7 @@ export default function ImslpCatalogView({
         ) : (
           <>
             {/* Móvil: cards a ancho completo (la tabla comprimía título vs Audio). */}
+            {!isMdUp && (
             <ul className="md:hidden divide-y divide-slate-100">
               {pageRows.map((row) => {
                 const tagLabels = (row.suggested_tag_ids || [])
@@ -1384,7 +1447,9 @@ export default function ImslpCatalogView({
                 );
               })}
             </ul>
+            )}
 
+            {isMdUp && (
             <table className="hidden md:table w-full text-left text-sm">
               <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-[10px] uppercase tracking-wide text-slate-500">
                 <tr>
@@ -1588,6 +1653,7 @@ export default function ImslpCatalogView({
                 })}
               </tbody>
             </table>
+            )}
           </>
         )}
       </div>

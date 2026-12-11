@@ -49,6 +49,7 @@ Cuando las carpetas de Para acomodar ya están en BD, se mueven (no se copian) a
 | Bronces + sax o teclado, sin cuerdas (combo / big band) | `BIG BAND` |
 | Vientos mixtos sin cuerdas, octeto (2 cornos), o el nombre dice `[banda]` | `VIENTOS` |
 | Solo percusión | `PERCUSIÓN` |
+| Percusión con teclado (vibráfono y piano) | `PERCUSIÓN` |
 
 No mover si el orgánico es solo coro (`Ch`) o solo piano (`Key`), si hay varias obras con orgánico distinto para el mismo título, o si en el destino ya existe una carpeta con el mismo nombre.
 
@@ -85,6 +86,20 @@ No mover si el orgánico es solo coro (`Ch`) o solo piano (`Key`), si hay varias
 
 - `PARA_ACOMODAR_ROOT` — raíz local (default: `H:\Mi unidad\Archivo General OFRN\Para acomodar`)
 - `SPLIT_PARTS_SCRIPT` — ruta al `.py` de split
+
+## Solicitudes IMSLP: CLI unificado (usar por defecto)
+
+Para una solicitud del catálogo IMSLP (obra en estado `Solicitud`) **no crear** un trío `fetch-/process-/generate-` nuevo. Crear solo `scripts/lib/imslpWorks/<slug>.mjs` (copiar `beethoven-sym1-op21.mjs`: `downloads`, `wholes`/`splits`, `instrumentacion`, `catalogMatch`, `archiveFolder`, `link_youtube`, `duracion_segundos`) y usar:
+
+```bash
+node scripts/imslp-work.mjs list
+node scripts/imslp-work.mjs fetch    <slug>   # IMSLP → Para acomodar (prueba imslp.eu, imslp.org, s9; valida %PDF-)
+node scripts/imslp-work.mjs process  <slug> [--dry-run]   # renombra/divide a nombres canónicos
+node scripts/imslp-work.mjs generate <slug>   # seed supabase/seed_<slug>_sync.sql (espera sync de Drive)
+node scripts/imslp-work.mjs archive  <slug>   # tras ejecutar el seed: mueve la carpeta a archiveFolder
+```
+
+Ejecutar el seed con MCP `execute_sql` pasando `"query": "$file:<ruta del seed>"`. `--dir "<ruta>"` opera sobre una carpeta ya archivada. Obras con recortes de portada (`crops`) o `merges` siguen con su script legacy hasta migrarse.
 
 ## Crear catálogo para una obra nueva
 
@@ -164,7 +179,9 @@ Al cerrar la obra, buscar las dos cosas. No inventar.
 
 **Duración.** Fuente, en este orden: «Average Duration» de la ficha IMSLP, la edición, o el minutaje de una grabación identificable de **esa** obra (si es un recorte, la del movimiento, no la de la suite entera). Guardar en `obras.duracion_segundos` como entero en segundos (`4 min` → `240`). El catálogo del script usa `duracion_segundos` o `duracionSegundos`; `buildSeedSql` ya lo escribe en el `INSERT`. Si no hay fuente, dejar `NULL`.
 
-**YouTube.** Un solo link en `obras.link_youtube`, y solo si es fiable: la misma obra (el mismo movimiento si es un recorte), grabación identificable (orquesta, editor, o el enlace que cita IMSLP). Descartar covers anónimos, tutoriales, videos cortados y el primer resultado suelto. Si no hay uno claro, dejar `NULL`. `buildSeedSql` no escribe esta columna: sumar `link_youtube` al `INSERT`/`UPDATE` del seed.
+**Link IMSLP.** Siempre setear `obras.link_imslp` a la ficha wiki (`imslp.org/wiki/…`) al solicitar desde el catálogo y al acomodar/cerrar. No pisar un link ya cargado con `NULL`. El campo del WorkForm lee `link_imslp` (fallback: línea `IMSLP:` en observaciones).
+
+**YouTube.** Siempre dejar un link en `obras.link_youtube` al cerrar la obra. Tiene que ser fiable: la misma obra (el mismo movimiento si es un recorte), grabación identificable (orquesta/solista/director, editor, o el enlace que cita IMSLP). Preferir versión completa conocida (p. ej. du Pré/Barbirolli para Elgar Op.85). Descartar covers anónimos, tutoriales, videos cortados y el primer resultado suelto. Buscar hasta encontrar uno usable; no cerrar con `NULL` si hay una grabación completa identificable en YouTube. `buildSeedSql` no escribe esta columna: sumar `link_youtube` al `INSERT`/`UPDATE` del seed.
 
 Si el seed dice «Obra ya existente (omitida)», igual hacer `UPDATE` de `duracion_segundos` y `link_youtube` cuando haya dato nuevo. No pisar un link que ya estaba con `NULL`.
 

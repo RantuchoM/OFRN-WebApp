@@ -3,6 +3,12 @@
  * El player no lista Drive: solo usa IDs ya persistidos o YouTube.
  */
 
+import {
+  getYoutubeVideoId as getYoutubeVideoIdFromLinks,
+  getYoutubeVideoLinks,
+  hasAudioLinks,
+} from "./audioLinks";
+
 export const AUDIO_FILE_EXT_RE = /\.(mp3|mpeg|mpg|mpga|wav|m4a)$/i;
 export const MIDI_FILE_EXT_RE = /\.(mid|midi)$/i;
 export const MIDI_MIME_RE =
@@ -99,12 +105,9 @@ export function mergeObraAudios(current, incoming) {
   return next;
 }
 
+/** Primer ID de video de YouTube del texto (acepta uno o varios links; ver `audioLinks.js`). */
 export function getYoutubeVideoId(url) {
-  if (!url || typeof url !== "string") return null;
-  const m = url.match(
-    /(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([^#&?]{11})/,
-  );
-  return m ? m[1] : null;
+  return getYoutubeVideoIdFromLinks(url);
 }
 
 function decodeHtmlEntities(value) {
@@ -156,6 +159,11 @@ export function workHasPlayableAudio(obra) {
   return !!getYoutubeVideoId(obra.link_youtube);
 }
 
+/** ¿Tiene algún link (YouTube, SoundCloud, Spotify, otro) aunque el player no lo reproduzca? */
+export function workHasAudioLinks(obra) {
+  return !!obra && hasAudioLinks(obra.link_youtube);
+}
+
 /**
  * Playlist en orden de concierto. Varios ítems de `audios` = varios tracks seguidos.
  * Si no hay Drive, un track YouTube. Placeholders (sin obra) se omiten.
@@ -196,20 +204,21 @@ export function buildRepertoireAudioTracks(repertorios) {
         continue;
       }
 
-      const youtubeId = getYoutubeVideoId(obra.link_youtube);
-      if (youtubeId) {
+      // Uno o varios videos de YouTube (p. ej. uno por movimiento) = varios tracks seguidos.
+      const ytLinks = getYoutubeVideoLinks(obra.link_youtube);
+      ytLinks.forEach((yt, i) => {
         tracks.push({
-          id: `yt-${obra.id}-${youtubeId}`,
+          id: `yt-${obra.id}-${yt.id}`,
           obraId: obra.id,
           blockId: block.id,
           source: "youtube",
-          youtubeId,
+          youtubeId: yt.id,
           title,
-          subtitle: null,
+          subtitle: ytLinks.length > 1 ? `Link ${i + 1}` : null,
           compositor,
           blockNombre: block.nombre || "",
         });
-      }
+      });
     }
   }
 

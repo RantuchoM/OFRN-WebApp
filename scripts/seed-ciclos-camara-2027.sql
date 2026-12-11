@@ -77,8 +77,8 @@ BEGIN
     INSERT INTO public.programas (
       nombre_gira, fecha_desde, fecha_hasta, tipo, zona, estado, subtitulo
     ) VALUES (
-      'Ciclo de Cámara I — ' || r.ensamble,
-      v_desde, v_hasta,
+      'Ciclo de Cámara I — ' || r.ensamble || ' (Beethoven)',
+      DATE '2027-04-28', DATE '2027-05-09', -- Ciclo I: ventana unificada 28/4–9/5 (los conciertos siguen en v_desde / v_hasta)
       'Ensamble'::tipo_programa,
       NULL,
       'Borrador'::estado_gira,
@@ -110,7 +110,7 @@ BEGIN
     INSERT INTO public.programas (
       nombre_gira, fecha_desde, fecha_hasta, tipo, zona, estado, subtitulo
     ) VALUES (
-      'Ciclo de Cámara II — ' || r.ensamble,
+      'Ciclo de Cámara II — ' || r.ensamble || ' (Nueva Música)',
       v_desde, v_hasta,
       'Ensamble'::tipo_programa,
       NULL,

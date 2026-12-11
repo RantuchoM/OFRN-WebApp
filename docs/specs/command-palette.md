@@ -116,6 +116,7 @@ No hace falta duplicar la URL en más sitios: `buildManagementPaletteCommands()`
 - [x] **Concerto Competition**, **FIMBA** y **Entradas** en Ctrl+K, con la misma visibilidad que el sidebar
 - [x] Repertorio en Ctrl+K: el título se muestra sin etiquetas HTML del texto enriquecido
 - [x] Atajo de respaldo **Ctrl/Cmd+Shift+K** (mismo toggle que Ctrl/Cmd+K; `e.key` normalizado a minúscula para que Shift no rompa el match)
+- [x] Vista Repertorio: fondo de fila según `obras.estado` (misma familia que Archivo y programa; `getObraEstadoPaletteRowClass`). La selección no tapa el color.
 
 ## Búsqueda de obras y personas (dos pasos, sin volcar tablas)
 
@@ -140,7 +141,7 @@ El cambio es visual, no un salto de foco:
 
 | Modo | Qué busca | Al elegir |
 |------|-----------|-----------|
-| **Buscar repertorio** | Título, compositor/arreglador o id numérico. El título del catálogo puede ser HTML; la fila muestra el texto plano (`stripRepertorioTitleHtml`) | `WorkForm` con `{ id }`, `context="archive"` |
+| **Buscar repertorio** | Título, compositor/arreglador o id numérico. El título del catálogo puede ser HTML; la fila muestra el texto plano (`stripRepertorioTitleHtml`). El fondo de cada fila sigue `obras.estado` (`getObraEstadoPaletteRowClass`: azul Informativo, ámbar Solicitud, slate Pendiente, naranja Para arreglar, celeste Entregado, verde Oficial). La fila activa oscurece ese mismo tono y lleva anillo violeta; no se pinta de violeta sólido | `WorkForm` con `{ id }`, `context="archive"` |
 | **Buscar personas** | Nombre, apellido, preferencia, instrumento o id numérico | `MusicianForm` con id **INT** de `integrantes` (nunca UUID) |
 
 Visibilidad de las pestañas Personas y Repertorio (misma regla que «Ir a Repertorio» / «Ir a Personas»):

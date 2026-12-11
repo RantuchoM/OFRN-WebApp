@@ -32,6 +32,7 @@ import { formatSecondsToTime, inputToSeconds } from "../../utils/time";
 import { useAuth } from "../../context/AuthContext";
 import { calculateInstrumentation } from "../../utils/instrumentation";
 import { composerPersonLabel } from "../../utils/composerPersonLabel";
+import { fetchAllComposers } from "../../utils/fetchAllComposers";
 import DriveMatcherModal from "../../components/repertoire/DriveMatcherModal";
 import BowingSetManager from "../../components/repertoire/BowingSetManager";
 import ComposersManager from "./ComposersManager";
@@ -68,6 +69,7 @@ import {
   readManageDriveResponseBody,
 } from "../../utils/paraAcomodarDrive";
 import { normalizeObraAudios } from "../../utils/repertoireAudioTracks";
+import { appendAudioLink, audioLinkTypeLabel, parseAudioLinks } from "../../utils/audioLinks";
 import WorkProgramHistoryModal from "../../components/repertoire/WorkProgramHistoryModal";
 import ObraEnProgramasChip from "../../components/repertoire/ObraEnProgramasChip";
 import { fetchObraProgramPresence } from "../../services/obraProgramHistoryService";
@@ -448,13 +450,6 @@ export function QuickComposerModal({ isOpen, onClose, onCreated, supabase, roleT
   );
 }
 
-// --- UTILIDADES ---
-const getYoutubeVideoId = (url) => {
-  if (!url || typeof url !== "string") return null;
-  const m = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([^#&?]+)/);
-  return m ? m[1] : null;
-};
-
 // --- COMPONENTE PRINCIPAL ---
 export default function WorkForm({
   supabase,
@@ -475,6 +470,7 @@ export default function WorkForm({
     duracion: "",
     link_drive: "",
     link_youtube: "",
+    link_imslp: "",
     audios: [],
     instrumentacion: "",
     anio: "",
@@ -517,8 +513,8 @@ export default function WorkForm({
   const [suggestedYear, setSuggestedYear] = useState(null);
   const [loadingTitleSuggestions, setLoadingTitleSuggestions] = useState(false);
   const [suggestedTitleWithMovements, setSuggestedTitleWithMovements] = useState(null);
-  const [imslpPageUrl, setImslpPageUrl] = useState("");
   const [showYoutubePopover, setShowYoutubePopover] = useState(false);
+  const [audioPreviewIdx, setAudioPreviewIdx] = useState(0);
   const enrichmentTriggerRef = useRef(null);
   const fieldStatusResetRef = useRef(null);
   /** Serializa persistencias de particellas: varios `handlePartsChange` en paralelo pueden borrar filas recién insertadas si `activeIds` aún no tiene los `id`. */
@@ -613,7 +609,6 @@ export default function WorkForm({
     fetchComposers();
     fetchIntegrantesArreglador();
     fetchTagsOptions();
-    setImslpPageUrl("");
     if (initialData?.id) {
       fetchParticellasCount(initialData.id);
       fetchWorkDetails(initialData.id);
@@ -653,6 +648,16 @@ export default function WorkForm({
     refreshRefsCount(formData.id);
   }, [formData.id, refreshRefsCount]);
 
+  const extractImslpUrlFromObservaciones = (raw) => {
+    const text = String(raw || "")
+      .replace(/<[^>]*>/g, "\n")
+      .replace(/&nbsp;/g, " ");
+    const m = text.match(
+      /(?:^|\n)\s*IMSLP:\s*(https?:\/\/(?:www\.)?imslp\.org\/wiki\/[^\s<>"']+)/i,
+    );
+    return m?.[1]?.trim() || "";
+  };
+
   const fetchWorkDetails = async (workId) => {
     const { data } = await supabase
       .from("obras")
@@ -667,6 +672,10 @@ export default function WorkForm({
         data.estado === "Para arreglar" && (data.id_integrante_arreglador == null || data.id_integrante_arreglador === "")
           ? DEFAULT_ARREGLADOR_INTEGRANTE_ID
           : data.id_integrante_arreglador;
+      const linkImslp =
+        String(data.link_imslp || "").trim() ||
+        extractImslpUrlFromObservaciones(data.observaciones) ||
+        "";
       setFormData({
         ...data,
         duracion: data.duracion_segundos
@@ -676,6 +685,7 @@ export default function WorkForm({
         fecha_esperada: data.fecha_esperada || "",
         id_integrante_arreglador: idIntArreglador,
         audios: normalizeObraAudios(data.audios),
+        link_imslp: linkImslp,
       });
       setSelectedComposers(
         data.obras_compositores
@@ -704,10 +714,8 @@ export default function WorkForm({
   };
 
   const fetchComposers = async () => {
-    const { data } = await supabase
-      .from("compositores")
-      .select("id, nombre, apellido")
-      .order("apellido");
+    // Paginado: >1000 compositores (límite PostgREST) dejaba chips vacíos en «Editar Obra».
+    const { data } = await fetchAllComposers(supabase, "id, nombre, apellido");
     if (data)
       setComposersOptions(
         data.map((c) => ({ id: c.id, label: composerPersonLabel(c) })),
@@ -826,7 +834,7 @@ export default function WorkForm({
     const opt = composersOptions.find((c) => c.id === firstId);
     const compositorApellido = opt?.label?.split(",")[0]?.trim() ?? "";
     const compositorNombre = opt?.label?.split(",")[1]?.trim() ?? "";
-    const imslpUrl = imslpPageUrl.trim();
+    const imslpUrl = String(formData.link_imslp || "").trim();
     if (imslpUrl && !/imslp\.org\/wiki\//i.test(imslpUrl)) {
       toast.error("Pegá un link de página de IMSLP (imslp.org/wiki/…)");
       return;
@@ -865,7 +873,7 @@ export default function WorkForm({
     } finally {
       setLoadingTitleSuggestions(false);
     }
-  }, [supabase, formData.titulo, selectedComposers, composersOptions, imslpPageUrl]);
+  }, [supabase, formData.titulo, formData.link_imslp, selectedComposers, composersOptions]);
 
   const checkDuplicateWorks = useCallback(
     async (rawTitulo, composerIds) => {
@@ -1046,10 +1054,12 @@ export default function WorkForm({
     const durStr = sec != null ? formatSecondsToTime(sec) : formData.duracion;
     setYoutubeSuggestions([]);
     setShowYoutubePopover(false);
-    updateField("link_youtube", link);
+    // Agrega al final (un link por línea); si el campo estaba vacío queda solo este link.
+    const nextLinks = appendAudioLink(formData.link_youtube, link) || link;
+    updateField("link_youtube", nextLinks);
     if (sec != null) updateField("duracion", durStr);
     if (formData.id) {
-      saveFieldToDb("link_youtube", link);
+      saveFieldToDb("link_youtube", nextLinks);
       if (sec != null) saveFieldToDb("duracion", durStr);
     }
     toast.success("Video y duración aplicados");
@@ -1833,6 +1843,7 @@ export default function WorkForm({
         dificultad: (formData.dificultad || "").trim() || null,
         link_drive: formData.link_drive,
         link_youtube: formData.link_youtube,
+        link_imslp: String(formData.link_imslp || "").trim() || null,
         audios: normalizeObraAudios(formData.audios),
         id_usuario_carga: user.id,
       };
@@ -1987,6 +1998,10 @@ export default function WorkForm({
         observaciones: source.observaciones || null,
         comentarios: source.comentarios || null,
         link_youtube: source.link_youtube || "",
+        link_imslp:
+          String(source.link_imslp || "").trim() ||
+          extractImslpUrlFromObservaciones(source.observaciones) ||
+          "",
         link_drive: "",
         audios: [],
         instrumentacion: source.instrumentacion || "",
@@ -2551,7 +2566,7 @@ export default function WorkForm({
               disabled={
                 loadingTitleSuggestions ||
                 (
-                  !/imslp\.org\/wiki\//i.test(imslpPageUrl) &&
+                  !/imslp\.org\/wiki\//i.test(String(formData.link_imslp || "")) &&
                   (!stripHtml(formData.titulo) || !selectedComposers?.length)
                 )
               }
@@ -2851,13 +2866,13 @@ export default function WorkForm({
                   Sugerencias
                 </button>
                 </div>
-                <input
-                  type="text"
-                  className={getInputClass("link_youtube", "text-xs w-full min-w-0 block")}
+                <textarea
+                  rows={2}
+                  className={getInputClass("link_youtube", "text-xs w-full min-w-0 block resize-y max-h-24")}
                   value={formData.link_youtube ?? ""}
                   onChange={(e) => updateField("link_youtube", e.target.value)}
                   onFocus={() => youtubeSuggestions.length > 0 && setShowYoutubePopover(true)}
-                  placeholder="Spotify / Youtube…"
+                  placeholder="Un link por línea (YouTube, SoundCloud, Spotify)"
                 />
               </div>
               {showYoutubePopover && youtubeSuggestions.length > 0 && !formData.link_youtube?.trim() && (
@@ -2898,17 +2913,44 @@ export default function WorkForm({
                   </button>
                 </div>
               )}
-              {formData.link_youtube?.trim() && getYoutubeVideoId(formData.link_youtube) && (
-                <div className="relative min-h-[10rem] w-full min-w-0 flex-1 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
-                  <iframe
-                    title="Vista previa del video"
-                    src={`https://www.youtube.com/embed/${getYoutubeVideoId(formData.link_youtube)}`}
-                    className="absolute inset-0 h-full w-full"
-                    allowFullScreen
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  />
-                </div>
-              )}
+              {(() => {
+                const audioLinks = parseAudioLinks(formData.link_youtube);
+                const previewLink = audioLinks[Math.min(audioPreviewIdx, audioLinks.length - 1)];
+                if (!previewLink?.embedUrl) return null;
+                return (
+                  <>
+                    {audioLinks.length > 1 && (
+                      <div className="flex shrink-0 flex-wrap gap-1">
+                        {audioLinks.map((l, i) => (
+                          <button
+                            key={l.url}
+                            type="button"
+                            onClick={() => setAudioPreviewIdx(i)}
+                            title={`${audioLinkTypeLabel(l)} — ${l.url}`}
+                            className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${
+                              l === previewLink
+                                ? "border-red-300 bg-red-50 text-red-700"
+                                : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50"
+                            }`}
+                          >
+                            {l.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <div className="relative min-h-[10rem] w-full min-w-0 flex-1 overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+                      <iframe
+                        key={previewLink.embedUrl}
+                        title="Vista previa del audio / video"
+                        src={previewLink.embedUrl}
+                        className="absolute inset-0 h-full w-full"
+                        allowFullScreen
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      />
+                    </div>
+                  </>
+                );
+              })()}
             </div>
           </div>
         </div>
@@ -3124,21 +3166,32 @@ export default function WorkForm({
             <div className="mb-1 flex shrink-0 items-center gap-1">
               <input
                 type="url"
-                value={imslpPageUrl}
-                onChange={(e) => setImslpPageUrl(e.target.value)}
+                value={formData.link_imslp ?? ""}
+                onChange={(e) => updateField("link_imslp", e.target.value)}
                 placeholder="Link de IMSLP (opcional)"
                 className="min-w-0 flex-1 rounded border border-slate-200 bg-white/80 px-2 py-1 text-[11px] text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500"
-                title="Si pegás una página de IMSLP, Buscar sugerencias usa esa ficha"
+                title="Página IMSLP asociada a la obra. Al solicitar desde el catálogo se completa sola; Buscar sugerencias usa esta ficha"
               />
-              {imslpPageUrl ? (
-                <button
-                  type="button"
-                  onClick={() => setImslpPageUrl("")}
-                  className="shrink-0 rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                  title="Quitar link y volver a la búsqueda automática"
-                >
-                  <IconX size={12} />
-                </button>
+              {String(formData.link_imslp || "").trim() ? (
+                <>
+                  <a
+                    href={String(formData.link_imslp).trim()}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="shrink-0 rounded p-0.5 text-indigo-600 hover:bg-indigo-50"
+                    title="Abrir ficha IMSLP"
+                  >
+                    <IconLink size={12} />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => updateField("link_imslp", "")}
+                    className="shrink-0 rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                    title="Quitar link y volver a la búsqueda automática"
+                  >
+                    <IconX size={12} />
+                  </button>
+                </>
               ) : null}
             </div>
             <div className="min-h-0 flex-1 flex flex-col">

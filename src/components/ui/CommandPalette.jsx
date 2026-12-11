@@ -4,6 +4,7 @@ import { IconSearch, IconArrowRight, IconLoader, IconUser, IconMusicNote, IconMa
 import WhatsAppLink from "./WhatsAppLink";
 import { getSearchHighlightRanges } from "../../utils/sanitize";
 import { PALETTE_ENTITY_MIN_QUERY, rankPaletteCommands } from "../../utils/commandPaletteEntitySearch";
+import { getObraEstadoPaletteRowClass } from "../../utils/obraEstadoStyles";
 
 const HighlightSearchMatch = ({ text, query }) => {
   const rawText = String(text ?? "");
@@ -222,16 +223,22 @@ export default function CommandPalette({
         </div>,
       );
     }
+    const isSelected = idx === selectedIndex;
+    const isObraRow = Object.prototype.hasOwnProperty.call(action, "obraEstado");
     rows.push(
       <div
         key={action.id || idx}
-        data-palette-selected={idx === selectedIndex ? "true" : undefined}
+        data-palette-selected={isSelected ? "true" : undefined}
         onMouseMove={(e) => {
           if (!e.movementX && !e.movementY) return;
           setSelectedIndex(idx);
         }}
         className={`w-full rounded-lg flex items-center text-sm transition-colors group ${
-          idx === selectedIndex ? activeView.row : "text-slate-600 hover:bg-slate-50"
+          isObraRow
+            ? getObraEstadoPaletteRowClass(action.obraEstado, { selected: isSelected })
+            : isSelected
+              ? activeView.row
+              : "text-slate-600 hover:bg-slate-50"
         }`}
       >
         <button
@@ -242,7 +249,13 @@ export default function CommandPalette({
           className="min-w-0 flex-1 text-left px-3 py-2.5 flex items-center justify-between gap-2"
         >
           <div className="flex items-center gap-3 overflow-hidden">
-            <span className={`shrink-0 p-1.5 rounded-md ${idx === selectedIndex ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500 group-hover:bg-white group-hover:shadow-sm"}`}>
+            <span className={`shrink-0 p-1.5 rounded-md ${
+              isObraRow
+                ? "bg-white/80 text-slate-600 shadow-sm"
+                : isSelected
+                  ? "bg-white/20 text-white"
+                  : "bg-slate-100 text-slate-500 group-hover:bg-white group-hover:shadow-sm"
+            }`}>
               {action.icon || <IconArrowRight size={14} />}
             </span>
             <div className="flex flex-col truncate">
@@ -250,14 +263,16 @@ export default function CommandPalette({
                 <HighlightSearchMatch text={action.label} query={query} />
               </span>
               {action.subtitle && (
-                <span className={`truncate text-[11px] ${idx === selectedIndex ? activeView.rowSub : "text-slate-400"}`}>
+                <span className={`truncate text-[11px] ${
+                  isObraRow ? "text-slate-500" : isSelected ? activeView.rowSub : "text-slate-400"
+                }`}>
                   <HighlightSearchMatch text={action.subtitle} query={query} />
                 </span>
               )}
             </div>
           </div>
-          {idx === selectedIndex && !action.phone && !action.mail && (
-            <IconArrowRight size={14} className="opacity-80 shrink-0" />
+          {isSelected && !action.phone && !action.mail && (
+            <IconArrowRight size={14} className={`opacity-80 shrink-0 ${isObraRow ? "text-slate-500" : ""}`} />
           )}
         </button>
         {(action.phone || action.mail) && (

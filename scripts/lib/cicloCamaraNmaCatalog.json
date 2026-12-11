@@ -1,0 +1,2094 @@
+{
+  "generado": "2026-12-10",
+  "fuente_pdf": "Obras_Festival_Nueva_Musica_Argentina_Rio_Negro.pdf",
+  "instituciones": {
+    "AAC": "Asociación Argentina de Compositores (AAC)",
+    "FAC": "Foro Argentino de Compositoras (FAC)",
+    "UNTREF": "Universidad Nacional de Tres de Febrero (UNTREF)"
+  },
+  "institucionesRaiz": {
+    "AAC": "https://drive.google.com/drive/folders/14YhqjofLVoQZeuKEvS1IBdYcHbIbZ7j4",
+    "FAC": "https://drive.google.com/drive/folders/1f4oAH_mQK1ZVvnz3kTZwBIAD8tXi6XEK",
+    "UNTREF": "https://drive.google.com/drive/folders/1zpgLMXPAgbOEVsBgbw3bkLzyTHREVr87"
+  },
+  "organicos": {
+    "cuarteto_cuerdas": 26,
+    "quinteto_cuerdas": 14,
+    "metales": 8,
+    "vientos": 27,
+    "percusion": 11
+  },
+  "total": 86,
+  "obras": [
+    {
+      "id": "cuarteto_cuerdas-01",
+      "organico": "cuarteto_cuerdas",
+      "n": 1,
+      "titulo": "Cuarteto de cuerdas n.º 2",
+      "autor": "Cecilia Fiorentino",
+      "autor_apellido": "Fiorentino",
+      "autor_nombre": "Cecilia",
+      "autor_tag": "Fiorentino, C.",
+      "duracion_texto": "casi 10'",
+      "duracion_segundos": 600,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": true,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "FAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/drive/folders/1Gq9AIEESkte4DXUaBsJ5icaIObl1MB1E",
+      "tipo": "carpeta",
+      "driveId": "1Gq9AIEESkte4DXUaBsJ5icaIObl1MB1E",
+      "anomalias": [
+        "duracion_aproximada"
+      ]
+    },
+    {
+      "id": "cuarteto_cuerdas-02",
+      "organico": "cuarteto_cuerdas",
+      "n": 2,
+      "titulo": "Oración",
+      "autor": "Jeanette Fligler",
+      "autor_apellido": "Fligler",
+      "autor_nombre": "Jeanette",
+      "autor_tag": "Fligler, J.",
+      "duracion_texto": "4'37''",
+      "duracion_segundos": 277,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "FAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/file/d/1ZZMHHP04J_TNxjC3qp5_Vw88X01vzFL4/view",
+      "tipo": "archivo",
+      "driveId": "1ZZMHHP04J_TNxjC3qp5_Vw88X01vzFL4",
+      "anomalias": []
+    },
+    {
+      "id": "cuarteto_cuerdas-03",
+      "organico": "cuarteto_cuerdas",
+      "n": 3,
+      "titulo": "Divertimento «Más»",
+      "autor": "Jeanette Fligler",
+      "autor_apellido": "Fligler",
+      "autor_nombre": "Jeanette",
+      "autor_tag": "Fligler, J.",
+      "duracion_texto": "7'23''",
+      "duracion_segundos": 443,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "FAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/file/d/1Kx8HTsCyy7P7aR5kxD318qFMyCLHYihb/view",
+      "tipo": "archivo",
+      "driveId": "1Kx8HTsCyy7P7aR5kxD318qFMyCLHYihb",
+      "anomalias": []
+    },
+    {
+      "id": "cuarteto_cuerdas-04",
+      "organico": "cuarteto_cuerdas",
+      "n": 4,
+      "titulo": "Remembranzas 3",
+      "autor": "Nidia Koppisch",
+      "autor_apellido": "Koppisch",
+      "autor_nombre": "Nidia",
+      "autor_tag": "Koppisch, N.",
+      "duracion_texto": "3' aprox.",
+      "duracion_segundos": 180,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": true,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "FAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/drive/folders/1LKimw6KCqEpeMEOSBE1tGV_-palJSc9r",
+      "tipo": "carpeta",
+      "driveId": "1LKimw6KCqEpeMEOSBE1tGV_-palJSc9r",
+      "anomalias": [
+        "duracion_aproximada"
+      ]
+    },
+    {
+      "id": "cuarteto_cuerdas-05",
+      "organico": "cuarteto_cuerdas",
+      "n": 5,
+      "titulo": "Tensiones",
+      "autor": "Noemí Sozzi",
+      "autor_apellido": "Sozzi",
+      "autor_nombre": "Noemí",
+      "autor_tag": "Sozzi, N.",
+      "duracion_texto": "5'30''",
+      "duracion_segundos": 330,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "FAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/drive/folders/1N3WQn7Js0WQC2hr49FFtUFhVgHJSumUf",
+      "tipo": "carpeta",
+      "driveId": "1N3WQn7Js0WQC2hr49FFtUFhVgHJSumUf",
+      "anomalias": []
+    },
+    {
+      "id": "cuarteto_cuerdas-06",
+      "organico": "cuarteto_cuerdas",
+      "n": 6,
+      "titulo": "Dos paisajes para cuerdas",
+      "autor": "Marisol Gentile",
+      "autor_apellido": "Gentile",
+      "autor_nombre": "Marisol",
+      "autor_tag": "Gentile, M.",
+      "duracion_texto": "10'",
+      "duracion_segundos": 600,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "FAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/file/d/1jimPYpehyL2rsAO_Sym8HRDaXLwiuFo0/view",
+      "tipo": "archivo",
+      "driveId": "1jimPYpehyL2rsAO_Sym8HRDaXLwiuFo0",
+      "anomalias": []
+    },
+    {
+      "id": "cuarteto_cuerdas-07",
+      "organico": "cuarteto_cuerdas",
+      "n": 7,
+      "titulo": "Agelaius",
+      "autor": "Marisol Gentile",
+      "autor_apellido": "Gentile",
+      "autor_nombre": "Marisol",
+      "autor_tag": "Gentile, M.",
+      "duracion_texto": "6'30''",
+      "duracion_segundos": 390,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "FAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/file/d/1oQEW4UwKcCq3ywQjZvHe0V1Dx6lQBVPY/view",
+      "tipo": "archivo",
+      "driveId": "1oQEW4UwKcCq3ywQjZvHe0V1Dx6lQBVPY",
+      "anomalias": []
+    },
+    {
+      "id": "cuarteto_cuerdas-08",
+      "organico": "cuarteto_cuerdas",
+      "n": 8,
+      "titulo": "Stringando",
+      "autor": "Marisol Gentile",
+      "autor_apellido": "Gentile",
+      "autor_nombre": "Marisol",
+      "autor_tag": "Gentile, M.",
+      "duracion_texto": "8'",
+      "duracion_segundos": 480,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/file/d/1w9ynxrisjEiGbnvgNWjRlJ5uRohZy4ty/view",
+      "tipo": "archivo",
+      "driveId": "1w9ynxrisjEiGbnvgNWjRlJ5uRohZy4ty",
+      "anomalias": []
+    },
+    {
+      "id": "cuarteto_cuerdas-09",
+      "organico": "cuarteto_cuerdas",
+      "n": 9,
+      "titulo": "Música para escenas imaginarias",
+      "autor": "Marisol Gentile",
+      "autor_apellido": "Gentile",
+      "autor_nombre": "Marisol",
+      "autor_tag": "Gentile, M.",
+      "duracion_texto": "8'",
+      "duracion_segundos": 480,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/file/d/1fckAaBPK_1js9oW7QqkBCfI4vWIqogJq/view",
+      "tipo": "archivo",
+      "driveId": "1fckAaBPK_1js9oW7QqkBCfI4vWIqogJq",
+      "anomalias": []
+    },
+    {
+      "id": "cuarteto_cuerdas-10",
+      "organico": "cuarteto_cuerdas",
+      "n": 10,
+      "titulo": "Quipus",
+      "autor": "Alejandro Iglesias Rossi",
+      "autor_apellido": "Iglesias Rossi",
+      "autor_nombre": "Alejandro",
+      "autor_tag": "Iglesias Rossi, A.",
+      "duracion_texto": "sin dato",
+      "duracion_segundos": null,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": null,
+      "instituciones": [
+        "UNTREF"
+      ],
+      "observaciones": "Para cuarteto de cuerdas amplificado. También figura en Quinteto de cuerdas",
+      "link": "https://drive.google.com/drive/folders/198YOqGRHffLNHHqp-ZSzdFL03wMXXg4N",
+      "tipo": "carpeta",
+      "driveId": "198YOqGRHffLNHHqp-ZSzdFL03wMXXg4N",
+      "anomalias": [
+        "duracion_sin_dato",
+        "misma_obra_en_dos_organicos",
+        "revisar_observacion",
+        "formacion_distinta_al_organico"
+      ]
+    },
+    {
+      "id": "cuarteto_cuerdas-11",
+      "organico": "cuarteto_cuerdas",
+      "n": 11,
+      "titulo": "Cuarteto de cuerdas (2018)",
+      "autor": "Ezequiel Diz",
+      "autor_apellido": "Diz",
+      "autor_nombre": "Ezequiel",
+      "autor_tag": "Diz, E.",
+      "duracion_texto": "17'",
+      "duracion_segundos": 1020,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": "Admite movimientos sueltos",
+      "link": "https://drive.google.com/drive/folders/1sGz7PiUhQ7jzghRDvk1gujZh5UUzGbEX",
+      "tipo": "carpeta",
+      "driveId": "1sGz7PiUhQ7jzghRDvk1gujZh5UUzGbEX",
+      "anomalias": []
+    },
+    {
+      "id": "cuarteto_cuerdas-12",
+      "organico": "cuarteto_cuerdas",
+      "n": 12,
+      "titulo": "Cuarteto de cuerdas, op. 37",
+      "autor": "Pablo Llamazares",
+      "autor_apellido": "Llamazares",
+      "autor_nombre": "Pablo",
+      "autor_tag": "Llamazares, P.",
+      "duracion_texto": "12'",
+      "duracion_segundos": 720,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/drive/folders/19VINXOOSdmtBtgMV5_FickXFWHBg2NCE",
+      "tipo": "carpeta",
+      "driveId": "19VINXOOSdmtBtgMV5_FickXFWHBg2NCE",
+      "anomalias": []
+    },
+    {
+      "id": "cuarteto_cuerdas-13",
+      "organico": "cuarteto_cuerdas",
+      "n": 13,
+      "titulo": "Cuarteto de cuerdas n.º 2 «Danzas»",
+      "autor": "Rita Ventura de Buligovich",
+      "autor_apellido": "Ventura de Buligovich",
+      "autor_nombre": "Rita",
+      "autor_tag": "Ventura de Buligovich, R.",
+      "duracion_texto": "13'30''",
+      "duracion_segundos": 810,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/drive/folders/1Hx2w_aIV3NWGLsV4htkZYIz8Pqtkw3An",
+      "tipo": "carpeta",
+      "driveId": "1Hx2w_aIV3NWGLsV4htkZYIz8Pqtkw3An",
+      "anomalias": []
+    },
+    {
+      "id": "cuarteto_cuerdas-14",
+      "organico": "cuarteto_cuerdas",
+      "n": 14,
+      "titulo": "Odiseo y el mar",
+      "autor": "María Suárez",
+      "autor_apellido": "Suárez",
+      "autor_nombre": "María",
+      "autor_tag": "Suárez, M.",
+      "duracion_texto": "9'06'' (audio)",
+      "duracion_segundos": 546,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "audio",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/drive/folders/12sX46TqWWQqoxNfiFTBtQJnVkocSklP1",
+      "tipo": "carpeta",
+      "driveId": "12sX46TqWWQqoxNfiFTBtQJnVkocSklP1",
+      "anomalias": [
+        "duracion_desde_audio_del_pdf"
+      ]
+    },
+    {
+      "id": "cuarteto_cuerdas-15",
+      "organico": "cuarteto_cuerdas",
+      "n": 15,
+      "titulo": "Cuarteto tangueado en III movimientos",
+      "autor": "Tito Oliva",
+      "autor_apellido": "Oliva",
+      "autor_nombre": "Tito",
+      "autor_tag": "Oliva, T.",
+      "duracion_texto": "15'24''",
+      "duracion_segundos": 924,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": "Suma de los movimientos: 5'20'', 5'47'' y 4'17''",
+      "link": "https://drive.google.com/drive/folders/10uT6xO_ICreG0KhQA4ksR34Vh6VfjBBH",
+      "tipo": "carpeta",
+      "driveId": "10uT6xO_ICreG0KhQA4ksR34Vh6VfjBBH",
+      "anomalias": []
+    },
+    {
+      "id": "cuarteto_cuerdas-16",
+      "organico": "cuarteto_cuerdas",
+      "n": 16,
+      "titulo": "En la emboscada",
+      "autor": "Saúl Cosentino",
+      "autor_apellido": "Cosentino",
+      "autor_nombre": "Saúl",
+      "autor_tag": "Cosentino, S.",
+      "duracion_texto": "3'18''",
+      "duracion_segundos": 198,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/drive/folders/1x4neEFpLZKvU-i7aPaPNZ16jbJSj61Dk",
+      "tipo": "carpeta",
+      "driveId": "1x4neEFpLZKvU-i7aPaPNZ16jbJSj61Dk",
+      "anomalias": []
+    },
+    {
+      "id": "cuarteto_cuerdas-17",
+      "organico": "cuarteto_cuerdas",
+      "n": 17,
+      "titulo": "Quartetto n.º 2 «Dolci rose»",
+      "autor": "Fabián Pérez Tedesco",
+      "autor_apellido": "Pérez Tedesco",
+      "autor_nombre": "Fabián",
+      "autor_tag": "Pérez Tedesco, F.",
+      "duracion_texto": "8' ca.",
+      "duracion_segundos": 480,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": true,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/file/d/1wUOVskBZU5Hy_jn8Na_HCfbAs0FEVDw-/view",
+      "tipo": "archivo",
+      "driveId": "1wUOVskBZU5Hy_jn8Na_HCfbAs0FEVDw-",
+      "anomalias": [
+        "duracion_aproximada"
+      ]
+    },
+    {
+      "id": "cuarteto_cuerdas-18",
+      "organico": "cuarteto_cuerdas",
+      "n": 18,
+      "titulo": "Cuarteto de cuerdas",
+      "autor": "Pablo Loudet",
+      "autor_apellido": "Loudet",
+      "autor_nombre": "Pablo",
+      "autor_tag": "Loudet, P.",
+      "duracion_texto": "14'",
+      "duracion_segundos": 840,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/drive/folders/1Qfi2lpu6A2f1QNU--4sRzd7ZcEOMKrVh",
+      "tipo": "carpeta",
+      "driveId": "1Qfi2lpu6A2f1QNU--4sRzd7ZcEOMKrVh",
+      "anomalias": []
+    },
+    {
+      "id": "cuarteto_cuerdas-19",
+      "organico": "cuarteto_cuerdas",
+      "n": 19,
+      "titulo": "Aforismos",
+      "autor": "Marcelo Rodríguez",
+      "autor_apellido": "Rodríguez",
+      "autor_nombre": "Marcelo",
+      "autor_tag": "Rodríguez, M.",
+      "duracion_texto": "6'30''",
+      "duracion_segundos": 390,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/drive/folders/1Xz-2tQCKsxh1zobgiJAj1m5RELkgBqCF",
+      "tipo": "carpeta",
+      "driveId": "1Xz-2tQCKsxh1zobgiJAj1m5RELkgBqCF",
+      "anomalias": []
+    },
+    {
+      "id": "cuarteto_cuerdas-20",
+      "organico": "cuarteto_cuerdas",
+      "n": 20,
+      "titulo": "Tangoimpresiones",
+      "autor": "Adriana Isabel Figueroa Mañas",
+      "autor_apellido": "Figueroa Mañas",
+      "autor_nombre": "Adriana Isabel",
+      "autor_tag": "Figueroa Mañas, A.I.",
+      "duracion_texto": "8'",
+      "duracion_segundos": 480,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/file/d/1pnlb5q3nc4pkdfrkzHKiwpSp7lLTbTnt/view",
+      "tipo": "archivo",
+      "driveId": "1pnlb5q3nc4pkdfrkzHKiwpSp7lLTbTnt",
+      "anomalias": []
+    },
+    {
+      "id": "cuarteto_cuerdas-21",
+      "organico": "cuarteto_cuerdas",
+      "n": 21,
+      "titulo": "Alucitango",
+      "autor": "Adriana Isabel Figueroa Mañas",
+      "autor_apellido": "Figueroa Mañas",
+      "autor_nombre": "Adriana Isabel",
+      "autor_tag": "Figueroa Mañas, A.I.",
+      "duracion_texto": "8'",
+      "duracion_segundos": 480,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": "Cuarteto de cuerdas + flauta",
+      "link": "https://drive.google.com/file/d/1HmLNlxFL93KQZyVyVSU4U3damUQEHGep/view",
+      "tipo": "archivo",
+      "driveId": "1HmLNlxFL93KQZyVyVSU4U3damUQEHGep",
+      "anomalias": [
+        "formacion_distinta_al_organico"
+      ]
+    },
+    {
+      "id": "cuarteto_cuerdas-22",
+      "organico": "cuarteto_cuerdas",
+      "n": 22,
+      "titulo": "Urdimbre",
+      "autor": "Flavio Romanelli",
+      "autor_apellido": "Romanelli",
+      "autor_nombre": "Flavio",
+      "autor_tag": "Romanelli, F.",
+      "duracion_texto": "8'30''",
+      "duracion_segundos": 510,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/file/d/12_rPI6UAMgJK3haZI79ACH2aBF_98QES/view",
+      "tipo": "archivo",
+      "driveId": "12_rPI6UAMgJK3haZI79ACH2aBF_98QES",
+      "anomalias": []
+    },
+    {
+      "id": "cuarteto_cuerdas-23",
+      "organico": "cuarteto_cuerdas",
+      "n": 23,
+      "titulo": "La luz mala",
+      "autor": "Esteban D'Antona",
+      "autor_apellido": "D'Antona",
+      "autor_nombre": "Esteban",
+      "autor_tag": "D'Antona, E.",
+      "duracion_texto": "6'20''",
+      "duracion_segundos": 380,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/drive/folders/1lUkjW5YFIOXwJ2fdaUwxGYmutx2gukw2",
+      "tipo": "carpeta",
+      "driveId": "1lUkjW5YFIOXwJ2fdaUwxGYmutx2gukw2",
+      "anomalias": []
+    },
+    {
+      "id": "cuarteto_cuerdas-24",
+      "organico": "cuarteto_cuerdas",
+      "n": 24,
+      "titulo": "Cuarteto de cuerdas n.º 1 «Miniaturas»",
+      "autor": "Maximiliano Luna",
+      "autor_apellido": "Luna",
+      "autor_nombre": "Maximiliano",
+      "autor_tag": "Luna, M.",
+      "duracion_texto": "8'10''",
+      "duracion_segundos": 490,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/drive/folders/1Ys3mKymuSzzIzzCb1JYpZzbSSDayeag9",
+      "tipo": "carpeta",
+      "driveId": "1Ys3mKymuSzzIzzCb1JYpZzbSSDayeag9",
+      "anomalias": []
+    },
+    {
+      "id": "cuarteto_cuerdas-25",
+      "organico": "cuarteto_cuerdas",
+      "n": 25,
+      "titulo": "Insinuación n.º 1",
+      "autor": "Tomás Tellechea",
+      "autor_apellido": "Tellechea",
+      "autor_nombre": "Tomás",
+      "autor_tag": "Tellechea, T.",
+      "duracion_texto": "6'",
+      "duracion_segundos": 360,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/file/d/1q2I3AZyN4krctrlTekIACoYjgDDjtQvF/view",
+      "tipo": "archivo",
+      "driveId": "1q2I3AZyN4krctrlTekIACoYjgDDjtQvF",
+      "anomalias": []
+    },
+    {
+      "id": "cuarteto_cuerdas-26",
+      "organico": "cuarteto_cuerdas",
+      "n": 26,
+      "titulo": "Insinuación n.º 2",
+      "autor": "Tomás Tellechea",
+      "autor_apellido": "Tellechea",
+      "autor_nombre": "Tomás",
+      "autor_tag": "Tellechea, T.",
+      "duracion_texto": "4'",
+      "duracion_segundos": 240,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/file/d/1clkUcT2_vhHLUtS-L1RnTS-2UIvw7TzD/view",
+      "tipo": "archivo",
+      "driveId": "1clkUcT2_vhHLUtS-L1RnTS-2UIvw7TzD",
+      "anomalias": []
+    },
+    {
+      "id": "quinteto_cuerdas-01",
+      "organico": "quinteto_cuerdas",
+      "n": 1,
+      "titulo": "Ríos arcoíris de la serpiente emplumada",
+      "autor": "María Emilia Sosa Cacace",
+      "autor_apellido": "Sosa Cacace",
+      "autor_nombre": "María Emilia",
+      "autor_tag": "Sosa Cacace, M.E.",
+      "duracion_texto": "sin dato",
+      "duracion_segundos": null,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": null,
+      "instituciones": [
+        "UNTREF"
+      ],
+      "observaciones": "Quinteto de cuerdas y cinta; instrumentos precolombinos en vivo opcionales",
+      "link": "https://drive.google.com/drive/folders/1SDftaJtCm06hO30QvrMTxGDyCDnesr1O",
+      "tipo": "carpeta",
+      "driveId": "1SDftaJtCm06hO30QvrMTxGDyCDnesr1O",
+      "anomalias": [
+        "duracion_sin_dato",
+        "formacion_distinta_al_organico"
+      ]
+    },
+    {
+      "id": "quinteto_cuerdas-02",
+      "organico": "quinteto_cuerdas",
+      "n": 2,
+      "titulo": "Quipus",
+      "autor": "Alejandro Iglesias Rossi",
+      "autor_apellido": "Iglesias Rossi",
+      "autor_nombre": "Alejandro",
+      "autor_tag": "Iglesias Rossi, A.",
+      "duracion_texto": "sin dato",
+      "duracion_segundos": null,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": null,
+      "instituciones": [
+        "UNTREF"
+      ],
+      "observaciones": "La partitura indica cuarteto de cuerdas amplificado; mismos archivos que en Cuarteto",
+      "link": "https://drive.google.com/drive/folders/1pxk9n1lAj4VHWOGGRVK4iNvhjr6y0Ig9",
+      "tipo": "carpeta",
+      "driveId": "1pxk9n1lAj4VHWOGGRVK4iNvhjr6y0Ig9",
+      "anomalias": [
+        "duracion_sin_dato",
+        "misma_obra_en_dos_organicos",
+        "revisar_observacion"
+      ],
+      "mismaObraQue": "cuarteto_cuerdas-10"
+    },
+    {
+      "id": "quinteto_cuerdas-03",
+      "organico": "quinteto_cuerdas",
+      "n": 3,
+      "titulo": "Cuando la luna descendía a la tierra",
+      "autor": "Anabella Enrique",
+      "autor_apellido": "Enrique",
+      "autor_nombre": "Anabella",
+      "autor_tag": "Enrique, A.",
+      "duracion_texto": "sin dato",
+      "duracion_segundos": null,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": null,
+      "instituciones": [
+        "UNTREF"
+      ],
+      "observaciones": "Cuarteto de cuerdas y contrabajo",
+      "link": "https://drive.google.com/drive/folders/1SLYAqU2FnBYqt0pGHtVP8JNsmb7gL4aD",
+      "tipo": "carpeta",
+      "driveId": "1SLYAqU2FnBYqt0pGHtVP8JNsmb7gL4aD",
+      "anomalias": [
+        "duracion_sin_dato",
+        "formacion_distinta_al_organico"
+      ]
+    },
+    {
+      "id": "quinteto_cuerdas-04",
+      "organico": "quinteto_cuerdas",
+      "n": 4,
+      "titulo": "Todo era vuelo en nuestra tierra",
+      "autor": "Julieta Szewach",
+      "autor_apellido": "Szewach",
+      "autor_nombre": "Julieta",
+      "autor_tag": "Szewach, J.",
+      "duracion_texto": "7'30''",
+      "duracion_segundos": 450,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "UNTREF"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/drive/folders/1tfqqzvg1TDS8zeewqG8etEsnyGeK9ZBs",
+      "tipo": "carpeta",
+      "driveId": "1tfqqzvg1TDS8zeewqG8etEsnyGeK9ZBs",
+      "anomalias": []
+    },
+    {
+      "id": "quinteto_cuerdas-05",
+      "organico": "quinteto_cuerdas",
+      "n": 5,
+      "titulo": "Tangueando",
+      "autor": "Laura Otero",
+      "autor_apellido": "Otero",
+      "autor_nombre": "Laura",
+      "autor_tag": "Otero, L.",
+      "duracion_texto": "5'",
+      "duracion_segundos": 300,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "FAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/file/d/1SqUsvR7A2DI81f3N10QkUWIRN0IJO3rz/view",
+      "tipo": "archivo",
+      "driveId": "1SqUsvR7A2DI81f3N10QkUWIRN0IJO3rz",
+      "anomalias": []
+    },
+    {
+      "id": "quinteto_cuerdas-06",
+      "organico": "quinteto_cuerdas",
+      "n": 6,
+      "titulo": "Nocturno",
+      "autor": "Laura Otero",
+      "autor_apellido": "Otero",
+      "autor_nombre": "Laura",
+      "autor_tag": "Otero, L.",
+      "duracion_texto": "8'",
+      "duracion_segundos": 480,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "FAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/file/d/1BiOuaeEE1TwwOHwpOAXNliD-f8ctl4lI/view",
+      "tipo": "archivo",
+      "driveId": "1BiOuaeEE1TwwOHwpOAXNliD-f8ctl4lI",
+      "anomalias": []
+    },
+    {
+      "id": "quinteto_cuerdas-07",
+      "organico": "quinteto_cuerdas",
+      "n": 7,
+      "titulo": "Ninfas",
+      "autor": "Marisol Gentile",
+      "autor_apellido": "Gentile",
+      "autor_nombre": "Marisol",
+      "autor_tag": "Gentile, M.",
+      "duracion_texto": "10'",
+      "duracion_segundos": 600,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "FAC",
+        "AAC"
+      ],
+      "observaciones": "El archivo dice «puede adaptarse a quinteto de cuerdas»",
+      "link": "https://drive.google.com/file/d/14gLU0N5EI0nHTw-njkzFtjyXort9gxA0/view",
+      "tipo": "archivo",
+      "driveId": "14gLU0N5EI0nHTw-njkzFtjyXort9gxA0",
+      "anomalias": [
+        "revisar_observacion"
+      ]
+    },
+    {
+      "id": "quinteto_cuerdas-08",
+      "organico": "quinteto_cuerdas",
+      "n": 8,
+      "titulo": "4 escenas tangueras",
+      "autor": "Fernando Lerman",
+      "autor_apellido": "Lerman",
+      "autor_nombre": "Fernando",
+      "autor_tag": "Lerman, F.",
+      "duracion_texto": "sin dato",
+      "duracion_segundos": null,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": null,
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": "Saxofón alto y quinteto de cuerdas",
+      "link": "https://drive.google.com/drive/folders/154ifTMtvLjm2H_9XALnny87h7q1ccYzG",
+      "tipo": "carpeta",
+      "driveId": "154ifTMtvLjm2H_9XALnny87h7q1ccYzG",
+      "anomalias": [
+        "duracion_sin_dato",
+        "formacion_distinta_al_organico"
+      ]
+    },
+    {
+      "id": "quinteto_cuerdas-09",
+      "organico": "quinteto_cuerdas",
+      "n": 9,
+      "titulo": "Chaya Ganesha",
+      "autor": "Nicolás Posternak",
+      "autor_apellido": "Posternak",
+      "autor_nombre": "Nicolás",
+      "autor_tag": "Posternak, N.",
+      "duracion_texto": "3'",
+      "duracion_segundos": 180,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/drive/folders/1dUdFszHD2ZE_tgEHtR6joVj7gTrEFLwl",
+      "tipo": "carpeta",
+      "driveId": "1dUdFszHD2ZE_tgEHtR6joVj7gTrEFLwl",
+      "anomalias": []
+    },
+    {
+      "id": "quinteto_cuerdas-10",
+      "organico": "quinteto_cuerdas",
+      "n": 10,
+      "titulo": "Seis poemas, op. 11",
+      "autor": "Gabriel Adamo",
+      "autor_apellido": "Adamo",
+      "autor_nombre": "Gabriel",
+      "autor_tag": "Adamo, G.",
+      "duracion_texto": "9'30'' ca.",
+      "duracion_segundos": 570,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": true,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/drive/folders/1BWFoAfhaQIVQUAOFRjB8IsgLyTHRZqk0",
+      "tipo": "carpeta",
+      "driveId": "1BWFoAfhaQIVQUAOFRjB8IsgLyTHRZqk0",
+      "anomalias": [
+        "duracion_aproximada"
+      ]
+    },
+    {
+      "id": "quinteto_cuerdas-11",
+      "organico": "quinteto_cuerdas",
+      "n": 11,
+      "titulo": "Hacia la cumbre",
+      "autor": "Esteban D'Antona",
+      "autor_apellido": "D'Antona",
+      "autor_nombre": "Esteban",
+      "autor_tag": "D'Antona, E.",
+      "duracion_texto": "9'",
+      "duracion_segundos": 540,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/file/d/1R6qDGLEKEazt6--UceG8BlWXr3q57PNh/view",
+      "tipo": "archivo",
+      "driveId": "1R6qDGLEKEazt6--UceG8BlWXr3q57PNh",
+      "anomalias": []
+    },
+    {
+      "id": "quinteto_cuerdas-12",
+      "organico": "quinteto_cuerdas",
+      "n": 12,
+      "titulo": "El enero tilcareño",
+      "autor": "Esteban D'Antona",
+      "autor_apellido": "D'Antona",
+      "autor_nombre": "Esteban",
+      "autor_tag": "D'Antona, E.",
+      "duracion_texto": "5'",
+      "duracion_segundos": 300,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/file/d/1KyoLzLAxv1qKgTMw46LIo4d84RRy6oj0/view",
+      "tipo": "archivo",
+      "driveId": "1KyoLzLAxv1qKgTMw46LIo4d84RRy6oj0",
+      "anomalias": []
+    },
+    {
+      "id": "quinteto_cuerdas-13",
+      "organico": "quinteto_cuerdas",
+      "n": 13,
+      "titulo": "Introducción y danza",
+      "autor": "Pablo Loudet",
+      "autor_apellido": "Loudet",
+      "autor_nombre": "Pablo",
+      "autor_tag": "Loudet, P.",
+      "duracion_texto": "8'",
+      "duracion_segundos": 480,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/drive/folders/1DcucVSV12xeWA9DkAk9GiaDp3gzv6kNm",
+      "tipo": "carpeta",
+      "driveId": "1DcucVSV12xeWA9DkAk9GiaDp3gzv6kNm",
+      "anomalias": []
+    },
+    {
+      "id": "quinteto_cuerdas-14",
+      "organico": "quinteto_cuerdas",
+      "n": 14,
+      "titulo": "Suturas",
+      "autor": "Marcelo Zanardo",
+      "autor_apellido": "Zanardo",
+      "autor_nombre": "Marcelo",
+      "autor_tag": "Zanardo, M.",
+      "duracion_texto": "7'",
+      "duracion_segundos": 420,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/drive/folders/19F1m6ztQCPJwgn_ZR174Cgds_ogDQmcj",
+      "tipo": "carpeta",
+      "driveId": "19F1m6ztQCPJwgn_ZR174Cgds_ogDQmcj",
+      "anomalias": []
+    },
+    {
+      "id": "metales-01",
+      "organico": "metales",
+      "n": 1,
+      "titulo": "Quinteto NOA",
+      "autor": "Fernando Lerman",
+      "autor_apellido": "Lerman",
+      "autor_nombre": "Fernando",
+      "autor_tag": "Lerman, F.",
+      "duracion_texto": "sin dato",
+      "duracion_segundos": null,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": null,
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": "Versión para 2 trompetas, corno, trombón y tuba",
+      "link": "https://drive.google.com/drive/folders/11U65W-AtIovqmvMBO9aYAiaKaArx0Mmj",
+      "tipo": "carpeta",
+      "driveId": "11U65W-AtIovqmvMBO9aYAiaKaArx0Mmj",
+      "anomalias": [
+        "duracion_sin_dato",
+        "mismo_titulo_distinta_carpeta"
+      ]
+    },
+    {
+      "id": "metales-02",
+      "organico": "metales",
+      "n": 2,
+      "titulo": "Ciudad perpetua",
+      "autor": "María Suárez",
+      "autor_apellido": "Suárez",
+      "autor_nombre": "María",
+      "autor_tag": "Suárez, M.",
+      "duracion_texto": "3'44'' (audio)",
+      "duracion_segundos": 224,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "audio",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/drive/folders/1GhiJxUX5SA0-5qx00kcORg6RkOAoDP_B",
+      "tipo": "carpeta",
+      "driveId": "1GhiJxUX5SA0-5qx00kcORg6RkOAoDP_B",
+      "anomalias": [
+        "duracion_desde_audio_del_pdf"
+      ]
+    },
+    {
+      "id": "metales-03",
+      "organico": "metales",
+      "n": 3,
+      "titulo": "Última cena",
+      "autor": "Fabián Pérez Tedesco",
+      "autor_apellido": "Pérez Tedesco",
+      "autor_nombre": "Fabián",
+      "autor_tag": "Pérez Tedesco, F.",
+      "duracion_texto": "2'30''",
+      "duracion_segundos": 150,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/file/d/1hPPwMz2gkAucc29RGn5kkFYb2aow308g/view",
+      "tipo": "archivo",
+      "driveId": "1hPPwMz2gkAucc29RGn5kkFYb2aow308g",
+      "anomalias": []
+    },
+    {
+      "id": "metales-04",
+      "organico": "metales",
+      "n": 4,
+      "titulo": "Miniatura tanguera",
+      "autor": "Fabián Pérez Tedesco",
+      "autor_apellido": "Pérez Tedesco",
+      "autor_nombre": "Fabián",
+      "autor_tag": "Pérez Tedesco, F.",
+      "duracion_texto": "3'",
+      "duracion_segundos": 180,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/file/d/1CtV4OHrbss-PIDz-JUOzBmMYVIQDn75n/view",
+      "tipo": "archivo",
+      "driveId": "1CtV4OHrbss-PIDz-JUOzBmMYVIQDn75n",
+      "anomalias": []
+    },
+    {
+      "id": "metales-05",
+      "organico": "metales",
+      "n": 5,
+      "titulo": "Zu Dritt",
+      "autor": "Marisol Gentile",
+      "autor_apellido": "Gentile",
+      "autor_nombre": "Marisol",
+      "autor_tag": "Gentile, M.",
+      "duracion_texto": "9' ca.",
+      "duracion_segundos": 540,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": true,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "FAC",
+        "AAC"
+      ],
+      "observaciones": "Trío: trompeta, corno y tuba",
+      "link": "https://drive.google.com/file/d/1dV-gsx1Z-rCITAsnATTS2MnBl9NuF2do/view",
+      "tipo": "archivo",
+      "driveId": "1dV-gsx1Z-rCITAsnATTS2MnBl9NuF2do",
+      "anomalias": [
+        "duracion_aproximada",
+        "formacion_distinta_al_organico"
+      ]
+    },
+    {
+      "id": "metales-06",
+      "organico": "metales",
+      "n": 6,
+      "titulo": "Dos pinturas argentinas",
+      "autor": "Adriana Isabel Figueroa Mañas",
+      "autor_apellido": "Figueroa Mañas",
+      "autor_nombre": "Adriana Isabel",
+      "autor_tag": "Figueroa Mañas, A.I.",
+      "duracion_texto": "7'",
+      "duracion_segundos": 420,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/file/d/1aiIPqMwNWVwgX6tS32AFiuDfULB6i2BZ/view",
+      "tipo": "archivo",
+      "driveId": "1aiIPqMwNWVwgX6tS32AFiuDfULB6i2BZ",
+      "anomalias": []
+    },
+    {
+      "id": "metales-07",
+      "organico": "metales",
+      "n": 7,
+      "titulo": "Llaxsay (suite)",
+      "autor": "Esteban D'Antona",
+      "autor_apellido": "D'Antona",
+      "autor_nombre": "Esteban",
+      "autor_tag": "D'Antona, E.",
+      "duracion_texto": "10'",
+      "duracion_segundos": 600,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/drive/folders/1uXqB7TRCeKhFkrAqY2lkMqJic5letfJk",
+      "tipo": "carpeta",
+      "driveId": "1uXqB7TRCeKhFkrAqY2lkMqJic5letfJk",
+      "anomalias": []
+    },
+    {
+      "id": "metales-08",
+      "organico": "metales",
+      "n": 8,
+      "titulo": "Tríptico",
+      "autor": "Cecilia Fiorentino",
+      "autor_apellido": "Fiorentino",
+      "autor_nombre": "Cecilia",
+      "autor_tag": "Fiorentino, C.",
+      "duracion_texto": "6' a 7'",
+      "duracion_segundos": 420,
+      "duracion_min_segundos": 360,
+      "duracion_aproximada": true,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "FAC"
+      ],
+      "observaciones": "Para cuarteto de metales",
+      "link": "https://drive.google.com/drive/folders/1luLRwXa3c9W8RcPQBp6hhl1PP1lbKO9S",
+      "tipo": "carpeta",
+      "driveId": "1luLRwXa3c9W8RcPQBp6hhl1PP1lbKO9S",
+      "anomalias": [
+        "duracion_aproximada",
+        "formacion_distinta_al_organico"
+      ]
+    },
+    {
+      "id": "vientos-01",
+      "organico": "vientos",
+      "n": 1,
+      "titulo": "Quinteto de vientos",
+      "autor": "Ezequiel Diz",
+      "autor_apellido": "Diz",
+      "autor_nombre": "Ezequiel",
+      "autor_tag": "Diz, E.",
+      "duracion_texto": "16'",
+      "duracion_segundos": 960,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": "Admite movimientos sueltos",
+      "link": "https://drive.google.com/drive/folders/1jQ7lhlK9QLN5PCLNYmXt5X3M5_Ahy9PR",
+      "tipo": "carpeta",
+      "driveId": "1jQ7lhlK9QLN5PCLNYmXt5X3M5_Ahy9PR",
+      "anomalias": []
+    },
+    {
+      "id": "vientos-02",
+      "organico": "vientos",
+      "n": 2,
+      "titulo": "Cuarteto incaico, op. 32",
+      "autor": "Pablo Llamazares",
+      "autor_apellido": "Llamazares",
+      "autor_nombre": "Pablo",
+      "autor_tag": "Llamazares, P.",
+      "duracion_texto": "12'",
+      "duracion_segundos": 720,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": "Ficha: «11'+». Flauta, oboe, fagot y trompa",
+      "link": "https://drive.google.com/file/d/1dEZb_u_WkF17YFATTevTT3WRVd0ggbHO/view",
+      "tipo": "archivo",
+      "driveId": "1dEZb_u_WkF17YFATTevTT3WRVd0ggbHO",
+      "anomalias": [
+        "formacion_distinta_al_organico"
+      ]
+    },
+    {
+      "id": "vientos-03",
+      "organico": "vientos",
+      "n": 3,
+      "titulo": "El séptimo ángel, op. 50",
+      "autor": "Pablo Llamazares",
+      "autor_apellido": "Llamazares",
+      "autor_nombre": "Pablo",
+      "autor_tag": "Llamazares, P.",
+      "duracion_texto": "10'",
+      "duracion_segundos": 600,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/file/d/1n5Du3yVtgMmP896jVcfBaEA0n47eGXhh/view",
+      "tipo": "archivo",
+      "driveId": "1n5Du3yVtgMmP896jVcfBaEA0n47eGXhh",
+      "anomalias": []
+    },
+    {
+      "id": "vientos-04",
+      "organico": "vientos",
+      "n": 4,
+      "titulo": "3 escenas para quinteto de vientos",
+      "autor": "Fabián Pérez Tedesco",
+      "autor_apellido": "Pérez Tedesco",
+      "autor_nombre": "Fabián",
+      "autor_tag": "Pérez Tedesco, F.",
+      "duracion_texto": "9' ca.",
+      "duracion_segundos": 540,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": true,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/file/d/1p43y0Qd0T9fED6xpXF25vy5hwixInTCe/view",
+      "tipo": "archivo",
+      "driveId": "1p43y0Qd0T9fED6xpXF25vy5hwixInTCe",
+      "anomalias": [
+        "duracion_aproximada"
+      ]
+    },
+    {
+      "id": "vientos-05",
+      "organico": "vientos",
+      "n": 5,
+      "titulo": "Flores para Kandinsky",
+      "autor": "Leonel Franzoi",
+      "autor_apellido": "Franzoi",
+      "autor_nombre": "Leonel",
+      "autor_tag": "Franzoi, L.",
+      "duracion_texto": "2'53''",
+      "duracion_segundos": 173,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/drive/folders/1sxumrIOCYaoJwHU-beif96SS0IS3l9oB",
+      "tipo": "carpeta",
+      "driveId": "1sxumrIOCYaoJwHU-beif96SS0IS3l9oB",
+      "anomalias": []
+    },
+    {
+      "id": "vientos-06",
+      "organico": "vientos",
+      "n": 6,
+      "titulo": "La Verónica",
+      "autor": "Marcelo Rodríguez",
+      "autor_apellido": "Rodríguez",
+      "autor_nombre": "Marcelo",
+      "autor_tag": "Rodríguez, M.",
+      "duracion_texto": "5'",
+      "duracion_segundos": 300,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/drive/folders/1wXIMupUjftJI_mMa_rCOr4jRg__XTDFU",
+      "tipo": "carpeta",
+      "driveId": "1wXIMupUjftJI_mMa_rCOr4jRg__XTDFU",
+      "anomalias": []
+    },
+    {
+      "id": "vientos-07",
+      "organico": "vientos",
+      "n": 7,
+      "titulo": "Música incidental para un relato imaginario",
+      "autor": "Pablo Loudet",
+      "autor_apellido": "Loudet",
+      "autor_nombre": "Pablo",
+      "autor_tag": "Loudet, P.",
+      "duracion_texto": "10'",
+      "duracion_segundos": 600,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/drive/folders/1rM5pjjIcZosO4IdZsl6QeFbnuPthAQl3",
+      "tipo": "carpeta",
+      "driveId": "1rM5pjjIcZosO4IdZsl6QeFbnuPthAQl3",
+      "anomalias": []
+    },
+    {
+      "id": "vientos-08",
+      "organico": "vientos",
+      "n": 8,
+      "titulo": "Trío VII",
+      "autor": "Carlos Florit-Servetti",
+      "autor_apellido": "Florit-Servetti",
+      "autor_nombre": "Carlos",
+      "autor_tag": "Florit-Servetti, C.",
+      "duracion_texto": "7'30''",
+      "duracion_segundos": 450,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": "Trío: flauta, oboe y clarinete",
+      "link": "https://drive.google.com/drive/folders/1SffaJ-BhPFA9a0AUSX9_xNwlwTnK1Q7h",
+      "tipo": "carpeta",
+      "driveId": "1SffaJ-BhPFA9a0AUSX9_xNwlwTnK1Q7h",
+      "anomalias": [
+        "formacion_distinta_al_organico"
+      ]
+    },
+    {
+      "id": "vientos-09",
+      "organico": "vientos",
+      "n": 9,
+      "titulo": "Sa Taula",
+      "autor": "Carlos Florit-Servetti",
+      "autor_apellido": "Florit-Servetti",
+      "autor_nombre": "Carlos",
+      "autor_tag": "Florit-Servetti, C.",
+      "duracion_texto": "4'20''",
+      "duracion_segundos": 260,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/drive/folders/1xGOsXvAcJAauX7U79wPaQXPe4vxCpERD",
+      "tipo": "carpeta",
+      "driveId": "1xGOsXvAcJAauX7U79wPaQXPe4vxCpERD",
+      "anomalias": []
+    },
+    {
+      "id": "vientos-10",
+      "organico": "vientos",
+      "n": 10,
+      "titulo": "4 piezas breves para quinteto de vientos",
+      "autor": "Alberto Picciuolo",
+      "autor_apellido": "Picciuolo",
+      "autor_nombre": "Alberto",
+      "autor_tag": "Picciuolo, A.",
+      "duracion_texto": "7'",
+      "duracion_segundos": 420,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/drive/folders/1SsnLTPfWZT0o_bKw5BGn7Y6oz1Uu1DIK",
+      "tipo": "carpeta",
+      "driveId": "1SsnLTPfWZT0o_bKw5BGn7Y6oz1Uu1DIK",
+      "anomalias": []
+    },
+    {
+      "id": "vientos-11",
+      "organico": "vientos",
+      "n": 11,
+      "titulo": "Parque Nacional Los Alerces",
+      "autor": "Nahuel Laviola",
+      "autor_apellido": "Laviola",
+      "autor_nombre": "Nahuel",
+      "autor_tag": "Laviola, N.",
+      "duracion_texto": "13'",
+      "duracion_segundos": 780,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/drive/folders/12BIW5-7L2dxnh1uoa_fD_FnUowCTQBQj",
+      "tipo": "carpeta",
+      "driveId": "12BIW5-7L2dxnh1uoa_fD_FnUowCTQBQj",
+      "anomalias": []
+    },
+    {
+      "id": "vientos-12",
+      "organico": "vientos",
+      "n": 12,
+      "titulo": "Tangormación",
+      "autor": "Adriana Isabel Figueroa Mañas",
+      "autor_apellido": "Figueroa Mañas",
+      "autor_nombre": "Adriana Isabel",
+      "autor_tag": "Figueroa Mañas, A.I.",
+      "duracion_texto": "8'",
+      "duracion_segundos": 480,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/file/d/1zxGfH5sgjY41cP_ixdTibTxLy2QX5-5k/view",
+      "tipo": "archivo",
+      "driveId": "1zxGfH5sgjY41cP_ixdTibTxLy2QX5-5k",
+      "anomalias": []
+    },
+    {
+      "id": "vientos-13",
+      "organico": "vientos",
+      "n": 13,
+      "titulo": "Mixtures (poem for wind quintet)",
+      "autor": "Adriana Isabel Figueroa Mañas",
+      "autor_apellido": "Figueroa Mañas",
+      "autor_nombre": "Adriana Isabel",
+      "autor_tag": "Figueroa Mañas, A.I.",
+      "duracion_texto": "9'",
+      "duracion_segundos": 540,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/file/d/1NxhLNsYIcHBNdXyn1yHwrVhMsWUPgcRd/view",
+      "tipo": "archivo",
+      "driveId": "1NxhLNsYIcHBNdXyn1yHwrVhMsWUPgcRd",
+      "anomalias": []
+    },
+    {
+      "id": "vientos-14",
+      "organico": "vientos",
+      "n": 14,
+      "titulo": "Otoño en casa",
+      "autor": "Marisol Gentile",
+      "autor_apellido": "Gentile",
+      "autor_nombre": "Marisol",
+      "autor_tag": "Gentile, M.",
+      "duracion_texto": "7'",
+      "duracion_segundos": 420,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "FAC",
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/file/d/17VHSJNsqEpgiKc_a_gEXkSWXCwvWnOwL/view",
+      "tipo": "archivo",
+      "driveId": "17VHSJNsqEpgiKc_a_gEXkSWXCwvWnOwL",
+      "anomalias": []
+    },
+    {
+      "id": "vientos-15",
+      "organico": "vientos",
+      "n": 15,
+      "titulo": "Tres por tres",
+      "autor": "Marisol Gentile",
+      "autor_apellido": "Gentile",
+      "autor_nombre": "Marisol",
+      "autor_tag": "Gentile, M.",
+      "duracion_texto": "sin dato",
+      "duracion_segundos": null,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": null,
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": "Trío: flauta, clarinete y saxo alto (saxo reemplazable por corno)",
+      "link": "https://drive.google.com/file/d/1SPyDNjqzp7VTGvSqSJ6zbYIlw4L9uGiP/view",
+      "tipo": "archivo",
+      "driveId": "1SPyDNjqzp7VTGvSqSJ6zbYIlw4L9uGiP",
+      "anomalias": [
+        "duracion_sin_dato",
+        "formacion_distinta_al_organico"
+      ]
+    },
+    {
+      "id": "vientos-16",
+      "organico": "vientos",
+      "n": 16,
+      "titulo": "Música a tres",
+      "autor": "Marisol Gentile",
+      "autor_apellido": "Gentile",
+      "autor_nombre": "Marisol",
+      "autor_tag": "Gentile, M.",
+      "duracion_texto": "6'49'' (audio)",
+      "duracion_segundos": 409,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "audio",
+      "instituciones": [
+        "FAC"
+      ],
+      "observaciones": "Trío: flauta (y flauta en sol), oboe y clarinete",
+      "link": "https://drive.google.com/drive/folders/1qQydbPclDsklp3xg8dLAevNu2obMC5p-",
+      "tipo": "carpeta",
+      "driveId": "1qQydbPclDsklp3xg8dLAevNu2obMC5p-",
+      "anomalias": [
+        "duracion_desde_audio_del_pdf",
+        "formacion_distinta_al_organico"
+      ]
+    },
+    {
+      "id": "vientos-17",
+      "organico": "vientos",
+      "n": 17,
+      "titulo": "Grooving in a Dorian Wooden Beat Box",
+      "autor": "Flavio Romanelli",
+      "autor_apellido": "Romanelli",
+      "autor_nombre": "Flavio",
+      "autor_tag": "Romanelli, F.",
+      "duracion_texto": "5' aprox.",
+      "duracion_segundos": 300,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": true,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": "Cuarteto: flauta, oboe, clarinete y fagot",
+      "link": "https://drive.google.com/drive/folders/1w292P_jcCCrW4wrTAOo3m9J31J8Q77R8",
+      "tipo": "carpeta",
+      "driveId": "1w292P_jcCCrW4wrTAOo3m9J31J8Q77R8",
+      "anomalias": [
+        "duracion_aproximada",
+        "formacion_distinta_al_organico"
+      ]
+    },
+    {
+      "id": "vientos-18",
+      "organico": "vientos",
+      "n": 18,
+      "titulo": "Danzas mínimas",
+      "autor": "Tomás Tellechea",
+      "autor_apellido": "Tellechea",
+      "autor_nombre": "Tomás",
+      "autor_tag": "Tellechea, T.",
+      "duracion_texto": "6'",
+      "duracion_segundos": 360,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/drive/folders/18eVH-uqAjqEMSb4dgbzorj4wW3H4oJ9X",
+      "tipo": "carpeta",
+      "driveId": "18eVH-uqAjqEMSb4dgbzorj4wW3H4oJ9X",
+      "anomalias": []
+    },
+    {
+      "id": "vientos-19",
+      "organico": "vientos",
+      "n": 19,
+      "titulo": "Rapsodia negra",
+      "autor": "Leandro Mantiñán",
+      "autor_apellido": "Mantiñán",
+      "autor_nombre": "Leandro",
+      "autor_tag": "Mantiñán, L.",
+      "duracion_texto": "9'30''",
+      "duracion_segundos": 570,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/drive/folders/1J7WLTarDQBz_TPtGIPaBG3_IytYOBWBO",
+      "tipo": "carpeta",
+      "driveId": "1J7WLTarDQBz_TPtGIPaBG3_IytYOBWBO",
+      "anomalias": []
+    },
+    {
+      "id": "vientos-20",
+      "organico": "vientos",
+      "n": 20,
+      "titulo": "Quinteto NOA",
+      "autor": "Fernando Lerman",
+      "autor_apellido": "Lerman",
+      "autor_nombre": "Fernando",
+      "autor_tag": "Lerman, F.",
+      "duracion_texto": "sin dato",
+      "duracion_segundos": null,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": null,
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/file/d/109uyFlQ85E_lBvF_XR4sjbEq_p1EBK3G/view",
+      "tipo": "archivo",
+      "driveId": "109uyFlQ85E_lBvF_XR4sjbEq_p1EBK3G",
+      "anomalias": [
+        "duracion_sin_dato",
+        "mismo_titulo_distinta_carpeta"
+      ]
+    },
+    {
+      "id": "vientos-21",
+      "organico": "vientos",
+      "n": 21,
+      "titulo": "Quinteto de vientos, op. 57",
+      "autor": "Gabriel Adamo",
+      "autor_apellido": "Adamo",
+      "autor_nombre": "Gabriel",
+      "autor_tag": "Adamo, G.",
+      "duracion_texto": "6'40'' ca.",
+      "duracion_segundos": 400,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": true,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": "Suma de los 3 movimientos: 2'20'', 2'10'' y 2'10''",
+      "link": "https://drive.google.com/drive/folders/12lhxvYt5fJ3K2KPLZdy0AfW8WRniBVNV",
+      "tipo": "carpeta",
+      "driveId": "12lhxvYt5fJ3K2KPLZdy0AfW8WRniBVNV",
+      "anomalias": [
+        "duracion_aproximada"
+      ]
+    },
+    {
+      "id": "vientos-22",
+      "organico": "vientos",
+      "n": 22,
+      "titulo": "Fuga a los 4 vientos",
+      "autor": "Laura Otero",
+      "autor_apellido": "Otero",
+      "autor_nombre": "Laura",
+      "autor_tag": "Otero, L.",
+      "duracion_texto": "3'",
+      "duracion_segundos": 180,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "FAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/drive/folders/1heAX-O02nOL5EgBbBzCPUT-c1F4WuMYo",
+      "tipo": "carpeta",
+      "driveId": "1heAX-O02nOL5EgBbBzCPUT-c1F4WuMYo",
+      "anomalias": []
+    },
+    {
+      "id": "vientos-23",
+      "organico": "vientos",
+      "n": 23,
+      "titulo": "Quinteto",
+      "autor": "Cecilia Fiorentino",
+      "autor_apellido": "Fiorentino",
+      "autor_nombre": "Cecilia",
+      "autor_tag": "Fiorentino, C.",
+      "duracion_texto": "sin dato",
+      "duracion_segundos": null,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": null,
+      "instituciones": [
+        "FAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/drive/folders/1BCwTdlqo8G3Clrbb_3t9w1NqchCi69T8",
+      "tipo": "carpeta",
+      "driveId": "1BCwTdlqo8G3Clrbb_3t9w1NqchCi69T8",
+      "anomalias": [
+        "duracion_sin_dato"
+      ]
+    },
+    {
+      "id": "vientos-24",
+      "organico": "vientos",
+      "n": 24,
+      "titulo": "Cosmopolita",
+      "autor": "Nora Bologna",
+      "autor_apellido": "Bologna",
+      "autor_nombre": "Nora",
+      "autor_tag": "Bologna, N.",
+      "duracion_texto": "4'20''",
+      "duracion_segundos": 260,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "FAC"
+      ],
+      "observaciones": "Cuarteto de maderas (fl, ob, cl, fg)",
+      "link": "https://drive.google.com/drive/folders/11V8l64JwJwgB75Bqv9J3D4ZWrV8x89Wg",
+      "tipo": "carpeta",
+      "driveId": "11V8l64JwJwgB75Bqv9J3D4ZWrV8x89Wg",
+      "anomalias": [
+        "formacion_distinta_al_organico"
+      ]
+    },
+    {
+      "id": "vientos-25",
+      "organico": "vientos",
+      "n": 25,
+      "titulo": "Quinteto de vientos",
+      "autor": "Tito Oliva",
+      "autor_apellido": "Oliva",
+      "autor_nombre": "Tito",
+      "autor_tag": "Oliva, T.",
+      "duracion_texto": "5'11''",
+      "duracion_segundos": 311,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": "Estaba guardada en la carpeta de metales",
+      "link": "https://drive.google.com/drive/folders/1IosukEL8Ya5sG-yFa_tmNYbj6-9dmyW-",
+      "tipo": "carpeta",
+      "driveId": "1IosukEL8Ya5sG-yFa_tmNYbj6-9dmyW-",
+      "anomalias": [
+        "revisar_observacion"
+      ]
+    },
+    {
+      "id": "vientos-26",
+      "organico": "vientos",
+      "n": 26,
+      "titulo": "TR3S",
+      "autor": "Julieta Casarin",
+      "autor_apellido": "Casarin",
+      "autor_nombre": "Julieta",
+      "autor_tag": "Casarin, J.",
+      "duracion_texto": "3'30''",
+      "duracion_segundos": 210,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "FAC"
+      ],
+      "observaciones": "Para cuarteto de vientos",
+      "link": "https://drive.google.com/drive/folders/1939p5T-prDeojLZvIeztMBqLSZ2WvDiA",
+      "tipo": "carpeta",
+      "driveId": "1939p5T-prDeojLZvIeztMBqLSZ2WvDiA",
+      "anomalias": [
+        "formacion_distinta_al_organico"
+      ]
+    },
+    {
+      "id": "vientos-27",
+      "organico": "vientos",
+      "n": 27,
+      "titulo": "Suite de danzas para quinteto de vientos",
+      "autor": "Georgina Perazzo",
+      "autor_apellido": "Perazzo",
+      "autor_nombre": "Georgina",
+      "autor_tag": "Perazzo, G.",
+      "duracion_texto": "sin dato",
+      "duracion_segundos": null,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": null,
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": "En la carpeta solo hay parte de flauta y audio",
+      "link": "https://drive.google.com/drive/folders/1gLTSHTXL8M1Heh-tBNecGR_ii1R8pZ_E",
+      "tipo": "carpeta",
+      "driveId": "1gLTSHTXL8M1Heh-tBNecGR_ii1R8pZ_E",
+      "anomalias": [
+        "duracion_sin_dato",
+        "revisar_observacion"
+      ]
+    },
+    {
+      "id": "percusion-01",
+      "organico": "percusion",
+      "n": 1,
+      "titulo": "Tierra",
+      "autor": "Julieta Casarin",
+      "autor_apellido": "Casarin",
+      "autor_nombre": "Julieta",
+      "autor_tag": "Casarin, J.",
+      "duracion_texto": "7'",
+      "duracion_segundos": 420,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "FAC"
+      ],
+      "observaciones": "Vibráfono y piano",
+      "link": "https://drive.google.com/drive/folders/1JNgn7rDVgJ3_enMeXC3PUV6FEQvDwulM",
+      "tipo": "carpeta",
+      "driveId": "1JNgn7rDVgJ3_enMeXC3PUV6FEQvDwulM",
+      "anomalias": []
+    },
+    {
+      "id": "percusion-02",
+      "organico": "percusion",
+      "n": 2,
+      "titulo": "Aires de arrabal",
+      "autor": "Marisol Gentile",
+      "autor_apellido": "Gentile",
+      "autor_nombre": "Marisol",
+      "autor_tag": "Gentile, M.",
+      "duracion_texto": "11'",
+      "duracion_segundos": 660,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "FAC",
+        "AAC"
+      ],
+      "observaciones": "El archivo dice «puede adaptarse para vibráfono y marimba»",
+      "link": "https://drive.google.com/file/d/1kcBcyXAQkQ3YFE3XXNBybYvaV_yz10Fw/view",
+      "tipo": "archivo",
+      "driveId": "1kcBcyXAQkQ3YFE3XXNBybYvaV_yz10Fw",
+      "anomalias": [
+        "revisar_observacion"
+      ]
+    },
+    {
+      "id": "percusion-03",
+      "organico": "percusion",
+      "n": 3,
+      "titulo": "Astitor",
+      "autor": "Fernando Lerman",
+      "autor_apellido": "Lerman",
+      "autor_nombre": "Fernando",
+      "autor_tag": "Lerman, F.",
+      "duracion_texto": "sin dato",
+      "duracion_segundos": null,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": null,
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": "Versión para marimba y vibráfono",
+      "link": "https://drive.google.com/drive/folders/1-aaMgyOWWbsG86Zr7u-dzzfNYMn_DSSO",
+      "tipo": "carpeta",
+      "driveId": "1-aaMgyOWWbsG86Zr7u-dzzfNYMn_DSSO",
+      "anomalias": [
+        "duracion_sin_dato"
+      ]
+    },
+    {
+      "id": "percusion-04",
+      "organico": "percusion",
+      "n": 4,
+      "titulo": "Por ser olvido",
+      "autor": "Esteban D'Antona",
+      "autor_apellido": "D'Antona",
+      "autor_nombre": "Esteban",
+      "autor_tag": "D'Antona, E.",
+      "duracion_texto": "3'",
+      "duracion_segundos": 180,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": "Vibráfono y bombo",
+      "link": "https://drive.google.com/drive/folders/1kpmkppvJLZ8aWVVFpZEMgRm7XxjDqD-D",
+      "tipo": "carpeta",
+      "driveId": "1kpmkppvJLZ8aWVVFpZEMgRm7XxjDqD-D",
+      "anomalias": []
+    },
+    {
+      "id": "percusion-05",
+      "organico": "percusion",
+      "n": 5,
+      "titulo": "Tango barroco",
+      "autor": "Saúl Cosentino",
+      "autor_apellido": "Cosentino",
+      "autor_nombre": "Saúl",
+      "autor_tag": "Cosentino, S.",
+      "duracion_texto": "3'15''",
+      "duracion_segundos": 195,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": "Marimba y vibráfono",
+      "link": "https://drive.google.com/file/d/1p0mEx4CPv_nfSJAjX1P8DgCCEcvJyyH2/view",
+      "tipo": "archivo",
+      "driveId": "1p0mEx4CPv_nfSJAjX1P8DgCCEcvJyyH2",
+      "anomalias": []
+    },
+    {
+      "id": "percusion-06",
+      "organico": "percusion",
+      "n": 6,
+      "titulo": "La depre",
+      "autor": "Saúl Cosentino",
+      "autor_apellido": "Cosentino",
+      "autor_nombre": "Saúl",
+      "autor_tag": "Cosentino, S.",
+      "duracion_texto": "5'08''",
+      "duracion_segundos": 308,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": "Marimba y vibráfono",
+      "link": "https://drive.google.com/file/d/1jTgNMPII0dzpW6U-balKQ_xXeWoEpK0H/view",
+      "tipo": "archivo",
+      "driveId": "1jTgNMPII0dzpW6U-balKQ_xXeWoEpK0H",
+      "anomalias": []
+    },
+    {
+      "id": "percusion-07",
+      "organico": "percusion",
+      "n": 7,
+      "titulo": "El hornero compadrito",
+      "autor": "Fabián Pérez Tedesco",
+      "autor_apellido": "Pérez Tedesco",
+      "autor_nombre": "Fabián",
+      "autor_tag": "Pérez Tedesco, F.",
+      "duracion_texto": "8'30'' a 9'",
+      "duracion_segundos": 540,
+      "duracion_min_segundos": 510,
+      "duracion_aproximada": true,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": "Dúo de percusión",
+      "link": "https://drive.google.com/file/d/1dETz3SBHtNcJIAuSVTVC60IffjIzIaxR/view",
+      "tipo": "archivo",
+      "driveId": "1dETz3SBHtNcJIAuSVTVC60IffjIzIaxR",
+      "anomalias": [
+        "duracion_aproximada",
+        "formacion_distinta_al_organico"
+      ]
+    },
+    {
+      "id": "percusion-08",
+      "organico": "percusion",
+      "n": 8,
+      "titulo": "Duello",
+      "autor": "Fabián Pérez Tedesco",
+      "autor_apellido": "Pérez Tedesco",
+      "autor_nombre": "Fabián",
+      "autor_tag": "Pérez Tedesco, F.",
+      "duracion_texto": "6' ca.",
+      "duracion_segundos": 360,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": true,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": "Dúo de percusión",
+      "link": "https://drive.google.com/file/d/1oc2VHvRU4jAQyX9pGrn10e3QY0YCYYa9/view",
+      "tipo": "archivo",
+      "driveId": "1oc2VHvRU4jAQyX9pGrn10e3QY0YCYYa9",
+      "anomalias": [
+        "duracion_aproximada",
+        "formacion_distinta_al_organico"
+      ]
+    },
+    {
+      "id": "percusion-09",
+      "organico": "percusion",
+      "n": 9,
+      "titulo": "Cuatro miniaturas para percusiones",
+      "autor": "Adriana Isabel Figueroa Mañas",
+      "autor_apellido": "Figueroa Mañas",
+      "autor_nombre": "Adriana Isabel",
+      "autor_tag": "Figueroa Mañas, A.I.",
+      "duracion_texto": "5'30''",
+      "duracion_segundos": 330,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/file/d/1F6SWa6DSglawTLVKeRqQybbq14ZFbhd6/view",
+      "tipo": "archivo",
+      "driveId": "1F6SWa6DSglawTLVKeRqQybbq14ZFbhd6",
+      "anomalias": []
+    },
+    {
+      "id": "percusion-10",
+      "organico": "percusion",
+      "n": 10,
+      "titulo": "Dos impresiones para vibráfono y xilofón",
+      "autor": "Adriana Isabel Figueroa Mañas",
+      "autor_apellido": "Figueroa Mañas",
+      "autor_nombre": "Adriana Isabel",
+      "autor_tag": "Figueroa Mañas, A.I.",
+      "duracion_texto": "7'20''",
+      "duracion_segundos": 440,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": "pdf",
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": null,
+      "link": "https://drive.google.com/file/d/13tTg38qIBVcwI6Wtkul2Jv6w3ainoCUM/view",
+      "tipo": "archivo",
+      "driveId": "13tTg38qIBVcwI6Wtkul2Jv6w3ainoCUM",
+      "anomalias": []
+    },
+    {
+      "id": "percusion-11",
+      "organico": "percusion",
+      "n": 11,
+      "titulo": "Artistn",
+      "autor": "Leandro A. Martin",
+      "autor_apellido": "Martin",
+      "autor_nombre": "Leandro A.",
+      "autor_tag": "Martin, L.A.",
+      "duracion_texto": "sin dato",
+      "duracion_segundos": null,
+      "duracion_min_segundos": null,
+      "duracion_aproximada": false,
+      "duracion_fuente": null,
+      "instituciones": [
+        "AAC"
+      ],
+      "observaciones": "Una marimba, dos intérpretes",
+      "link": "https://drive.google.com/drive/folders/1T_LAIbVXDS1Xhl8sWvryA16moRUVjwao",
+      "tipo": "carpeta",
+      "driveId": "1T_LAIbVXDS1Xhl8sWvryA16moRUVjwao",
+      "anomalias": [
+        "duracion_sin_dato",
+        "revisar_observacion"
+      ]
+    }
+  ]
+}

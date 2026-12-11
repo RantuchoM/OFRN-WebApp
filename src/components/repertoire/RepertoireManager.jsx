@@ -79,6 +79,7 @@ import { stampRosterActor } from "../../utils/giraUtils";
 import { filterAndRankMultiTokenSearch } from "../../utils/sanitize";
 import WorkForm, { WysiwygEditor } from "../../views/Repertoire/WorkForm";
 import RepertoireWorkPickerModal from "./RepertoireWorkPickerModal";
+import AudioLinksButton from "./AudioLinksButton";
 import ObraEnProgramasChip from "./ObraEnProgramasChip";
 import WorkProgramHistoryModal from "./WorkProgramHistoryModal";
 import { fetchObraProgramPresence } from "../../services/obraProgramHistoryService";
@@ -1808,6 +1809,10 @@ export default function RepertoireManager({
   readOnly = undefined,
   onSyncArco,
   onUpdate,
+  /** Opcional: se llama con los bloques tras editar un campo de una obra (duración, notas…), sin refetch. */
+  onDetailChange,
+  /** false = la fila con el nombre del bloque NO queda pegada arriba al scrollear (p. ej. si el padre ya tiene un header sticky que la taparía). */
+  stickyBlockTitle = true,
   onPlayWork,
   onPlayBlock,
   roster = null,
@@ -2364,17 +2369,28 @@ export default function RepertoireManager({
     setEditingBlock({ id: rep.id, nombre: rep.nombre });
   };
   const saveBlockName = async () => {
-    if (!editingBlock.nombre.trim()) return;
-    setRepertorios(
-      repertorios.map((r) =>
-        r.id === editingBlock.id ? { ...r, nombre: editingBlock.nombre } : r,
-      ),
-    );
-    await supabase
-      .from("programas_repertorios")
-      .update({ nombre: editingBlock.nombre })
-      .eq("id", editingBlock.id);
+    if (editingBlock.id == null) return; // ya guardado (Enter + blur no deben guardar dos veces)
+    const nombre = editingBlock.nombre.trim();
+    const blockId = editingBlock.id;
+    if (!nombre) {
+      setEditingBlock({ id: null, nombre: "" });
+      return;
+    }
     setEditingBlock({ id: null, nombre: "" });
+    const actual = repertorios.find((r) => r.id === blockId);
+    if (actual && actual.nombre === nombre) return;
+    setRepertorios(
+      repertorios.map((r) => (r.id === blockId ? { ...r, nombre } : r)),
+    );
+    const { error } = await supabase
+      .from("programas_repertorios")
+      .update({ nombre })
+      .eq("id", blockId);
+    if (error) {
+      console.error("Error al renombrar el bloque de repertorio:", error);
+      alert("No se pudo guardar el nombre del bloque.");
+      fetchFullRepertoire();
+    }
   };
 
   const handleBlockGruposChange = async (rep, grupoIds) => {
@@ -2486,6 +2502,10 @@ export default function RepertoireManager({
 
     if (error) {
       console.error("Error añadiendo obra al bloque:", error);
+      // Reglas del servidor (p. ej. máximo 2 ensambles por obra del Ciclo de Cámara II).
+      if (/Ciclo de Cámara|ya fue elegida/i.test(error.message || "")) {
+        alert(error.message);
+      }
     }
     const inserted = insertedRows?.[0] || null;
 
@@ -2816,14 +2836,15 @@ export default function RepertoireManager({
 
   const updateWorkDetail = async (itemId, field, value) => {
     if (!isEditor) return;
-    setRepertorios(
-      repertorios.map((r) => ({
-        ...r,
-        repertorio_obras: r.repertorio_obras.map((o) =>
-          o.id === itemId ? { ...o, [field]: value } : o,
-        ),
-      })),
-    );
+    const nextRepertorios = repertorios.map((r) => ({
+      ...r,
+      repertorio_obras: r.repertorio_obras.map((o) =>
+        o.id === itemId ? { ...o, [field]: value } : o,
+      ),
+    }));
+    setRepertorios(nextRepertorios);
+    // Avisa al contenedor (p. ej. total de minutos del Ciclo de Cámara) sin esperar un refetch.
+    onDetailChange?.(nextRepertorios);
     await supabase
       .from("repertorio_obras")
       .update({ [field]: value })
@@ -3187,7 +3208,7 @@ export default function RepertoireManager({
         }`}
       >
         <td className="px-0 py-0.5 text-center align-middle">
-          {isEditor && !isCompact && (
+          {isEditor && (
             <div className="flex flex-col items-center justify-center">
               <button
                 type="button"
@@ -3415,7 +3436,9 @@ export default function RepertoireManager({
             } overflow-visible ${activeDragId ? "z-10" : ""}`}
           >
             {/* --- TÍTULO STICKY (solo esta fila; el resto del header scrollea) --- */}
-            <div className="sticky top-0 z-10 flex items-center gap-2 min-w-0 px-2 py-1.5 bg-fixed-indigo-50/95 backdrop-blur-sm border-b border-slate-200">
+            <div
+              className={`${stickyBlockTitle ? "sticky top-0 z-10" : ""} flex items-center gap-2 min-w-0 px-2 py-1.5 bg-fixed-indigo-50/95 backdrop-blur-sm border-b border-slate-200`}
+            >
                 <IconMusic size={14} className="text-fixed-indigo-600 shrink-0" />
                 {editingBlock.id === rep.id ? (
                   <input
@@ -3439,12 +3462,17 @@ export default function RepertoireManager({
                     <span
                       className="font-bold text-slate-800 text-xs uppercase flex items-center gap-2 group cursor-pointer min-w-0 flex-1 overflow-hidden md:flex-initial"
                       onClick={() => isEditor && startEditBlock(rep)}
+                      title={isEditor ? "Clic para renombrar el bloque" : undefined}
                     >
                       <span className="truncate">{rep.nombre}</span>
                       {isEditor && (
                         <IconEdit
                           size={12}
-                          className="opacity-0 group-hover:opacity-100 text-slate-400 shrink-0"
+                          className={`text-slate-400 shrink-0 ${
+                            isCompact
+                              ? "opacity-70"
+                              : "opacity-0 group-hover:opacity-100"
+                          }`}
                         />
                       )}
                     </span>
@@ -3985,14 +4013,12 @@ export default function RepertoireManager({
                               </a>
                             )}
                             {item.obras.link_youtube && (
-                              <a
-                                href={item.obras.link_youtube}
-                                target="_blank"
-                                rel="noreferrer"
+                              <AudioLinksButton
+                                links={item.obras.link_youtube}
                                 className="text-red-600 flex items-center gap-1 text-[10px] font-medium"
                               >
                                 <IconYoutube size={12} /> Video
-                              </a>
+                              </AudioLinksButton>
                             )}
                             {onPlayWork && workHasPlayableAudio(item.obras) && (
                               <button
@@ -4125,7 +4151,7 @@ export default function RepertoireManager({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {isEditor && !isCompact && activeDragId && (
+                  {isEditor && activeDragId && (
                     <BlockDropZoneRow
                       zoneId={BLOCK_ZONE_START(rep.id)}
                       colSpan={isDefinitionMode ? 12 : 11}
@@ -4565,15 +4591,14 @@ export default function RepertoireManager({
                                 </a>
                               ) : null}
                               {item.obras.link_youtube ? (
-                                <a
-                                  href={item.obras.link_youtube}
-                                  target="_blank"
-                                  rel="noreferrer"
+                                <AudioLinksButton
+                                  links={item.obras.link_youtube}
                                   className="flex shrink-0 items-center justify-center rounded p-0.5 text-red-600 hover:bg-red-50"
                                   title="YouTube"
+                                  ariaLabel="Abrir audio / video"
                                 >
                                   <IconYoutube size={13} />
-                                </a>
+                                </AudioLinksButton>
                               ) : null}
                               {onPlayWork && workHasPlayableAudio(item.obras) ? (
                                 <button
@@ -4651,7 +4676,7 @@ export default function RepertoireManager({
                     </SortableRepertorioRow>
                     )
                   )}
-                  {isEditor && !isCompact && activeDragId && visibleObras.length > 0 && (
+                  {isEditor && activeDragId && visibleObras.length > 0 && (
                     <BlockDropZoneRow
                       zoneId={BLOCK_ZONE_END(rep.id)}
                       colSpan={isDefinitionMode ? 12 : 11}

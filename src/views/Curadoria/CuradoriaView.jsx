@@ -4,6 +4,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { RepertoireCyclesTab } from "../Ensembles/EnsembleCoordinatorView";
 import { IconMusic, IconAlertTriangle } from "../../components/ui/Icons";
 import { useSearchParams } from "react-router-dom";
+import CicloNmaGlobalMatrix from "../../components/repertoire/CicloNmaGlobalMatrix";
+import CicloCamaraNmaPanel from "../Ensembles/CicloCamaraNmaPanel";
+
+const CURADORIA_SECCIONES = [
+  { id: "repertorio", label: "Programación de repertorio" },
+  { id: "ciclo_matriz", label: "Ciclo Cámara II · Matriz" },
+  { id: "ciclo_seleccion", label: "Ciclo Cámara II · Selección por ensamble" },
+];
 
 export default function CuradoriaView({ supabase }) {
   const { isAdmin, isCurador } = useAuth();
@@ -17,6 +25,7 @@ export default function CuradoriaView({ supabase }) {
     () => new Date().getFullYear(),
   );
   const [adminFilterIds, setAdminFilterIds] = useState([]);
+  const [seccion, setSeccion] = useState("repertorio");
 
   const adminOptions = useMemo(
     () => ensembles.map((e) => ({ id: e.id, label: e.ensamble })),
@@ -120,21 +129,46 @@ export default function CuradoriaView({ supabase }) {
         </div>
       </div>
 
+      <div className="flex gap-1 overflow-x-auto border-b border-slate-200 no-scrollbar">
+        {CURADORIA_SECCIONES.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            onClick={() => setSeccion(s.id)}
+            className={`shrink-0 border-b-2 px-3 py-2 text-xs font-bold transition-colors ${
+              seccion === s.id
+                ? "border-fixed-indigo-600 text-fixed-indigo-600"
+                : "border-transparent text-slate-500 hover:text-slate-700"
+            }`}
+          >
+            {s.label}
+          </button>
+        ))}
+      </div>
+
       <div className="flex-1 min-h-0 bg-white rounded-xl border border-slate-200 shadow-sm overflow-auto">
-        <RepertoireCyclesTab
-          supabase={supabase}
-          activeEnsembles={activeEnsembles}
-          programasOptions={programasOptions}
-          repertoireYear={repertoireYear}
-          setRepertoireYear={setRepertoireYear}
-          queryClient={queryClient}
-          onCreateProgramFromProposal={null}
-          onEditProgram={handleEditProgram}
-          isGlobalEditor={true}
-          adminOptions={adminOptions}
-          adminFilterIds={adminFilterIds}
-          onChangeAdminFilterIds={setAdminFilterIds}
-        />
+        {seccion === "repertorio" && (
+          <RepertoireCyclesTab
+            supabase={supabase}
+            activeEnsembles={activeEnsembles}
+            programasOptions={programasOptions}
+            repertoireYear={repertoireYear}
+            setRepertoireYear={setRepertoireYear}
+            queryClient={queryClient}
+            onCreateProgramFromProposal={null}
+            onEditProgram={handleEditProgram}
+            isGlobalEditor={true}
+            adminOptions={adminOptions}
+            adminFilterIds={adminFilterIds}
+            onChangeAdminFilterIds={setAdminFilterIds}
+          />
+        )}
+        {seccion === "ciclo_matriz" && (
+          <CicloNmaGlobalMatrix supabase={supabase} ensembles={ensembles} />
+        )}
+        {seccion === "ciclo_seleccion" && (
+          <CicloCamaraNmaPanel supabase={supabase} ensembles={ensembles} mostrarNotas />
+        )}
       </div>
     </div>
   );

@@ -61,6 +61,8 @@ import {
 import { formatProgramaVigenteLine } from "../../utils/repertoireProgramaFormat";
 import LegacyTag from "../../components/repertoire/LegacyTag";
 import ObraEnProgramasChip from "../../components/repertoire/ObraEnProgramasChip";
+import CicloNmaChip from "../../components/repertoire/CicloNmaChip";
+import { useCicloNmaObraMap } from "../../hooks/useCicloNmaObraMap";
 import {
   fetchObraProgramPresence,
   obraHasProgramHistory,
@@ -1174,6 +1176,13 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
       });
   }, [paginatedWorks, supabase]);
 
+  // Chip «Ciclo NMA»: una consulta en lote para las obras visibles (sin N+1).
+  const paginatedWorkIds = useMemo(
+    () => paginatedWorks.map((w) => w.id),
+    [paginatedWorks],
+  );
+  const cicloNmaByObra = useCicloNmaObraMap(supabase, paginatedWorkIds);
+
   const getGridTemplate = () => {
     let cols = canEdit ? "36px " : "";
     if (visibleColumns.compositor) cols += "minmax(150px, 1.2fr) ";
@@ -1909,6 +1918,11 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
                               size="xs"
                               className="mt-0.5"
                             />
+                            <CicloNmaChip
+                              entry={cicloNmaByObra.get(Number(work.id))}
+                              size="xs"
+                              className="mt-0.5"
+                            />
                           </div>
                         )
                       )}
@@ -2496,6 +2510,10 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
                                 size="xs"
                               />
                             )}
+                            <CicloNmaChip
+                              entry={cicloNmaByObra.get(Number(work.id))}
+                              size="xs"
+                            />
                           </div>
 
                           {work.tags_objects?.length > 0 && (

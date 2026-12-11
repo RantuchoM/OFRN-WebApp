@@ -45,6 +45,7 @@ import {
   IconDownload,
 } from "../../components/ui/Icons";
 import EnsayosPorProgramaReportModal from "./EnsayosPorProgramaReportModal";
+import CicloCamaraNmaPanel from "./CicloCamaraNmaPanel";
 import InformeEnsambleCoordinacion from "./InformeEnsambleCoordinacion";
 import ManualTrigger from "../../components/manual/ManualTrigger";
 import GiraForm from "../Giras/GiraForm";
@@ -4029,6 +4030,13 @@ export default function EnsembleCoordinatorView({ supabase }) {
             <span className="md:hidden">Repertorio</span>
             <span className="hidden md:inline">Programación de Repertorio</span>
           </button>
+          <button
+            onClick={() => setActiveTab("ciclo_camara_nma")}
+            className={`shrink-0 px-2.5 md:px-4 py-1.5 md:py-2 text-[11px] md:text-xs font-bold border-b-2 transition-colors flex items-center gap-1 md:gap-2 ${activeTab === "ciclo_camara_nma" ? "border-fixed-indigo-600 text-fixed-indigo-600" : "border-transparent text-slate-500"}`}
+          >
+            <IconMusic size={14} />
+            Ciclo Cámara II
+          </button>
         </div>
 
         {(activeTab === "ensayos" || activeTab === "calendario") && (
@@ -4433,6 +4441,13 @@ export default function EnsembleCoordinatorView({ supabase }) {
                   ]);
                   setIsGiraModalOpen(true);
                 }}
+              />
+            )}
+            {activeTab === "ciclo_camara_nma" && (
+              <CicloCamaraNmaPanel
+                supabase={supabase}
+                ensembles={myEnsembles}
+                defaultEnsembleId={activeEnsembles[0]?.id ?? null}
               />
             )}
           </div>

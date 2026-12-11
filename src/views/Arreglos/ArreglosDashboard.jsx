@@ -22,6 +22,7 @@ import {
 import { useAuth } from "../../context/AuthContext";
 import { supabase } from "../../services/supabase";
 import { matchesMultiTokenSearch } from "../../utils/sanitize";
+import { fetchAllComposers } from "../../utils/fetchAllComposers";
 import SearchableSelect from "../../components/ui/SearchableSelect";
 import DateInput from "../../components/ui/DateInput";
 import ConfirmModal from "../../components/ui/ConfirmModal";
@@ -856,10 +857,7 @@ export default function ArreglosDashboard({ supabase: supabaseClient, onViewInRe
     if (!canQuickAdd) return;
     const fetchComposers = async () => {
       try {
-        const { data, error } = await sb
-          .from("compositores")
-          .select("id, apellido, nombre")
-          .order("apellido");
+        const { data, error } = await fetchAllComposers(sb);
         if (error) throw error;
         setCompositoresOptions(
           (data || []).map((c) => ({

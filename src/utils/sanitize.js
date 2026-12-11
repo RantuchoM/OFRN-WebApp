@@ -241,6 +241,38 @@ export function matchesMultiTokenSearch(haystackParts, query) {
 }
 
 /**
+ * Texto de búsqueda normalizado (precomputable una vez por fila).
+ * Equivale al haystack unido que usa `scoreMultiTokenSearch`.
+ * @param {Array<string|null|undefined>} haystackParts
+ * @returns {string}
+ */
+export function buildSearchHaystack(haystackParts) {
+  const parts = (haystackParts || []).filter(
+    (part) => part != null && part !== "",
+  );
+  if (!parts.length) return "";
+  return normalizeForSearch(parts.join(" "));
+}
+
+/**
+ * Versión rápida de `matchesMultiTokenSearch` para listas grandes:
+ * todos los tokens (ya normalizados con `splitSearchTokens`) deben ser
+ * substring del haystack precomputado con `buildSearchHaystack`.
+ * Mismo resultado booleano que `matchesMultiTokenSearch` (sin ranking).
+ * @param {string} normalizedHaystack
+ * @param {string[]} tokens
+ * @returns {boolean}
+ */
+export function matchesSearchTokens(normalizedHaystack, tokens) {
+  if (!tokens || !tokens.length) return true;
+  if (!normalizedHaystack) return false;
+  for (const token of tokens) {
+    if (!normalizedHaystack.includes(token)) return false;
+  }
+  return true;
+}
+
+/**
  * Encadena filtros PostgREST: cada token debe aparecer en alguno de los campos
  * (`AND` de `OR`s). Case-insensitive vía `ilike`; los acentos en DB siguen
  * dependiendo de Postgres (el cliente aplica `matchesMultiTokenSearch` encima).

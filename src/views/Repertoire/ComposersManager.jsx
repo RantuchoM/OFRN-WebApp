@@ -6,6 +6,7 @@ import {
 } from '../../components/ui/Icons';
 import DateInput from '../../components/ui/DateInput';
 import { matchesMultiTokenSearch } from '../../utils/sanitize';
+import { fetchAllComposers } from '../../utils/fetchAllComposers';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 
 // --- 1. SUB-COMPONENTE: SELECTOR CON BÚSQUEDA ---
@@ -397,7 +398,7 @@ export default function ComposersManager({ supabase, onClose, initialSelectedId 
 
     const fetchComposers = async () => {
         setLoading(true);
-        const { data } = await supabase.from('compositores').select('*, paises(nombre)').order('apellido');
+        const { data } = await fetchAllComposers(supabase, '*, paises(nombre)');
         if (data) setComposers(data);
         setLoading(false);
     };
