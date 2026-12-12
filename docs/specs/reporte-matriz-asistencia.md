@@ -88,6 +88,15 @@ No se requieren tablas nuevas; se sugiere una vista para optimizar la carga de l
 | Panel lateral: chevron `IconChevronDown` (rotación), contador seleccionados por ensamble, filas con hover | Completado |
 | Toggle Ensambles / Cameratas / Regiones en panel lateral (`convocatoriaEnsambleViews.js`) | Completado |
 | Fetch ensambles con `id_localidad` y join `localidades` / `regiones` en matriz | Completado |
+| Vista móvil usable (scroll de página, filtros colapsables, matriz con altura mínima) | Completado |
+
+## Responsive / móvil
+
+- El contenedor raíz hace **scroll vertical en `< lg`** (`overflow-y-auto`) y en desktop vuelve a `overflow-hidden` con layout `lg:flex-row`, igual que Prestaciones.
+- El árbol de ensambles arranca **cerrado en móvil** (`filtersOpen = false`) con botón **Mostrar / Ocultar**; en `lg+` siempre visible. Tipos de programa: chips compactos en móvil, checkboxes en desktop.
+- La matriz en móvil es `shrink-0` con scroll de página (como Prestaciones); en `lg+` vuelve a `flex-1` con altura del panel. Scroll interno `max-h-[68vh]` + `touch-pan-x`.
+- Columna sticky de integrante más angosta en móvil (`min-w-[7rem]` / `max-w-[42vw]`, truncate) para dejar ver columnas de programa.
+- Leyenda y labels se acortan en viewport chico; targets táctiles `min-h-9` en controles frecuentes.
 
 **Clasificación de ensambles (convocatorias):** reutiliza `isCfEnsambleLabel` y `isProduccionParticipanteLabel` (`participantesSort.js`); Jazz Band por nombre normalizado (`jazz band`). Utilidad: `src/utils/convocatoriaEnsambleViews.js`.
 

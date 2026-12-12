@@ -445,6 +445,8 @@ export default function AsistenciaMatrixReport({ supabase }) {
 
   const [rosterByGiraId, setRosterByGiraId] = useState({});
   const [rosterLoading, setRosterLoading] = useState(false);
+  /** En móvil el árbol de ensambles arranca cerrado para dejar altura a la matriz. */
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const ensambleCheckboxRefs = useRef({});
   const regionCheckboxRefs = useRef({});
@@ -1051,7 +1053,7 @@ export default function AsistenciaMatrixReport({ supabase }) {
 
   if (loading) {
     return (
-      <div className="flex h-full items-center justify-center text-slate-500 dark:text-slate-400">
+      <div className="flex min-h-0 flex-1 items-center justify-center p-8 text-slate-500 dark:text-slate-400">
         Cargando matriz de asistencia…
       </div>
     );
@@ -1059,19 +1061,22 @@ export default function AsistenciaMatrixReport({ supabase }) {
 
   if (loadError) {
     return (
-      <div className="p-8 text-center text-red-600 dark:text-red-400">
+      <div className="flex min-h-0 flex-1 items-center justify-center p-8 text-center text-red-600 dark:text-red-400">
         {loadError}
       </div>
     );
   }
 
+  const selectedCountLabel = selectedIntegranteIds.size;
+
   return (
-    <div className="flex h-full min-h-0 flex-col bg-slate-50 dark:bg-slate-950">
-      <header className="shrink-0 border-b border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
-        <h1 className="text-lg font-bold text-slate-800 dark:text-slate-100">
-          Matriz de asistencia (músicos vs. programas)
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-y-contain bg-slate-50 pb-8 [-webkit-overflow-scrolling:touch] dark:bg-slate-950 lg:overflow-hidden lg:pb-0">
+      <header className="shrink-0 border-b border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900 sm:px-4 sm:py-3">
+        <h1 className="text-base font-bold text-slate-800 dark:text-slate-100 sm:text-lg">
+          Matriz de asistencia
+          <span className="hidden sm:inline"> (músicos vs. programas)</span>
         </h1>
-        <p className="text-xs text-slate-500 dark:text-slate-400">
+        <p className="mt-0.5 hidden text-xs text-slate-500 dark:text-slate-400 sm:block">
           Participación por programa según nómina resuelta.{" "}
           <span className="font-semibold text-slate-600 dark:text-slate-300">X</span>{" "}
           convocado ·{" "}
@@ -1080,35 +1085,64 @@ export default function AsistenciaMatrixReport({ supabase }) {
           <span className="font-semibold text-slate-400">*</span> participó antes del
           alta (no suma en totales).
         </p>
+        <p className="mt-0.5 text-[10px] leading-snug text-slate-500 dark:text-slate-400 sm:hidden">
+          <span className="font-semibold text-slate-600 dark:text-slate-300">X</span>{" "}
+          ·{" "}
+          <span className="font-semibold text-sky-500">R</span> ·{" "}
+          <span className="font-semibold text-amber-500">L</span> ·{" "}
+          <span className="font-semibold text-red-600">C</span> ·{" "}
+          <span className="font-semibold text-slate-400">*</span>
+          <span className="text-slate-400"> · deslizá la matriz</span>
+        </p>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-3 lg:flex-row">
-        <aside className="flex w-full shrink-0 flex-col gap-4 overflow-auto rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:max-w-sm">
-          <div>
-            <h2 className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-              Tipo de programa
-            </h2>
-            <div className="flex flex-col gap-0.5 rounded-lg border border-slate-100 bg-slate-50/60 p-1 dark:border-slate-800 dark:bg-slate-800/40">
-              {TIPOS_PROGRAMA_ASISTENCIA_MATRIZ.map((tipo) => (
-                <label
-                  key={tipo}
-                  className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm text-slate-700 transition-colors hover:bg-white dark:text-slate-300 dark:hover:bg-slate-800"
-                >
-                  <input
-                    type="checkbox"
-                    checked={selectedTypes.has(tipo)}
-                    onChange={() => toggleType(tipo)}
-                    className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                  />
-                  <span className="leading-tight">{tipo}</span>
-                </label>
-              ))}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 p-2 sm:p-3 lg:flex-row lg:overflow-hidden">
+        <aside className="flex w-full shrink-0 flex-col rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:max-w-sm lg:min-h-0 lg:self-stretch lg:overflow-hidden">
+          <div className="shrink-0 space-y-3 border-b border-slate-100 p-3 dark:border-slate-800">
+            <div>
+              <h2 className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                Tipo de programa
+              </h2>
+              <div className="flex flex-wrap gap-1 lg:hidden">
+                {TIPOS_PROGRAMA_ASISTENCIA_MATRIZ.map((tipo) => {
+                  const on = selectedTypes.has(tipo);
+                  return (
+                    <button
+                      key={tipo}
+                      type="button"
+                      onClick={() => toggleType(tipo)}
+                      className={`rounded-full border px-2 py-0.5 text-[11px] font-bold transition-colors ${
+                        on
+                          ? "border-indigo-300 bg-indigo-50 text-indigo-800"
+                          : "border-slate-200 bg-white text-slate-400 hover:border-slate-300"
+                      }`}
+                      aria-pressed={on}
+                    >
+                      {tipo}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="hidden flex-col gap-0.5 rounded-lg border border-slate-100 bg-slate-50/60 p-1 dark:border-slate-800 dark:bg-slate-800/40 lg:flex">
+                {TIPOS_PROGRAMA_ASISTENCIA_MATRIZ.map((tipo) => (
+                  <label
+                    key={tipo}
+                    className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm text-slate-700 transition-colors hover:bg-white dark:text-slate-300 dark:hover:bg-slate-800"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedTypes.has(tipo)}
+                      onChange={() => toggleType(tipo)}
+                      className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                    />
+                    <span className="leading-tight">{tipo}</span>
+                  </label>
+                ))}
+              </div>
             </div>
-          </div>
 
-          <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
             <div
-              className="mb-3 flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800"
+              className="flex rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800"
               role="tablist"
               aria-label="Vista de ensambles"
             >
@@ -1119,7 +1153,7 @@ export default function AsistenciaMatrixReport({ supabase }) {
                   role="tab"
                   aria-selected={ensambleViewMode === mode}
                   onClick={() => setEnsambleViewMode(mode)}
-                  className={`flex-1 rounded-md px-2 py-1 text-[10px] font-bold capitalize transition-all ${
+                  className={`flex-1 rounded-md px-2 py-1.5 text-[10px] font-bold capitalize transition-all sm:py-1 ${
                     ensambleViewMode === mode
                       ? "bg-white text-indigo-600 shadow-sm dark:bg-slate-900 dark:text-indigo-400"
                       : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
@@ -1134,31 +1168,48 @@ export default function AsistenciaMatrixReport({ supabase }) {
               ))}
             </div>
 
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                {CONVOCATORIA_VIEW_SECTION_TITLES[ensambleViewMode]}
-              </h2>
-              <div className="flex gap-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h2 className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                  {CONVOCATORIA_VIEW_SECTION_TITLES[ensambleViewMode]}
+                </h2>
+                <p className="text-[10px] tabular-nums text-slate-500 dark:text-slate-400 lg:hidden">
+                  {selectedCountLabel}{" "}
+                  {selectedCountLabel === 1 ? "seleccionado" : "seleccionados"}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setFiltersOpen((v) => !v)}
+                  className="inline-flex min-h-9 items-center rounded-md px-2 text-[11px] font-bold text-indigo-700 dark:text-indigo-400 lg:hidden"
+                  aria-expanded={filtersOpen}
+                >
+                  {filtersOpen ? "Ocultar" : "Mostrar"}
+                </button>
                 <button
                   type="button"
                   onClick={selectAllIntegrantes}
-                  className="rounded-md px-2 py-0.5 text-[10px] font-semibold text-indigo-600 transition-colors hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/50"
+                  className="min-h-9 rounded-md px-2 text-[11px] font-semibold text-indigo-600 transition-colors hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/50"
                 >
                   Todos
                 </button>
-                <span className="text-slate-200 dark:text-slate-700" aria-hidden>
-                  |
-                </span>
                 <button
                   type="button"
                   onClick={clearAllIntegrantes}
-                  className="rounded-md px-2 py-0.5 text-[10px] font-semibold text-slate-500 transition-colors hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                  className="min-h-9 rounded-md px-2 text-[11px] font-semibold text-slate-500 transition-colors hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
                 >
                   Ninguno
                 </button>
               </div>
             </div>
-            <div className="max-h-[40vh] space-y-1 overflow-y-auto pr-0.5 lg:max-h-none">
+          </div>
+
+          <div
+            className={`max-h-[min(40vh,18rem)] space-y-1 overflow-y-auto p-2 [-webkit-overflow-scrolling:touch] lg:max-h-none lg:min-h-0 lg:flex-1 ${
+              filtersOpen ? "" : "hidden lg:block"
+            }`}
+          >
               {ensambleViewMode === "regiones"
                 ? regionGroups.map((group) => {
                     const regionOpen = openRegions.has(group.key);
@@ -1225,13 +1276,12 @@ export default function AsistenciaMatrixReport({ supabase }) {
                     );
                   })
                 : visibleEnsamblesForView.map((en) => renderEnsambleNode(en))}
-            </div>
           </div>
         </aside>
 
-        <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-          <div className="shrink-0 border-b border-slate-100 dark:border-slate-800">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2">
+        <section className="flex min-h-[20rem] min-w-0 shrink-0 flex-col overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:min-h-0 lg:flex-1 lg:shrink">
+          <div className="shrink-0 border-b border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900 lg:static">
+            <div className="flex flex-col gap-2 px-3 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-2">
               <p className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
                 <span className="font-semibold text-slate-700 dark:text-slate-200">
                   {filteredProgramas.length}
@@ -1257,7 +1307,7 @@ export default function AsistenciaMatrixReport({ supabase }) {
                 ) : null}
               </p>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <label className="flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                <label className="flex min-h-9 cursor-pointer items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
                   <input
                     type="checkbox"
                     checked={groupByEnsambles}
@@ -1267,7 +1317,7 @@ export default function AsistenciaMatrixReport({ supabase }) {
                   Agrupar por ensambles
                 </label>
                 <label
-                  className="flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300"
+                  className="flex min-h-9 cursor-pointer items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300"
                   title="De mayor a menor según la columna Total (X, R, L y C roja). Si también agrupás por ensambles, ordena cada ensamble por la suma de servicios."
                 >
                   <input
@@ -1276,15 +1326,18 @@ export default function AsistenciaMatrixReport({ supabase }) {
                     onChange={(e) => setSortByServicios(e.target.checked)}
                     className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
                   />
-                  Ordenar por servicios realizados
+                  <span className="sm:hidden">Por servicios</span>
+                  <span className="hidden sm:inline">
+                    Ordenar por servicios realizados
+                  </span>
                 </label>
               </div>
-              <div className="ml-auto flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 sm:ml-auto">
                 <button
                   type="button"
                   disabled={exportDisabled}
                   onClick={handleExportPdf}
-                  className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                  className="inline-flex min-h-9 items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                   title="Descargar PDF"
                 >
                   <IconDownload size={14} />
@@ -1294,7 +1347,7 @@ export default function AsistenciaMatrixReport({ supabase }) {
                   type="button"
                   disabled={exportDisabled}
                   onClick={handleExportExcel}
-                  className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                  className="inline-flex min-h-9 items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                   title="Descargar Excel"
                 >
                   <IconDownload size={14} />
@@ -1303,7 +1356,7 @@ export default function AsistenciaMatrixReport({ supabase }) {
               </div>
             </div>
             <div className="flex flex-wrap items-end gap-x-3 gap-y-2 border-t border-slate-100 bg-slate-50/80 px-3 py-2 dark:border-slate-800 dark:bg-slate-950/50">
-              <div className="w-[8.75rem]">
+              <div className="w-[8.75rem] max-w-[calc(50%-0.4rem)] flex-1 sm:max-w-none sm:flex-none">
                 <DateInput
                   label="Desde"
                   value={fechaDesde}
@@ -1311,7 +1364,7 @@ export default function AsistenciaMatrixReport({ supabase }) {
                   showDayName={false}
                 />
               </div>
-              <div className="w-[8.75rem]">
+              <div className="w-[8.75rem] max-w-[calc(50%-0.4rem)] flex-1 sm:max-w-none sm:flex-none">
                 <DateInput
                   label="Hasta"
                   value={fechaHasta}
@@ -1320,7 +1373,7 @@ export default function AsistenciaMatrixReport({ supabase }) {
                 />
               </div>
               <label
-                className="mb-1 flex cursor-pointer items-center gap-1.5 pb-1 text-[11px] font-medium text-slate-600 dark:text-slate-300"
+                className="mb-1 flex min-h-9 cursor-pointer items-center gap-1.5 pb-1 text-[11px] font-medium text-slate-600 dark:text-slate-300"
                 title={`Mostrar programas desde el 01/01/${yearBounds.year}`}
               >
                 <input
@@ -1334,12 +1387,15 @@ export default function AsistenciaMatrixReport({ supabase }) {
               </label>
             </div>
           </div>
-          <div ref={tableScrollRef} className="min-h-0 flex-1 overflow-auto">
+          <div
+            ref={tableScrollRef}
+            className="max-h-[68vh] min-h-[14rem] flex-1 overflow-auto overscroll-contain [-webkit-overflow-scrolling:touch] touch-pan-x lg:max-h-none lg:min-h-0"
+          >
             <table className="min-w-max border-collapse text-sm">
               <thead>
                 <tr>
                   <th
-                    className="sticky left-0 top-0 z-30 min-w-[10rem] border-b border-r border-slate-200 bg-slate-100 px-2 py-2 text-left text-xs font-bold uppercase tracking-wide text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                    className="sticky left-0 top-0 z-30 min-w-[7rem] max-w-[42vw] border-b border-r border-slate-200 bg-slate-100 px-2 py-2 text-left text-xs font-bold uppercase tracking-wide text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 sm:min-w-[10rem] sm:max-w-none"
                     scope="col"
                   >
                     {groupByEnsambles ? "Ensamble" : "Integrante"}
@@ -1403,12 +1459,12 @@ export default function AsistenciaMatrixReport({ supabase }) {
                         >
                           <th
                             scope="row"
-                            className="sticky left-0 z-10 border-r border-slate-200 bg-white px-2 py-1.5 text-left align-top dark:border-slate-700 dark:bg-slate-900"
+                            className="sticky left-0 z-10 max-w-[42vw] border-r border-slate-200 bg-white px-2 py-1.5 text-left align-top dark:border-slate-700 dark:bg-slate-900 sm:max-w-none"
                           >
-                            <div className="font-medium text-slate-800 dark:text-slate-100">
+                            <div className="truncate font-medium text-slate-800 dark:text-slate-100">
                               {ar.label}
                             </div>
-                            <div className="text-[10px] leading-snug text-slate-500 dark:text-slate-400">
+                            <div className="truncate text-[10px] leading-snug text-slate-500 dark:text-slate-400">
                               {ar.visibleMemberIds.length}{" "}
                               {ar.visibleMemberIds.length === 1
                                 ? "músico"
@@ -1517,12 +1573,12 @@ export default function AsistenciaMatrixReport({ supabase }) {
                         >
                           <th
                             scope="row"
-                            className="sticky left-0 z-10 border-r border-slate-200 bg-white px-2 py-1.5 text-left align-top dark:border-slate-700 dark:bg-slate-900"
+                            className="sticky left-0 z-10 max-w-[42vw] border-r border-slate-200 bg-white px-2 py-1.5 text-left align-top dark:border-slate-700 dark:bg-slate-900 sm:max-w-none"
                           >
-                            <div className="font-medium text-slate-800 dark:text-slate-100">
+                            <div className="truncate font-medium text-slate-800 dark:text-slate-100">
                               {`${row.nombre || ""} ${row.apellido || ""}`.trim()}
                             </div>
-                            <div className="text-[10px] leading-snug text-slate-500 dark:text-slate-400">
+                            <div className="truncate text-[10px] leading-snug text-slate-500 dark:text-slate-400">
                               {subLine}
                             </div>
                           </th>
