@@ -166,7 +166,9 @@ export default function ConciertosView({ supabase }) {
   const [observacionesModalRow, setObservacionesModalRow] = useState(null);
   const [headerExpanded, setHeaderExpanded] = useState(false);
   const [sheetMenuOpen, setSheetMenuOpen] = useState(false);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const sheetMenuRef = useRef(null);
+  const exportMenuRef = useRef(null);
   const canSyncSheet = isAdmin || isManagement;
 
   const loadSheetUrl = useCallback(async () => {
@@ -214,6 +216,17 @@ export default function ConciertosView({ supabase }) {
     document.addEventListener("mousedown", onDocClick);
     return () => document.removeEventListener("mousedown", onDocClick);
   }, [sheetMenuOpen]);
+
+  useEffect(() => {
+    if (!exportMenuOpen) return;
+    const onDocClick = (e) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target)) {
+        setExportMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, [exportMenuOpen]);
 
   useEffect(() => {
     if (!supabase || !canSyncSheet) return;
@@ -516,7 +529,10 @@ export default function ConciertosView({ supabase }) {
               <div className="relative" ref={sheetMenuRef}>
                 <button
                   type="button"
-                  onClick={() => setSheetMenuOpen((o) => !o)}
+                  onClick={() => {
+                    setExportMenuOpen(false);
+                    setSheetMenuOpen((o) => !o);
+                  }}
                   className="inline-flex items-center gap-2 rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-xs font-bold text-sky-800 hover:bg-sky-100"
                   disabled={syncingSheet}
                   aria-expanded={sheetMenuOpen}
@@ -553,6 +569,54 @@ export default function ConciertosView({ supabase }) {
                 ) : null}
               </div>
             )}
+            <div className="relative" ref={exportMenuRef}>
+              <button
+                type="button"
+                onClick={() => {
+                  setSheetMenuOpen(false);
+                  setExportMenuOpen((o) => !o);
+                }}
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                disabled={tableRows.length === 0}
+                aria-expanded={exportMenuOpen}
+                aria-haspopup="menu"
+              >
+                <IconDownload size={14} />
+                Exportar
+                <IconChevronDown size={14} />
+              </button>
+              {exportMenuOpen ? (
+                <div
+                  role="menu"
+                  className="absolute right-0 z-[110] mt-1 min-w-[11rem] overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setExportMenuOpen(false);
+                      handleExportExcel();
+                    }}
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
+                  >
+                    <IconFileExcel size={14} />
+                    Exportar Excel
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setExportMenuOpen(false);
+                      handleExportPdf();
+                    }}
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+                  >
+                    <IconDownload size={14} />
+                    Exportar PDF
+                  </button>
+                </div>
+              ) : null}
+            </div>
             <button
               type="button"
               onClick={() => setHeaderExpanded((prev) => !prev)}
@@ -643,24 +707,6 @@ export default function ConciertosView({ supabase }) {
                 disabled={loading}
               >
                 {loading ? "Actualizando..." : "Actualizar"}
-              </button>
-              <button
-                type="button"
-                onClick={handleExportExcel}
-                className="inline-flex items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-100"
-                disabled={tableRows.length === 0}
-              >
-                <IconFileExcel size={14} />
-                Exportar Excel
-              </button>
-              <button
-                type="button"
-                onClick={handleExportPdf}
-                className="inline-flex items-center gap-2 rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100"
-                disabled={tableRows.length === 0}
-              >
-                <IconDownload size={14} />
-                Exportar PDF
               </button>
             </div>
           </>

@@ -30,3 +30,4 @@ Visualizar y exportar la programación de conciertos con filtros dinámicos por 
 - [x] Agregar exportación a Excel y PDF reutilizando `src/utils/excelExporter.js` y `src/utils/agendaPdfExporter.js`.
 - [x] Registrar la vista en Gestión dentro de la navegación de la app (`src/App.jsx` + `src/views/Management/ManagementView.jsx`).
 - [x] Excluir solo-FIMBA y `is_deleted` en `getConciertosFullData` / `getProgramasSinConciertos` (2026-11-25). Audiencia usa la misma consulta.
+- [x] Agrupar Excel/PDF en un menú **Exportar** fuera del panel Filtros (misma barra que Google Sheet / Filtros; 2026-12-14).
