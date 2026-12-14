@@ -1120,6 +1120,11 @@ export default function ParticellaDownloadModal({
     const globalResults = [];
     const consolidatedItems = [];
 
+    const commitResult = (entry) => {
+      globalResults.push(entry);
+      setResults([...globalResults]);
+    };
+
     const deliverObraPdf = async (obraSel, obraTitleClean, bytes) => {
       const blob = new Blob([bytes], { type: "application/pdf" });
       const fileName = buildObraSetFileName(obraSel, obraTitleClean);
@@ -1133,14 +1138,14 @@ export default function ParticellaDownloadModal({
         });
         try {
           saveAs(blob, fileName);
-          globalResults.push({
+          commitResult({
             obraId: obraSel.obraId,
             title: obraTitleClean,
             downloadedLocal: true,
           });
         } catch (e) {
           console.error("Error descargando set local", e);
-          globalResults.push({
+          commitResult({
             obraId: obraSel.obraId,
             title: obraTitleClean,
             error: e.message || "Error al descargar",
@@ -1157,14 +1162,14 @@ export default function ParticellaDownloadModal({
       });
       try {
         const upData = await uploadPdfBlob(blob, fileName);
-        globalResults.push({
+        commitResult({
           obraId: obraSel.obraId,
           title: obraTitleClean,
           link: upData.webViewLink || null,
         });
       } catch (e) {
         console.error("Error subiendo set a Drive", e);
-        globalResults.push({
+        commitResult({
           obraId: obraSel.obraId,
           title: obraTitleClean,
           error: e.message || "Error al subir a Drive",
@@ -1199,7 +1204,7 @@ export default function ParticellaDownloadModal({
               "[DownloadFlow] Fila sin URL, saltando:",
               row.displayName,
             );
-            globalResults.push({
+            commitResult({
               obraId: obraSel.obraId,
               title: obraTitleClean,
               partId: row.partId,
@@ -1228,7 +1233,7 @@ export default function ParticellaDownloadModal({
               },
               e,
             );
-            globalResults.push({
+            commitResult({
               obraId: obraSel.obraId,
               title: `${obraTitleClean} · ${row.displayName}`,
               error: e.message || "Error al preparar el PDF",
@@ -1333,7 +1338,7 @@ export default function ParticellaDownloadModal({
                 label: "Descargando PDF consolidado...",
               });
               saveAs(blob, fileName);
-              globalResults.push({
+              commitResult({
                 obraId: "consolidado",
                 title: "PDF consolidado",
                 downloadedLocal: true,
@@ -1345,7 +1350,7 @@ export default function ParticellaDownloadModal({
                 label: "Subiendo PDF consolidado...",
               });
               const upData = await uploadPdfBlob(blob, fileName);
-              globalResults.push({
+              commitResult({
                 obraId: "consolidado",
                 title: "PDF consolidado",
                 link: upData.webViewLink || null,
@@ -1353,7 +1358,7 @@ export default function ParticellaDownloadModal({
             }
           } catch (e) {
             console.error("Error consolidando PDFs por obra", e);
-            globalResults.push({
+            commitResult({
               obraId: "consolidado",
               title: "PDF consolidado",
               error: e.message || "Error al consolidar",
@@ -1362,7 +1367,7 @@ export default function ParticellaDownloadModal({
         }
       }
 
-      setResults(globalResults);
+      setResults([...globalResults]);
       setProgress({
         current: totalSteps,
         total: totalSteps,
@@ -1401,6 +1406,10 @@ export default function ParticellaDownloadModal({
             current={overlayProgress.current}
             total={overlayProgress.total}
             label={overlayProgress.label}
+            completedItems={
+              overlayProgress.completed ||
+              (musicianBusy ? [] : results)
+            }
           />
         )}
         {/* Header */}

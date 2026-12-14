@@ -18,6 +18,7 @@ Módulo para la descarga masiva y unificación de particellas de un programa, in
    - Overlay: «no cierres la pestaña»; si se oculta, el trabajo sigue (el spinner CSS puede verse quieto). `beforeunload` pide confirmación al cerrar/recargar.  
    - Orden: alfabético / `id_instr` / ensamble regional (`isRegionalConvocatoriaEnsamble`) / **localidad** / **región** (residencia vía `resolveLocalidadResidencia`); desempate apellido.  
    - Salida: un PDF único; un PDF por músico; **unir por localidad**; **unir por región**. Las dos últimas generan un PDF por grupo (marcadores por músico) → ZIP local / carpeta Drive (`_PorLocalidad` / `_PorRegion`). Localidad/región = residencia del integrante (no sede de viáticos).  
+   - **Drive incremental (2026-12-14):** al subir, se crea la carpeta y cada PDF se sube **apenas está listo** (por músico / por localidad / por región; en Por obra ya era así). El overlay de progreso lista **Completos** con link a Drive; si se corta a mitad, lo ya subido queda capitalizado.  
 
    - **Marcadores**: PDF por músico → Portada + obra; PDF unificado → músico (hijos: Portada + obras).  
    - Multi-versión: selector; default primera.

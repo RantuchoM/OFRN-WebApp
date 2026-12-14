@@ -461,24 +461,25 @@ export default function ParticellaByMusicianExport({
     const globalResults = [];
     const nom = safeFileToken(program?.nomenclador || program?.id, "Prog");
 
+    const pushResult = (entry) => {
+      globalResults.push(entry);
+      setResults([...globalResults]);
+      setProgress((prev) => ({
+        ...prev,
+        completed: [...globalResults],
+      }));
+    };
+
+    const paintProgress = (next) => {
+      setProgress({
+        ...next,
+        completed: [...globalResults],
+      });
+    };
+
     try {
-      const saveMultiPdfs = async (pdfs, { zipName, folderName }) => {
-        if (destination === "local") {
-          const zip = new PizZip();
-          for (const f of pdfs) {
-            zip.file(f.fileName, f.bytes);
-          }
-          const zipBlob = zip.generate({
-            type: "blob",
-            compression: "DEFLATE",
-          });
-          saveAs(zipBlob, zipName);
-          globalResults.push({
-            title: `${pdfs.length} PDF(s) en ZIP`,
-            downloadedLocal: true,
-          });
-          return;
-        }
+      /** Crea carpeta Drive una vez; sube cada PDF apenas está listo. */
+      const beginDriveFolder = async (folderName) => {
         const { data: folderData, error: folderErr } =
           await supabase.functions.invoke("manage-drive", {
             body: {
@@ -494,24 +495,53 @@ export default function ParticellaByMusicianExport({
           );
         }
         const token = await ensureGoogleAccessToken();
-        for (const f of pdfs) {
-          const blob = new Blob([f.bytes], { type: "application/pdf" });
-          await yieldExportLoop();
-          const up = await uploadPdfToFolder(
-            blob,
-            f.fileName,
-            folderData.folderId,
-            token,
-          );
-          globalResults.push({
-            title: f.title,
-            link: up.webViewLink || null,
-          });
-        }
-        globalResults.unshift({
-          title: `Carpeta ${folderData.name || ""}`,
+        pushResult({
+          title: `Carpeta ${folderData.name || folderName}`,
           link: folderData.webViewLink || null,
           isFolder: true,
+        });
+        return { folderId: folderData.folderId, token };
+      };
+
+      const uploadReadyPdf = async (
+        { fileName, bytes, title },
+        { folderId, token },
+      ) => {
+        paintProgress({
+          current: stepRef.current,
+          total: totalSteps,
+          label: `Subiendo: ${title}`,
+        });
+        await yieldExportLoop();
+        try {
+          const blob = new Blob([bytes], { type: "application/pdf" });
+          const up = await uploadPdfToFolder(blob, fileName, folderId, token);
+          pushResult({
+            title,
+            link: up.webViewLink || null,
+          });
+        } catch (e) {
+          console.error("[ParticellaByMusician] upload", title, e);
+          pushResult({
+            title,
+            error: e.message || "Error al subir a Drive",
+          });
+        }
+      };
+
+      const saveLocalZip = (pdfs, zipName) => {
+        const zip = new PizZip();
+        for (const f of pdfs) {
+          zip.file(f.fileName, f.bytes);
+        }
+        const zipBlob = zip.generate({
+          type: "blob",
+          compression: "DEFLATE",
+        });
+        saveAs(zipBlob, zipName);
+        pushResult({
+          title: `${pdfs.length} PDF(s) en ZIP`,
+          downloadedLocal: true,
         });
       };
 
@@ -519,7 +549,7 @@ export default function ParticellaByMusicianExport({
         const allItems = [];
         for (const bundle of selectedBundles) {
           stepRef.current += 1;
-          setProgress({
+          paintProgress({
             current: stepRef.current,
             total: totalSteps,
             label: `Portada: ${bundle.displayName}`,
@@ -529,7 +559,6 @@ export default function ParticellaByMusicianExport({
             bundle,
             stepRef,
           );
-          // Marcador por músico; obras (y portada) anidadas debajo.
           allItems.push({
             buffer: bytes,
             title: bundle.displayName,
@@ -543,8 +572,13 @@ export default function ParticellaByMusicianExport({
 
         if (destination === "local") {
           saveAs(blob, fileName);
-          globalResults.push({ title: "PDF único", downloadedLocal: true });
+          pushResult({ title: "PDF único", downloadedLocal: true });
         } else {
+          paintProgress({
+            current: totalSteps,
+            total: totalSteps,
+            label: "Subiendo PDF único…",
+          });
           const token = await ensureGoogleAccessToken();
           const up = await uploadPdfToFolder(
             blob,
@@ -552,7 +586,7 @@ export default function ParticellaByMusicianExport({
             PARTICELLA_SETS_ROOT_ID,
             token,
           );
-          globalResults.push({
+          pushResult({
             title: "PDF único",
             link: up.webViewLink || null,
           });
@@ -563,73 +597,126 @@ export default function ParticellaByMusicianExport({
       ) {
         const by = outputMode === "per_region" ? "region" : "localidad";
         const geoGroups = groupMusicianBundlesByGeo(selectedBundles, by);
-        const pdfs = [];
-        for (const group of geoGroups) {
-          const allItems = [];
-          for (const bundle of group.bundles) {
-            stepRef.current += 1;
-            setProgress({
-              current: stepRef.current,
-              total: totalSteps,
-              label: `${group.label}: ${bundle.displayName}`,
+        const prefix = by === "region" ? "Region" : "Localidad";
+        const zipName =
+          by === "region"
+            ? `GiraPorRegion_${nom}.zip`
+            : `GiraPorLocalidad_${nom}.zip`;
+        const folderName =
+          by === "region" ? `${nom}_PorRegion` : `${nom}_PorLocalidad`;
+
+        if (destination === "local") {
+          const pdfs = [];
+          for (const group of geoGroups) {
+            const allItems = [];
+            for (const bundle of group.bundles) {
+              stepRef.current += 1;
+              paintProgress({
+                current: stepRef.current,
+                total: totalSteps,
+                label: `${group.label}: ${bundle.displayName}`,
+              });
+              await yieldExportLoop();
+              const { bytes, outlines } = await buildMusicianPdfBuffers(
+                bundle,
+                stepRef,
+              );
+              allItems.push({
+                buffer: bytes,
+                title: bundle.displayName,
+                outlineChildren: outlines,
+              });
+            }
+            const merged = await mergeSequential(allItems, {
+              padOddPages: false,
             });
             await yieldExportLoop();
-            const { bytes, outlines } = await buildMusicianPdfBuffers(
-              bundle,
-              stepRef,
-            );
-            allItems.push({
-              buffer: bytes,
-              title: bundle.displayName,
-              outlineChildren: outlines,
+            pdfs.push({
+              fileName: `${prefix}_${safeFileToken(group.label, prefix)}_${nom}.pdf`,
+              bytes: new Uint8Array(merged),
+              title: group.label,
             });
           }
-          const merged = await mergeSequential(allItems, {
-            padOddPages: false,
-          });
-          await yieldExportLoop();
-          const prefix = by === "region" ? "Region" : "Localidad";
-          pdfs.push({
-            fileName: `${prefix}_${safeFileToken(group.label, prefix)}_${nom}.pdf`,
-            bytes: new Uint8Array(merged),
-            title: group.label,
-          });
+          saveLocalZip(pdfs, zipName);
+        } else {
+          const driveCtx = await beginDriveFolder(folderName);
+          for (const group of geoGroups) {
+            const allItems = [];
+            for (const bundle of group.bundles) {
+              stepRef.current += 1;
+              paintProgress({
+                current: stepRef.current,
+                total: totalSteps,
+                label: `${group.label}: ${bundle.displayName}`,
+              });
+              await yieldExportLoop();
+              const { bytes, outlines } = await buildMusicianPdfBuffers(
+                bundle,
+                stepRef,
+              );
+              allItems.push({
+                buffer: bytes,
+                title: bundle.displayName,
+                outlineChildren: outlines,
+              });
+            }
+            const merged = await mergeSequential(allItems, {
+              padOddPages: false,
+            });
+            await yieldExportLoop();
+            await uploadReadyPdf(
+              {
+                fileName: `${prefix}_${safeFileToken(group.label, prefix)}_${nom}.pdf`,
+                bytes: new Uint8Array(merged),
+                title: group.label,
+              },
+              driveCtx,
+            );
+          }
         }
-        await saveMultiPdfs(pdfs, {
-          zipName:
-            by === "region"
-              ? `GiraPorRegion_${nom}.zip`
-              : `GiraPorLocalidad_${nom}.zip`,
-          folderName:
-            by === "region" ? `${nom}_PorRegion` : `${nom}_PorLocalidad`,
-        });
-      } else {
-        // per musician
+      } else if (destination === "local") {
+        // per musician → ZIP al final
         const pdfs = [];
         for (const bundle of selectedBundles) {
           stepRef.current += 1;
-          setProgress({
+          paintProgress({
             current: stepRef.current,
             total: totalSteps,
             label: `Armando: ${bundle.displayName}`,
           });
           await yieldExportLoop();
           const { bytes } = await buildMusicianPdfBuffers(bundle, stepRef);
-          const fileName = `${safeFileToken(bundle.sortName, "Musico")}_${nom}.pdf`;
           pdfs.push({
-            fileName,
+            fileName: `${safeFileToken(bundle.sortName, "Musico")}_${nom}.pdf`,
             bytes,
             title: bundle.displayName,
           });
         }
-        await saveMultiPdfs(pdfs, {
-          zipName: `GiraPorMusico_${nom}.zip`,
-          folderName: `${nom}_PorMusico`,
-        });
+        saveLocalZip(pdfs, `GiraPorMusico_${nom}.zip`);
+      } else {
+        // per musician → Drive: subir cada PDF apenas está listo
+        const driveCtx = await beginDriveFolder(`${nom}_PorMusico`);
+        for (const bundle of selectedBundles) {
+          stepRef.current += 1;
+          paintProgress({
+            current: stepRef.current,
+            total: totalSteps,
+            label: `Armando: ${bundle.displayName}`,
+          });
+          await yieldExportLoop();
+          const { bytes } = await buildMusicianPdfBuffers(bundle, stepRef);
+          await uploadReadyPdf(
+            {
+              fileName: `${safeFileToken(bundle.sortName, "Musico")}_${nom}.pdf`,
+              bytes,
+              title: bundle.displayName,
+            },
+            driveCtx,
+          );
+        }
       }
 
-      setResults(globalResults);
-      setProgress({
+      paintProgress({
         current: totalSteps,
         total: totalSteps,
         label: "Completado",
@@ -637,6 +724,7 @@ export default function ParticellaByMusicianExport({
     } catch (e) {
       console.error("[ParticellaByMusician] generate", e);
       setError(e.message || "Error al generar");
+      setResults([...globalResults]);
     } finally {
       setIsRunning(false);
       setRunningMode(null);

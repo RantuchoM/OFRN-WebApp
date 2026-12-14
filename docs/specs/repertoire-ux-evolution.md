@@ -497,6 +497,8 @@ Optimizar `src/views/Repertoire/RepertoireView.jsx` en pantallas móviles para m
 ### Descargar particellas — unir por localidad / región (2026-12-14)
 - En modo **Por músico** (`ParticellaByMusicianExport`): salidas **Unir por localidad** y **Unir por región** (además de PDF único / por músico). Un PDF por grupo con binders de cada músico; ZIP o carpeta Drive. Geo desde residencia (`resolveLocalidadResidencia`). Orden de lista también admite Localidad / Región.
 - [x] UI + generación
+- **Drive incremental:** carpeta primero; cada PDF se sube al terminar de armarse. Overlay `ParticellaExportBusyOverlay` muestra lista **Completos** con links (también Por obra).
+- [x] Subida incremental + listado en overlay
 
 ### Backfill filas SCORE + tag «Sin score» (2026-12-14)
 - Muchas obras de la alta 2025-12-06 tenían PDF `SCORE*` en Drive pero **no** fila `obras_particellas` Director (`id_instrumento = 50`).
