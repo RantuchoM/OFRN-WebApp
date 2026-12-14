@@ -20,7 +20,10 @@ import { fetchRosterForGira } from "../../hooks/useGiraRoster";
 import { useAuth } from "../../context/AuthContext";
 import { formatSecondsToTime } from "../../utils/time";
 import { matchesMultiTokenSearch } from "../../utils/sanitize";
-import { ensureObrasCache } from "../../utils/repertoireDailyCache";
+import {
+  ensureImslpCatalogCache,
+  ensureObrasCache,
+} from "../../utils/repertoireDailyCache";
 import {
   calculateInstrumentation,
   computeInstrumentationConvokedFromRoster,
@@ -37,7 +40,9 @@ import {
 } from "../../utils/obraEstadoStyles";
 import ObraEnProgramasChip from "./ObraEnProgramasChip";
 import CicloNmaChip from "./CicloNmaChip";
+import SinScoreTag from "./SinScoreTag";
 import AudioLinksButton from "./AudioLinksButton";
+import { obraHasScoreRow } from "../../utils/obraScorePresence";
 import { useCicloNmaObraMap } from "../../hooks/useCicloNmaObraMap";
 import WorkProgramHistoryModal from "./WorkProgramHistoryModal";
 import { fetchObraProgramPresence } from "../../services/obraProgramHistoryService";
@@ -335,6 +340,14 @@ export default function RepertoireWorkPickerModal({
     const timer = setTimeout(() => setDebouncedFilters(filters), 180);
     return () => clearTimeout(timer);
   }, [filters]);
+
+  useEffect(() => {
+    if (!imslpExplorerEnabled || !supabase) return undefined;
+    void ensureImslpCatalogCache(supabase).catch((e) => {
+      console.warn("RepertoireWorkPickerModal: prefetch IMSLP cache", e);
+    });
+    return undefined;
+  }, [imslpExplorerEnabled, supabase]);
 
   useEffect(() => {
     if (!programId || !applyGiraInstrumentationDefaults) return;
@@ -1162,6 +1175,9 @@ export default function RepertoireWorkPickerModal({
                     <div className="mb-1">
                       <div className="flex items-start gap-1 flex-wrap">
                         <MultiLineTitle content={w.titulo} />
+                        {!obraHasScoreRow(w.obras_particellas) ? (
+                          <SinScoreTag size="xs" />
+                        ) : null}
                         {w.estado === "Informativo" && (
                           <span className="text-[8px] bg-blue-100 text-blue-600 px-1 rounded border border-blue-200 align-text-top shrink-0">
                             INFO
@@ -1372,8 +1388,13 @@ export default function RepertoireWorkPickerModal({
                     </div>
                   </td>
                   <td className="p-2 text-slate-800 min-w-0">
-                    <div className="truncate">
-                      <RichTextPreview content={w.titulo} />
+                    <div className="flex min-w-0 flex-wrap items-center gap-1">
+                      <div className="truncate min-w-0">
+                        <RichTextPreview content={w.titulo} />
+                      </div>
+                      {!obraHasScoreRow(w.obras_particellas) ? (
+                        <SinScoreTag size="xs" />
+                      ) : null}
                     </div>
                     <div
                       className="mt-0.5 truncate font-mono text-[10px] leading-tight text-slate-500"

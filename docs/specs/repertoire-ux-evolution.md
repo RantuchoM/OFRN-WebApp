@@ -475,10 +475,88 @@ Optimizar `src/views/Repertoire/RepertoireView.jsx` en pantallas móviles para m
 - `solicitarImslpCatalogRow` siempre escribe `link_imslp` junto con observaciones.
 - WorkForm: campo «Link de IMSLP» persistido (ya no es solo estado local para Buscar sugerencias); al acomodar los seeds deben setear/conservar `link_imslp`.
 
+### Backfill `url_archivo` alta masiva 2025-12-06 (fase 1, 2026-12-14)
+- Stubs de la importación del 2025-12-06: obras Oficiales con `link_drive` y particellas sin URL (~774 obras / ~9.2k partes).
+- Script: `scripts/backfill-bulk20251206-particella-urls.mjs` (`--dry-run` / `--apply` / `--ids=` / `--limit=`). Reusa `getMatchScore` de `drivePartMatcher` (mismo motor que «Vincular sugerencias»).
+- Criterio estricto fase 1: solo **score === 100** y asignación **1:1**; no crea/borra particellas ni cambia organico. Report/SQL en `supabase/.temp/backfill_bulk20251206_urls_report.json` + `.sql` (chunks aplicados).
+- Resultado dry-run → apply: **4367** partes linkeadas; 649 obras con al menos un link fácil (4 full / 645 partial); 127 sin match fácil; 0 errores Drive.
+- Muestras fase 1: #2462 Sym5 16/21; #2467 Egmont 15/20; #2470 Marcha Turca 13/17.
+- [x] Fase 1 score 100 aplicada
+- **Fase 2 (2026-12-14):** `scripts/backfill-bulk20251206-particella-urls-phase2.mjs` — **2534** links más:
+  - Singletons score 45: link + se quita el número del `nombre_archivo` (`Contrabajo 1`→`Contrabajo`). No auto-match a archivos Picc/piccolo.
+  - Tipado: `Trombon 3`↔`Trombón Bajo` (58); `Flauta 2`↔`Flauta 2-Picc` → `nota_organico = 2-Picc` (6).
+  - Percusión: **no** auto-link a Timp; 315 candidatos listados en el report para revisión manual.
+- [x] Fase 2 aplicada (report `supabase/.temp/backfill_bulk20251206_urls_phase2_report.json`)
+- **Fase 2b Percusión (2026-12-14):** `scripts/backfill-bulk20251206-particella-urls-perc.mjs` — **247** links de stubs `Percusion 1` (instrumento 13) en dos pases:
+  1. **168** genérico/named aux (prioridad sobre Timp): genérico único → rename `Percusión`; named único → rename al prefijo Drive.
+  2. **79** solo-Timp: si el único PDF perc es `Perc Timp*` / Timbales → link + rename al prefijo Drive (p. ej. `Perc Timp`, `Perc Timp+1`).
+  Skip restantes: 55 ambiguos (varios named), 41 sin PDF perc. Report/SQL: `supabase/.temp/backfill_bulk20251206_urls_perc_*.json|.sql`.
+- [x] Fase 2b percusión + solo-Timp aplicados
+- [ ] Restos: picc solo, Perc multi-named ambiguos (~55), carpetas sin PDF perc (~41)
+
+### Descargar particellas — unir por localidad / región (2026-12-14)
+- En modo **Por músico** (`ParticellaByMusicianExport`): salidas **Unir por localidad** y **Unir por región** (además de PDF único / por músico). Un PDF por grupo con binders de cada músico; ZIP o carpeta Drive. Geo desde residencia (`resolveLocalidadResidencia`). Orden de lista también admite Localidad / Región.
+- [x] UI + generación
+
+### Backfill filas SCORE + tag «Sin score» (2026-12-14)
+- Muchas obras de la alta 2025-12-06 tenían PDF `SCORE*` en Drive pero **no** fila `obras_particellas` Director (`id_instrumento = 50`).
+- Script: `scripts/backfill-bulk20251206-score-rows.mjs` (`--dry-run` / genera SQL). Criterio: obra Oficial del bulk con `link_drive`, sin fila Score/Director, con al menos un PDF cuyo nombre empieza por SCORE / Director / Partitura.
+- Apply: **722** inserts idempotentes (`WHERE NOT EXISTS`) → `supabase/.temp/backfill_bulk20251206_score_rows.sql` + report. Bulk con score: **781** (59 previas + 722). Restan ~65 sin PDF SCORE en carpeta.
+- UI: tag ámbar **Sin score** cuando falta la fila (`SinScoreTag` + `obraScorePresence.js`) en Archivo (`RepertoireView`), programa (`RepertoireManager`) y picker (`RepertoireWorkPickerModal`). Filtro **Sin score** en `RepertoireView` (desktop + móvil + chip). Cache de obras: `CACHE_SCHEMA = 3` incluye `id_instrumento` en `obras_particellas`.
+- [x] Backfill SCORE aplicado en linked
+- [x] Tag + filtro Sin score
+
+### Natalia González — solicitudes 2026-12-14 (Para acomodar Drive)
+- 5 solicitudes cargadas el 2026-12-14 por Natalia González (`id_usuario_carga` 8168742): **4038–4042**. No son filas del catálogo IMSLP; traen `link_drive` / YouTube propios.
+- **Duplicados (no acomodar):**
+  - **4038** *Sinfonia No.5 Mov 1* → oficial **#2462** (SCORE + 24 partes orquesta ya en Drive). Pasó a `Informativo`.
+  - **4042** *Egmont Overture* → oficial **#2467** (SCORE + partes orquesta). Pasó a `Informativo` (el comentario «solo tenemos el Score» no aplica al archivo existente).
+- **Acomodada:** **4040** *Turkish March* arr. Frackenpohl (Canadian Brass quintet). Distinta de Marcha Turca orquestal **#2470**. Carpeta [Drive](https://drive.google.com/open?id=1_49QTHH2FgLyPS4kjmLonjep1T9cQpjP) → `VIENTOS\BRONCES\Beethoven-Frackenpohl - Marcha Turca [quinteto de bronces]`: **5 particellas** (Tpt Bb 1/2, Corno F, Trombón, Tuba; sin SCORE en el origen). Orgánico `0.0.0.0 - 1.2.1.1`. Seed `supabase/seed_solicitudes_natalia_20261214_sync.sql`. Scripts: `scripts/lib/solicitudesNatalia20261214Catalog.mjs`, `process-solicitudes-natalia-20261214-local.mjs`, `generate-solicitudes-natalia-20261214-sync.mjs`.
+- **Acomodada (2026-12-14):** **4041** *Yorkscher Marsch* arr. Josef Bach (Astana 2005). PDF único `Bach Josef.pdf` (7 pp.) → SCORE 1–2 + Tpt Bb 1/2, Corno F, Trombón, Tuba. Carpeta [Drive](https://drive.google.com/open?id=14_GhXhYqf-jTe2tXWoF0PzEsbtK2tLL_) → `VIENTOS\BRONCES\Beethoven-Josef - Yorkscher Marsch`: **6 particellas**. Orgánico `0.0.0.0 - 1.2.1.1`. Seed `supabase/seed_yorkscher_josef_sync.sql`.
+- **Pendiente:** **4039** Pathétique Mov 2 arr. Masaki: sin `link_drive`.
+- [x] Chequeo anti-duplicados + Turkish March + Yorkscher Oficial + archivadas en `VIENTOS\BRONCES`
+- [ ] 4039 cuando haya material
+
 ### Pipeline unificado de solicitudes IMSLP (2026-12-11)
 - Deuda saldada: el trío `fetch-*.py` / `process-*-local.mjs` / `generate-*-sync.mjs` por obra (casi idéntico en cada solicitud) se reemplazó por **un CLI**: `node scripts/imslp-work.mjs <list|fetch|process|generate|archive|run> <slug>` (`scripts/lib/imslpWorkRunner.mjs`). Cada obra es solo un catálogo declarativo en `scripts/lib/imslpWorks/<slug>.mjs` (`downloads`, `wholes`, `splits`, `instrumentacion`, `catalogMatch`, `extraSql`, `archiveFolder`, `driveFolderId`).
 - `fetch` en Node (sin Python): resuelve la ficha `ImagefromIndex`, prueba CDN `data-id`, luego `imslp.eu` → `imslp.org` → `s9.imslp.org` → disclaimer; valida `%PDF-`. `generate` imprime aviso si `calculateInstrumentation` difiere del orgánico del catálogo, y siempre vincula `obras_compositores` (idempotente). `archive` mueve la carpeta según `archiveFolder` una vez cargado el seed. `--dir` opera sobre una carpeta ya archivada.
-- Migradas: Farrenc (3940), Schoenberg (3941), Beethoven Sinfonía 1 (4033). Verificado: el seed regenerado es idéntico al anterior (salvo el insert idempotente del compositor). Pendiente: migrar las obras con `crops`/`merges` (Elgar, Dvořák Suite Checa, etc.) y los ~140 scripts legacy cuando se vuelvan a tocar.
+- Migradas: Farrenc Sym 2 (3940), Schoenberg (3941), Beethoven Sinfonía 1 (4033), Boccherini G.341 (4035), Reicha Op.88/2 (4036), Beethoven Op.71 Stark (4037), Liszt Orpheus S.98 (4043), Farrenc Obertura Op.24 (4044). Verificado: el seed regenerado es idéntico al anterior (salvo el insert idempotente del compositor). Pendiente: migrar las obras con `crops`/`merges` (Elgar, Dvořák Suite Checa, etc.) y los ~140 scripts legacy cuando se vuelvan a tocar.
+- Fix (2026-12-13): `unescapeHtml` en `imslpWorkRunner.mjs` ahora decodifica entidades numéricas (`&#58;` → `:`) en `data-id` del CDN; sin eso fallaba el fetch en hosts `ks15.imslp.org`.
+
+### Farrenc — Obertura Nro. 2 en Mib mayor, Op. 24 (2026-12-14)
+- Solicitud **obra 4044** (catálogo IMSLP; edición preferida Robert Samuel Jones). Partes Jones (CC0) #979325–#979341 + timp/cuerdas; Score tipográfico Renioult #980816 (Versión A MS–8062 BnF; Jones no publicó score).
+- Carpeta [Drive](https://drive.google.com/open?id=1mI0p6puesXttja7HTkbcgdhT6NKuOGIX) → `ORQUESTA\Farrenc, Louise\Farrenc, L. - Obertura Nro 2, Op. 24`: **24 particellas** (una hoja por silla; Cl Bb, Corno/Tpt Eb, Tbn 1/2/Bajo).
+- Orgánico `2.2.2.2 - 4.2.3.0 - Timp - Str`. `duracion_segundos` 428 (Insula/Equilbey 7:08); YouTube canal Insula `X46xwsn2T3s`; `link_imslp` ficha wiki.
+- Catálogo: `scripts/lib/imslpWorks/farrenc-ouv2-op24.mjs` → `supabase/seed_farrenc_ouv2_op24_sync.sql`.
+- [x] PDFs canónicos, seed Oficial y carpeta archivada en `ORQUESTA\Farrenc, Louise`
+
+### Liszt — Orpheus, S. 98 (2026-12-14)
+- Solicitud **obra 4043** (catálogo IMSLP) completada. Score elegido: **#60495** (Franz Liszt-Stiftung / Breitkopf 1908) por ser la misma edición que las partes Serenissima **#695705–#695718** (reimpresión 1908). Descartados Eulenburg #05656 y Symphonische Dichtungen #112762/#82602.
+- Carpeta [Drive](https://drive.google.com/open?id=1cGEyO1mx2ls72XVaynXcVXX2vOXANC80) → `ORQUESTA\Liszt, Franz\Liszt, F. - Orpheus, S. 98`: **29 particellas** (SCORE p.2–34 sin prólogo/colofón + Picc, Fl 1/2, Ob 1/2, Ob EH, Cl A 1/2, Fg 1/2, Corno F 1/3/4 + C 2, Tpt Bb 1/2, Tbn 1/2/Bajo, Tuba, Timbal, Arpa 1/2, Str).
+- Orgánico `3(Picc).3(EH).2.2 - 4.2.3.1 - Timp - 2Hp - Str`. `obras.titulo` línea 1 (un movimiento). `duracion_segundos` 659 (Haitink/LPO 10:59); YouTube `budSyYjt5cw`; `link_imslp` ficha wiki.
+- Catálogo: `scripts/lib/imslpWorks/liszt-orpheus-s98.mjs` → `supabase/seed_liszt_orpheus_s98_sync.sql`.
+- [x] PDFs canónicos, seed Oficial y carpeta archivada en `ORQUESTA\Liszt, Franz`
+
+### Reicha — Quinteto para vientos en Mib mayor, Op. 88 Nro. 2 (2026-12-13)
+- **Obra 4036**: partes Simrock 1818 (Kalliwoda) #81090–#81094 + Corno F tipográfico Savage #279794 (misma silla) + SCORE manuscrito Dauprat #879279.
+- Carpeta [Drive](https://drive.google.com/open?id=1kXHrJDrc89G8RY6-NiE32XuNjiZjrO3G) (`VIENTOS\MADERAS\Reicha, A. - Quinteto para vientos, Op. 88 Nro. 2`): **7 PDFs → 6 particellas** (Corno Eb+F colapsados).
+- Orgánico `1.1.1.1 - 1.0.0.0`. `duracion_segundos` 1558 (Soni Ventorum 25:58); YouTube `irnTW1kLgPg`.
+- Catálogo: `scripts/lib/imslpWorks/reicha-op88n2.mjs` → `supabase/seed_reicha_op88n2_sync.sql`.
+- [x] Seed Oficial + archivada en `VIENTOS\MADERAS`
+
+### Beethoven / Stark — Quinteto para vientos en Mib mayor, Op. 71 (2026-12-13)
+- **Obra 4037**: arreglo Robert Stark del Sexteto Op.71; partes combinadas Anton J. Benjamin #487097 (20 pp. → Fl/Ob/Cl Bb/Fg/Cor Eb). Título con `[arr. Stark] [sin Score]`.
+- Carpeta [Drive](https://drive.google.com/open?id=1dxyc-GKkDO5nKuasejGMq_-gAfQuxsZa) (`VIENTOS\MADERAS\Beethoven, L. - Quinteto para vientos, Op. 71 [arr. Stark]`): **5 particellas**.
+- Orgánico `1.1.1.1 - 1.0.0.0`. `duracion_segundos` 1022; YouTube NCPA quintet version `qO3qPKhCS3E`. Stark como `arreglador` (id 1907).
+- Catálogo: `scripts/lib/imslpWorks/beethoven-op71-stark.mjs` → `supabase/seed_beethoven_op71_stark_sync.sql`.
+- [x] Seed Oficial + archivada en `VIENTOS\MADERAS`
+
+### Boccherini — Quinteto de cuerdas en Re mayor, G. 341 (2026-12-13)
+- **Obra 4035**: partes impresas Janet et Cotelle ca.1820 (CH-Bm) #933893–#933898; **sin Score** en IMSLP (título con `[sin Score]`). No se cargaron manuscritos F-Pn #933888–#933892.
+- Carpeta [Drive](https://drive.google.com/open?id=1tvX0R3rmnu1g-xfOtpLgmLC7DII6wdga) (`CUERDAS\Boccherini, L. - Quinteto de cuerdas en Re mayor, G. 341`): **6 particellas** (Vn1/2, Va, Vc1/2, Viola 2 = alt. editorial a Vc1).
+- Orgánico `Str`. `obras.titulo` con 2 movimientos IMSLP; `duracion_segundos` 706 (La Ritirata/Obregón 11:46); YouTube Festival Des Migjorn Gran (`7QKx1Pv7-Ew`); `link_imslp` ficha wiki. Op. 40 Nro. 2 en observaciones.
+- Catálogo: `scripts/lib/imslpWorks/boccherini-g341.mjs` → `supabase/seed_boccherini_g341_sync.sql`.
+- [x] PDFs canónicos, seed ejecutado (Oficial) y carpeta movida a `CUERDAS`
 
 ### Schoenberg — Notturno para Cuerdas y Arpa (2026-12-10)
 - Solicitud **obra 3941** (importada por URL de Google con parámetros `&ved=…`, que quedaron en título/`imslp_page_title`) completada: score + partes tipografiadas Luca Albanese (CC BY-NC-SA 4.0, 2019) #593958–#593965. Estas fichas se sirven desde el espejo `imslp.eu` (en `imslp.org` dan 404): el fetch genérico (`imslp-work.mjs fetch`) prueba `imslp.eu` primero.

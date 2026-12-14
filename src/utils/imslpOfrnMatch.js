@@ -471,6 +471,42 @@ export function matchImslpRowWithIndex(row, index, opts) {
   return matchImslpRowToObras(row, subset.length ? subset : index?.all || [], opts);
 }
 
+function yieldToMain() {
+  if (typeof scheduler !== "undefined" && typeof scheduler.yield === "function") {
+    return scheduler.yield();
+  }
+  return new Promise((resolve) => {
+    if (typeof MessageChannel !== "undefined") {
+      const ch = new MessageChannel();
+      ch.port1.onmessage = () => resolve();
+      ch.port2.postMessage(0);
+      return;
+    }
+    setTimeout(resolve, 0);
+  });
+}
+
+function applyOfrnMatchToRow(row, index, opts, newlyMatched) {
+  if (row?.id_obra_ofrn || row?.id_obra_solicitada) {
+    return row;
+  }
+  const hit = matchImslpRowWithIndex(row, index, opts);
+  if (!hit?.obra?.id) return row;
+  const patch =
+    hit.obra.estado === "Solicitud"
+      ? { id_obra_solicitada: hit.obra.id }
+      : { id_obra_ofrn: hit.obra.id };
+  newlyMatched.push({
+    imslpId: row.id,
+    obraId: hit.obra.id,
+    estado: hit.obra.estado,
+    score: hit.score,
+    reason: hit.reason,
+    patch,
+  });
+  return { ...row, ...patch, _ofrn_match: hit.reason };
+}
+
 /**
  * Enriquecer filas IMSLP con id_obra_ofrn / id_obra_solicitada hallados.
  * No pisa valores ya persistidos.
@@ -480,29 +516,39 @@ export function enrichImslpRowsWithOfrnMatches(rows, obras, opts = {}) {
   const enriched = [];
   const newlyMatched = [];
   for (const row of rows || []) {
-    if (row?.id_obra_ofrn || row?.id_obra_solicitada) {
-      enriched.push(row);
-      continue;
+    enriched.push(applyOfrnMatchToRow(row, index, opts, newlyMatched));
+  }
+  return { rows: enriched, newlyMatched };
+}
+
+/**
+ * Igual que `enrichImslpRowsWithOfrnMatches`, pero cede el hilo cada `chunkSize`
+ * filas para no tildear la UI (~11k filas IMSLP × match por compositor).
+ * @param {AbortSignal} [opts.signal]
+ * @param {number} [opts.chunkSize=150]
+ */
+export async function enrichImslpRowsWithOfrnMatchesAsync(
+  rows,
+  obras,
+  opts = {},
+) {
+  const chunkSize = Math.max(25, Number(opts.chunkSize) || 150);
+  const signal = opts.signal;
+  const index = buildObrasMatchIndex(obras);
+  const list = rows || [];
+  const enriched = new Array(list.length);
+  const newlyMatched = [];
+
+  for (let i = 0; i < list.length; i += 1) {
+    if (signal?.aborted) {
+      // Completar el resto sin match para no dejar huecos.
+      for (let j = i; j < list.length; j += 1) enriched[j] = list[j];
+      break;
     }
-    const hit = matchImslpRowWithIndex(row, index, opts);
-    if (!hit?.obra?.id) {
-      enriched.push(row);
-      continue;
+    enriched[i] = applyOfrnMatchToRow(list[i], index, opts, newlyMatched);
+    if ((i + 1) % chunkSize === 0 && i + 1 < list.length) {
+      await yieldToMain();
     }
-    const patch =
-      hit.obra.estado === "Solicitud"
-        ? { id_obra_solicitada: hit.obra.id }
-        : { id_obra_ofrn: hit.obra.id };
-    const next = { ...row, ...patch, _ofrn_match: hit.reason };
-    enriched.push(next);
-    newlyMatched.push({
-      imslpId: row.id,
-      obraId: hit.obra.id,
-      estado: hit.obra.estado,
-      score: hit.score,
-      reason: hit.reason,
-      patch,
-    });
   }
   return { rows: enriched, newlyMatched };
 }

@@ -1,6 +1,7 @@
 import { isRegionalConvocatoriaEnsamble } from "./convocatoriaEnsambleViews";
 import { seatingApellidoNombre } from "./integranteDisplayName";
 import { filterMembershipRowsForProgramDate } from "./ensembleMembership";
+import { resolveLocalidadResidencia } from "./integranteDomicilioViaticos";
 
 const isStringInstrumentId = (id) =>
   ["01", "02", "03", "04"].includes(String(id || ""));
@@ -167,6 +168,24 @@ export function buildMusicianParticellaBundles({
       regionalKey: "",
     };
 
+    const loc = resolveLocalidadResidencia(m);
+    const locObj = loc.objeto;
+    const localidadLabel =
+      String(loc.nombre || locObj?.localidad || "").trim() || "Sin localidad";
+    const localidadKey =
+      loc.id != null && Number.isFinite(Number(loc.id))
+        ? `loc:${loc.id}`
+        : `_sin_loc:${localidadLabel}`;
+    const regionId =
+      loc.regionId ?? locObj?.id_region ?? locObj?.regiones?.id ?? null;
+    const regionLabel =
+      String(locObj?.regiones?.region || "").trim() ||
+      (regionId != null ? `Región ${regionId}` : "Sin región");
+    const regionKey =
+      regionId != null && Number.isFinite(Number(regionId))
+        ? `reg:${regionId}`
+        : `_sin_reg:${regionLabel}`;
+
     bundles.push({
       musician: m,
       musicianId: m.id,
@@ -177,6 +196,10 @@ export function buildMusicianParticellaBundles({
         m.instrumento || m.instrument || m.instrumentos?.instrumento || "",
       ensambles: mem.ensambles,
       regionalKey: mem.regionalKey,
+      localidadKey,
+      localidadLabel,
+      regionKey,
+      regionLabel,
       isString: isStringInstrumentId(m.id_instr),
       parts,
     });
@@ -200,10 +223,55 @@ export function buildMusicianParticellaBundles({
       if (cmp !== 0) return cmp;
       return byApellido(a, b);
     }
+    if (sortMode === "localidad") {
+      const cmp = (a.localidadLabel || "").localeCompare(
+        b.localidadLabel || "",
+        "es",
+        { sensitivity: "base" },
+      );
+      if (cmp !== 0) return cmp;
+      return byApellido(a, b);
+    }
+    if (sortMode === "region") {
+      const cmp = (a.regionLabel || "").localeCompare(b.regionLabel || "", "es", {
+        sensitivity: "base",
+      });
+      if (cmp !== 0) return cmp;
+      return byApellido(a, b);
+    }
     return byApellido(a, b);
   });
 
   return bundles;
+}
+
+/**
+ * Agrupa bundles seleccionados para salida unificada por localidad o región.
+ * @param {"localidad"|"region"} by
+ * @returns {{ key: string, label: string, bundles: object[] }[]}
+ */
+export function groupMusicianBundlesByGeo(bundles, by = "localidad") {
+  const groups = [];
+  const indexByKey = new Map();
+  for (const b of bundles || []) {
+    const key =
+      by === "region"
+        ? b.regionKey || "_sin_reg"
+        : b.localidadKey || "_sin_loc";
+    const label =
+      by === "region"
+        ? b.regionLabel || "Sin región"
+        : b.localidadLabel || "Sin localidad";
+    if (!indexByKey.has(key)) {
+      indexByKey.set(key, groups.length);
+      groups.push({ key, label, bundles: [] });
+    }
+    groups[indexByKey.get(key)].bundles.push(b);
+  }
+  groups.sort((a, b) =>
+    a.label.localeCompare(b.label, "es", { sensitivity: "base" }),
+  );
+  return groups;
 }
 
 export function safeFileToken(value, fallback = "x") {

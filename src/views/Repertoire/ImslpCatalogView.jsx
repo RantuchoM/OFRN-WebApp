@@ -51,9 +51,12 @@ import {
 } from "../../services/imslpCatalogService";
 import {
   ensureObrasCache,
+  getImslpCacheMemory,
+  getObrasCacheMemory,
+  peekImslpCatalogCache,
   upsertImslpRowInCache,
 } from "../../utils/repertoireDailyCache";
-import { enrichImslpRowsWithOfrnMatches } from "../../utils/imslpOfrnMatch";
+import { enrichImslpRowsWithOfrnMatchesAsync } from "../../utils/imslpOfrnMatch";
 import { getYoutubeVideoId } from "../../utils/repertoireAudioTracks";
 
 const PAGE_SIZE = 50;
@@ -298,12 +301,15 @@ export default function ImslpCatalogView({
     );
   }, [pendingObraIds]);
 
-  const [rows, setRows] = useState([]);
+  const [rows, setRows] = useState(() => getImslpCacheMemory() || []);
   const [tagsById, setTagsById] = useState(() => new Map());
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !(getImslpCacheMemory()?.length));
+  /** Sync/enrich en curso con filas ya visibles (no tapa la lista). */
+  const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState(null);
   const [newImslpIdsSinceAccess, setNewImslpIdsSinceAccess] = useState([]);
   const [solicitingId, setSolicitingId] = useState(null);
+  const loadGenRef = useRef(0);
 
   const [slice, setSlice] = useState("orchestra");
   const [sinSolistas, setSinSolistas] = useState(false);
@@ -411,42 +417,96 @@ export default function ImslpCatalogView({
   );
 
   const load = useCallback(async () => {
-    setLoading(true);
+    const gen = ++loadGenRef.current;
+    const isStale = () => loadGenRef.current !== gen;
     setError(null);
+
+    // 1) Paint inmediato desde memoria o IndexedDB (sin red).
+    let hadCached = Boolean(getImslpCacheMemory()?.length);
+    if (hadCached) {
+      setLoading(false);
+      setSyncing(true);
+    } else {
+      setLoading(true);
+      try {
+        const peeked = await peekImslpCatalogCache();
+        if (isStale()) return;
+        if (peeked.rows?.length) {
+          setRows(peeked.rows);
+          setLoading(false);
+          setSyncing(true);
+          hadCached = true;
+        }
+      } catch (e) {
+        console.warn("ImslpCatalogView: peek cache", e);
+      }
+    }
+
+    const abort = new AbortController();
     try {
+      // 2) Sync delta + tags + obras en paralelo (red solo si hace falta).
       const [catalog, tagsRes, obrasCache] = await Promise.all([
         fetchImslpCatalog(supabase),
         supabase.from("palabras_clave").select("id, tag"),
         ensureObrasCache(supabase).catch((e) => {
           console.warn("ImslpCatalogView: obras cache", e);
-          return { rows: [] };
+          return { rows: getObrasCacheMemory() || [] };
         }),
       ]);
+      if (isStale()) {
+        abort.abort();
+        return;
+      }
       if (tagsRes.error) throw tagsRes.error;
       const rawRows = catalog.rows || catalog || [];
-      const { rows: enriched, newlyMatched } = enrichImslpRowsWithOfrnMatches(
-        rawRows,
-        obrasCache?.rows || [],
-      );
-      setRows(enriched);
+      // Pintar filas sync antes del match OFRN (puede tardar en ~11k).
+      setRows(rawRows);
       setNewImslpIdsSinceAccess(catalog.newSinceLastAccess || []);
       setTagsById(new Map((tagsRes.data || []).map((t) => [t.id, t.tag])));
+      setLoading(false);
+
+      // 3) Match OFRN por chunks (no tildea el hilo principal).
+      const { rows: enriched, newlyMatched } =
+        await enrichImslpRowsWithOfrnMatchesAsync(
+          rawRows,
+          obrasCache?.rows || getObrasCacheMemory() || [],
+          { signal: abort.signal, chunkSize: 150 },
+        );
+      if (isStale()) {
+        abort.abort();
+        return;
+      }
+      setRows(enriched);
       if (newlyMatched.length) {
-        // No bloquear la UI; el badge ya se ve con el enrich local.
         void persistOfrnMatches(newlyMatched);
       }
     } catch (e) {
+      if (isStale()) return;
       console.error(e);
-      setError(e.message || "No se pudo cargar el catálogo IMSLP");
-      setRows([]);
+      // Si ya hay filas cacheadas, no vaciar la lista por un fallo de sync.
+      if (!hadCached && !(getImslpCacheMemory()?.length)) {
+        setError(e.message || "No se pudo cargar el catálogo IMSLP");
+        setRows([]);
+      } else {
+        toast.error(e.message || "No se pudo actualizar el catálogo IMSLP");
+      }
     } finally {
-      setLoading(false);
+      if (!isStale()) {
+        setLoading(false);
+        setSyncing(false);
+      }
     }
   }, [supabase, persistOfrnMatches]);
 
   useEffect(() => {
     load();
+    return () => {
+      loadGenRef.current += 1;
+    };
   }, [load]);
+
+  // Conteos / índice de búsqueda: diferir para no bloquear el primer paint cacheado.
+  const deferredRows = useDeferredValue(rows);
 
   const sliceRows = useMemo(
     () => rows.filter((r) => rowMatchesSlice(r, slice)),
@@ -457,13 +517,13 @@ export default function ImslpCatalogView({
   const sliceCounts = useMemo(() => {
     const counts = {};
     for (const tab of SLICE_TABS) counts[tab.id] = 0;
-    for (const row of rows) {
+    for (const row of deferredRows) {
       for (const tab of SLICE_TABS) {
         if (rowMatchesSlice(row, tab.id)) counts[tab.id] += 1;
       }
     }
     return counts;
-  }, [rows]);
+  }, [deferredRows]);
 
   // Solo se monta una lista (cards móvil o tabla desktop), no ambas.
   const [isMdUp, setIsMdUp] = useState(
@@ -507,7 +567,7 @@ export default function ImslpCatalogView({
   // (no por tecla). Evita ~15 normalizaciones/fila en cada filtrado.
   const searchIndex = useMemo(() => {
     const index = new WeakMap();
-    for (const row of rows) {
+    for (const row of deferredRows) {
       const paisNombre =
         row.paises?.nombre ||
         row.compositores?.paises?.nombre ||
@@ -546,7 +606,7 @@ export default function ImslpCatalogView({
       });
     }
     return index;
-  }, [rows, tagsById]);
+  }, [deferredRows, tagsById]);
 
   // Escribir no bloquea el input: el filtrado pesado corre con prioridad baja.
   const deferredQTitle = useDeferredValue(qTitle);
@@ -985,6 +1045,15 @@ export default function ImslpCatalogView({
               ? ` · +${newImslpIdsSinceAccess.length} nuevas`
               : ""}
           </span>
+          {syncing ? (
+            <span
+              className="inline-flex items-center gap-1 text-[11px] text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full shrink-0"
+              title="Sincronizando deltas y vínculos OFRN"
+            >
+              <IconLoader className="animate-spin" size={12} />
+              Actualizando…
+            </span>
+          ) : null}
 
           <div className="flex min-w-0 flex-1 basis-full items-center gap-2 md:hidden">
             <button

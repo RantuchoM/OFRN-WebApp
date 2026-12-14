@@ -87,7 +87,14 @@ function isPdf(path) {
 }
 
 const unescapeHtml = (s) =>
-  s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'");
+  String(s || "")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) =>
+      String.fromCodePoint(parseInt(h, 16)),
+    )
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)));
 
 /** Devuelve { url? , path? } desde la página Special:ImagefromIndex/{id}. */
 function resolveSource(imslpId) {

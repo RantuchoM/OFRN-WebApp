@@ -81,8 +81,10 @@ import WorkForm, { WysiwygEditor } from "../../views/Repertoire/WorkForm";
 import RepertoireWorkPickerModal from "./RepertoireWorkPickerModal";
 import AudioLinksButton from "./AudioLinksButton";
 import ObraEnProgramasChip from "./ObraEnProgramasChip";
+import SinScoreTag from "./SinScoreTag";
 import WorkProgramHistoryModal from "./WorkProgramHistoryModal";
 import { fetchObraProgramPresence } from "../../services/obraProgramHistoryService";
+import { obraHasScoreRow } from "../../utils/obraScorePresence";
 import ConcertoFragmentoBloque from "./ConcertoFragmentoBloque";
 import { fetchConcertoPorRepertorio } from "../../utils/concertoCompeticion";
 import {
@@ -3819,6 +3821,9 @@ export default function RepertoireManager({
                                 <span className={tag.className}>{tag.label}</span>
                               ) : null;
                             })()}
+                            {!obraHasScoreRow(item.obras?.obras_particellas) ? (
+                              <SinScoreTag size="xs" />
+                            ) : null}
                           </div>
                           {canSeeInternalNotes &&
                             (item.obras.estado === "Solicitud" ||
@@ -4290,6 +4295,9 @@ export default function RepertoireManager({
                                   <span className={`ml-1 ${tag.className}`}>{tag.label}</span>
                                 ) : null;
                               })()}
+                              {!obraHasScoreRow(item.obras?.obras_particellas) ? (
+                                <SinScoreTag size="xs" className="ml-1" />
+                              ) : null}
                               {isDefinitionMode &&
                                 isWorkPendingCuraduria(item) && (
                                   <span className="ml-1 text-[8px] bg-amber-100 text-amber-800 px-1 rounded border border-amber-200 align-text-top font-semibold">

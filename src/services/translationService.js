@@ -1,6 +1,6 @@
 import { supabase } from "./supabase";
 import { PDFDocument, PDFTextField } from "pdf-lib";
-import { sortSegmentsByPdfVisualOrder } from "../utils/segmentVisualOrder";
+import { sortSegmentsByStanzaReadingOrder } from "../utils/musicTranslationFlow";
 
 const BUCKET = "translations";
 
@@ -48,7 +48,7 @@ export async function getSegmentsForPartitura(partituraId) {
     .select("*")
     .eq("partitura_id", partituraId);
   if (error) throw error;
-  return sortSegmentsByPdfVisualOrder(data || []);
+  return sortSegmentsByStanzaReadingOrder(data || []);
 }
 
 /**

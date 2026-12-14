@@ -14,7 +14,6 @@ import {
 import { toast } from "sonner";
 import { useAuth } from "../../context/AuthContext";
 import { extractAcroformTextFields } from "../../utils/pdfFieldExtractor";
-import { sortSegmentsByPdfVisualOrder } from "../../utils/segmentVisualOrder";
 import {
   listPartituras,
   getPartitura,
@@ -31,6 +30,7 @@ import {
   groupSegmentsByStanzaPrefix,
   segmentStanzaPrefix,
   normalizeControlFlujo,
+  sortSegmentsByStanzaReadingOrder,
 } from "../../utils/musicTranslationFlow";
 import LiveEditor from "./LiveEditor";
 import {
@@ -45,6 +45,17 @@ const LOW_DASH_CHAR = "_";
 const DOT_CHAR = "·";
 const NBSP_CHAR = "\u00A0";
 const STAR_CHAR = "*";
+const PREVIEW_SIDEBAR_MIN_PX = 280;
+
+function defaultPreviewSidebarWidth() {
+  if (typeof window !== "undefined" && window.innerWidth > 0) {
+    return Math.max(
+      PREVIEW_SIDEBAR_MIN_PX,
+      Math.round(window.innerWidth * 0.28),
+    );
+  }
+  return 420;
+}
 
 function normalizeNbspForPdf(text) {
   return String(text ?? "").replaceAll(DOT_CHAR, NBSP_CHAR);
@@ -521,14 +532,13 @@ export default function MusicTranslationView() {
       const saved = Number(
         localStorage.getItem("mt_preview_sidebar_width_px") || "",
       );
-      if (Number.isFinite(saved) && saved >= 0) return saved;
+      if (Number.isFinite(saved) && saved >= PREVIEW_SIDEBAR_MIN_PX) {
+        return saved;
+      }
     } catch {
       // ignore
     }
-    if (typeof window !== "undefined" && window.innerWidth > 0) {
-      return Math.round(window.innerWidth * 0.2);
-    }
-    return 420;
+    return defaultPreviewSidebarWidth();
   });
   const previewResizeAreaRef = useRef(null);
   const previewResizingRef = useRef(false);
@@ -543,7 +553,7 @@ export default function MusicTranslationView() {
   }, []);
 
   const segmentsOrdered = useMemo(
-    () => sortSegmentsByPdfVisualOrder(segments),
+    () => sortSegmentsByStanzaReadingOrder(segments),
     [segments],
   );
 
@@ -643,7 +653,7 @@ export default function MusicTranslationView() {
         // dejamos el sidebar sin mínimo (podrá hacerse más chico).
         const editorMinWidthPx = 360;
         const maxSidebarWidthPx = Math.max(
-          0,
+          PREVIEW_SIDEBAR_MIN_PX,
           Math.min(1100, containerW - editorMinWidthPx),
         );
 
@@ -651,7 +661,10 @@ export default function MusicTranslationView() {
         // Invertimos el signo para que el gesto del mouse se sienta natural
         // (arrastrar hacia la derecha -> ampliar el sidebar).
         const nextW = previewResizeStartWidthRef.current - delta;
-        const clamped = Math.min(maxSidebarWidthPx, Math.max(0, nextW));
+        const clamped = Math.min(
+          maxSidebarWidthPx,
+          Math.max(PREVIEW_SIDEBAR_MIN_PX, nextW),
+        );
         setPreviewSidebarWidthPx(clamped);
       };
 
@@ -785,6 +798,9 @@ export default function MusicTranslationView() {
   }, []);
 
   const handleOpenPreviewText = (mode) => {
+    setPreviewSidebarWidthPx((w) =>
+      w < PREVIEW_SIDEBAR_MIN_PX ? defaultPreviewSidebarWidth() : w,
+    );
     setPreviewSidebarMode(mode);
     setPreviewMenuOpen(false);
     setPdfPreviewOpen(false);
@@ -1014,16 +1030,16 @@ export default function MusicTranslationView() {
               {previewSidebarMode && (
                 <>
                   <div
-                    className="w-2 cursor-col-resize bg-transparent hover:bg-slate-200/40 dark:hover:bg-slate-700/40"
+                    className="w-2 shrink-0 cursor-col-resize bg-transparent hover:bg-slate-200/40 dark:hover:bg-slate-700/40"
                     role="separator"
                     aria-label="Redimensionar sidebar de previsualización"
                     onMouseDown={startPreviewSidebarResize}
                   />
                   <aside
-                    className="flex-none border-l border-slate-200 bg-white/60 dark:border-slate-800 dark:bg-slate-950/60"
+                    className="flex h-full min-h-0 shrink-0 flex-col border-l border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950"
                     style={{ width: previewSidebarWidthPx }}
                   >
-                    <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-3 py-2 dark:border-slate-800">
+                    <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 px-3 py-2 dark:border-slate-800">
                       <div className="min-w-0">
                         <div className="truncate text-sm font-bold text-slate-900 dark:text-white">
                           {previewSidebarMode === "with"
@@ -1031,7 +1047,7 @@ export default function MusicTranslationView() {
                             : "Texto sin guiones"}
                         </div>
                         <div className="text-xs text-slate-500 dark:text-slate-400">
-                          Generado desde la traducción ES (respeta `control_flujo`)
+                          Generado desde la traducción ES (respeta control de flujo)
                         </div>
                       </div>
                       <button
@@ -1045,7 +1061,7 @@ export default function MusicTranslationView() {
                     </div>
                     <div
                       ref={previewSidebarScrollRef}
-                      className="h-full max-h-[calc(100vh-140px)] overflow-y-auto p-3"
+                      className="min-h-0 flex-1 overflow-y-auto p-3"
                     >
                       <div className="space-y-4">
                         {activePreviewBlocks.map((b) => (

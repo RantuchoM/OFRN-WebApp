@@ -3,6 +3,9 @@
  *
  * - Vacío / schema distinto / force / caducidad larga: full paginado.
  * - Reentrada: solo sync delta `updated_at > last_sync` (sin full por día calendario).
+ * - Memoria fresca (`CACHE_MEMORY_FRESH_MS`): return sin red (prefetch / reentrada).
+ * - `count(*)` remoto solo cada `CACHE_COUNT_CHECK_MS` (no en cada open).
+ * - `peek*Cache`: lectura local sin red para paint SWR (ImslpCatalogView).
  * - Invalidación: logout, bump de `CACHE_SCHEMA`, o TTL largo opcional.
  * - `newSinceLastAccess`: ids con `created_at` (obras) / `scraped_at|created_at`
  *   (imslp) posteriores al `lastAccessAt` previo.
@@ -21,13 +24,25 @@ const OBRAS_STORE = "obras";
 const IMSLP_STORE = "imslp";
 
 /** Subir cuando cambie el shape del select cacheado (invalida IDB). */
-export const CACHE_SCHEMA = 2;
+export const CACHE_SCHEMA = 3;
 
 /**
  * Caducidad larga opcional (full refresh). `0` / null = desactivada.
  * Default 30 días: no fuerza full cada día; solo si el cache quedó muy viejo.
  */
 export const CACHE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * Si memoria + lastSync están frescos, devolver sin red (prefetch / reentrada rápida).
+ * El delta sigue corriendo en aperturas posteriores al umbral.
+ */
+export const CACHE_MEMORY_FRESH_MS = 90 * 1000;
+
+/**
+ * `count(*)` remoto (detectar borrados masivos) no en cada apertura:
+ * solo cada este intervalo, o si no hay `lastCountAt`.
+ */
+export const CACHE_COUNT_CHECK_MS = 6 * 60 * 60 * 1000;
 
 const PAGE = 1000;
 
@@ -76,6 +91,7 @@ export const OBRAS_CACHE_SELECT = `
   obras_particellas (
     nombre_archivo,
     nota_organico,
+    id_instrumento,
     es_solista,
     instrumentos (instrumento, abreviatura)
   )
@@ -328,6 +344,72 @@ function isCacheExpired(meta, nowMs = Date.now()) {
   return nowMs - t > maxAge;
 }
 
+function isMemoryFresh(meta, nowMs = Date.now()) {
+  const windowMs = Number(CACHE_MEMORY_FRESH_MS) || 0;
+  if (windowMs <= 0) return false;
+  const synced = meta?.lastSyncAt;
+  if (!synced) return false;
+  const t = Date.parse(String(synced));
+  if (!Number.isFinite(t)) return false;
+  return nowMs - t <= windowMs;
+}
+
+function shouldCheckRemoteCount(meta, nowMs = Date.now()) {
+  const interval = Number(CACHE_COUNT_CHECK_MS) || 0;
+  if (interval <= 0) return true;
+  const last = meta?.lastCountAt;
+  if (!last) return true;
+  const t = Date.parse(String(last));
+  if (!Number.isFinite(t)) return true;
+  return nowMs - t > interval;
+}
+
+/**
+ * Lectura local sin red (memoria → IndexedDB). Para paint inmediato (SWR).
+ * @param {'obras'|'imslp'} dataset
+ * @returns {Promise<{ rows: object[], total: number, source: 'memory'|'idb'|'empty', meta: object|null }>}
+ */
+export async function peekDatasetCache(dataset) {
+  const storeName = dataset === "obras" ? OBRAS_STORE : IMSLP_STORE;
+  const memKey = dataset === "obras" ? "obras" : "imslp";
+  const mem = memory[memKey];
+  if (mem?.length) {
+    // Sin meta: el paint no lo necesita; evita IDB en el hot path.
+    return {
+      rows: mem,
+      total: mem.length,
+      source: "memory",
+      meta: null,
+    };
+  }
+  try {
+    const [rows, meta] = await Promise.all([
+      readAllRows(storeName),
+      readMeta(dataset),
+    ]);
+    if (rows?.length) {
+      memory[memKey] = rows;
+      return {
+        rows,
+        total: rows.length,
+        source: "idb",
+        meta: meta || null,
+      };
+    }
+    return { rows: [], total: 0, source: "empty", meta: meta || null };
+  } catch {
+    return { rows: [], total: 0, source: "empty", meta: null };
+  }
+}
+
+export function peekObrasCache() {
+  return peekDatasetCache("obras");
+}
+
+export function peekImslpCatalogCache() {
+  return peekDatasetCache("imslp");
+}
+
 /**
  * @param {'obras'|'imslp'} dataset
  * @param {object} opts
@@ -357,6 +439,7 @@ async function ensureDataset(supabase, dataset, opts = {}) {
       lastSyncAt: null,
       fullSyncedAt: null,
       lastAccessAt: null,
+      lastCountAt: null,
       rowCount: 0,
     };
     const prevAccess = meta.lastAccessAt || null;
@@ -365,6 +448,7 @@ async function ensureDataset(supabase, dataset, opts = {}) {
     if (!rows) {
       try {
         rows = await readAllRows(storeName);
+        if (rows?.length) memory[memKey] = rows;
       } catch {
         rows = [];
       }
@@ -376,6 +460,19 @@ async function ensureDataset(supabase, dataset, opts = {}) {
     let mode = "memory";
     let deltas = [];
 
+    // Prefetch / reentrada: sin red si filas locales + sync están frescos.
+    if (
+      !forceFull &&
+      !empty &&
+      !schemaMismatch &&
+      !expired &&
+      meta.lastSyncAt &&
+      isMemoryFresh(meta)
+    ) {
+      mode = "memory";
+      meta = { ...meta, schema: CACHE_SCHEMA, rowCount: rows.length };
+      // Sigue abajo: touch lastAccessAt + return (sin delta).
+    } else {
     const needFull =
       forceFull || empty || !meta.lastSyncAt || schemaMismatch || expired;
 
@@ -394,13 +491,21 @@ async function ensureDataset(supabase, dataset, opts = {}) {
         schema: CACHE_SCHEMA,
         lastSyncAt: syncedAt,
         fullSyncedAt: new Date().toISOString(),
+        lastCountAt: new Date().toISOString(),
         rowCount: rows.length,
       };
     } else {
       try {
-        // Si el remoto bajó mucho (borrados), forzar full.
-        const remoteCount = await countRemote(supabase, table);
-        if (remoteCount + 25 < (meta.rowCount || rows.length)) {
+        // Si el remoto bajó mucho (borrados), forzar full — pero no en cada open.
+        let forceFullFromCount = false;
+        if (shouldCheckRemoteCount(meta)) {
+          const remoteCount = await countRemote(supabase, table);
+          meta = { ...meta, lastCountAt: new Date().toISOString() };
+          if (remoteCount + 25 < (meta.rowCount || rows.length)) {
+            forceFullFromCount = true;
+          }
+        }
+        if (forceFullFromCount) {
           mode = "full";
           rows = await fetchAllPaged(supabase, table, select, { orderCols });
           const syncedAt = maxUpdatedAt(rows, new Date().toISOString());
@@ -414,6 +519,7 @@ async function ensureDataset(supabase, dataset, opts = {}) {
             schema: CACHE_SCHEMA,
             lastSyncAt: syncedAt,
             fullSyncedAt: new Date().toISOString(),
+            lastCountAt: new Date().toISOString(),
             rowCount: rows.length,
           };
         } else {
@@ -449,6 +555,7 @@ async function ensureDataset(supabase, dataset, opts = {}) {
         console.warn("repertoireDailyCache: delta failed, using cache", e);
       }
     }
+    } // end !memory-fresh branch
 
     let newSinceLastAccess = [];
     if (!accessTouched[dataset]) {

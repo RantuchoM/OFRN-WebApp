@@ -4,6 +4,10 @@
  * - Arriba → abajo: mayor Y del borde superior del campo primero (rect_y + rect_h)
  * - Izquierda → derecha: rect_x ascendente
  * - Misma “línea”: si |ΔY superior| ≤ ROW_TOL_PT, se ordena solo por X (columnas en una fila)
+ *
+ * Para Tab / pegado / estructura / paneles de texto con letras apiladas
+ * (Verse1 encima de Verse2), usar `sortSegmentsByStanzaReadingOrder` en
+ * `musicTranslationFlow.js`.
  */
 
 export const PDF_VISUAL_ROW_TOLERANCE_PT = 4;

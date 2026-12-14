@@ -6,9 +6,7 @@ import { Languages, Loader2, LayoutGrid, FileText } from "lucide-react";
 import { toast } from "sonner";
 import StructureEditor from "./StructureEditor";
 import MusicTranslationFittingTextarea from "./MusicTranslationFittingTextarea";
-import {
-  compareSegmentsByPdfVisualOrder,
-} from "../../utils/segmentVisualOrder";
+import { sortSegmentsByPdfVisualOrder } from "../../utils/segmentVisualOrder";
 import { splitMusicTranslationPaste } from "../../utils/musicTranslationPaste";
 import {
   controlFlujoButtonLabel,
@@ -17,6 +15,8 @@ import {
   controlFlujoPdfGlyphClasses,
   controlFlujoPdfInlineSuffixClasses,
   normalizeControlFlujo,
+  segmentStanzaPrefix,
+  sortSegmentsByStanzaReadingOrder,
 } from "../../utils/musicTranslationFlow";
 import {
   normalizeRepeticion,
@@ -359,10 +359,18 @@ export default function LiveEditor({
   const flashTimersRef = useRef(new Map());
   const debouncersRef = useRef(new Map());
 
-  const segmentsOrdered = useMemo(
-    () => [...segments].sort(compareSegmentsByPdfVisualOrder),
+  /** Geometría del overlay PDF (letras apiladas quedan intercaladas en Y). */
+  const segmentsVisualOrdered = useMemo(
+    () => sortSegmentsByPdfVisualOrder(segments),
     [segments],
   );
+  /** Tab / pegado / estructura: una estrofa completa antes de la siguiente. */
+  const segmentsReadingOrdered = useMemo(
+    () => sortSegmentsByStanzaReadingOrder(segments),
+    [segments],
+  );
+  /** Alias histórico: lectura por estrofa (no visual intercalado). */
+  const segmentsOrdered = segmentsReadingOrdered;
 
   const pdfMaxFontPx = useMemo(
     () => Math.min(26, Math.max(9, 14 + pdfFontDelta)),
@@ -617,14 +625,25 @@ export default function LiveEditor({
         return flowBreakDashRe.test(last);
       });
 
+      const start = segmentIdOrder.indexOf(segId);
+      if (start < 0) return;
+
+      const startSeg = segmentsReadingOrdered[start];
+      const startPrefix = segmentStanzaPrefix(startSeg?.segment_name);
+      /** Cadena de pegado: solo el resto de la misma estrofa (no derrama a Verse2). */
+      const pasteChainIds = [];
+      for (let i = start; i < segmentsReadingOrdered.length; i++) {
+        const seg = segmentsReadingOrdered[i];
+        if (segmentStanzaPrefix(seg?.segment_name) !== startPrefix) break;
+        pasteChainIds.push(seg.id);
+      }
+
       // Si no generó “cadena” (<=1 fragmento), mantenemos el paste normal,
       // excepto cuando incluye guion alto: ahí debe saltar al siguiente segmento.
       if (fragments.length <= 1) {
         if (dashTokenIdx === -1) return;
 
         e.preventDefault();
-        const start = segmentIdOrder.indexOf(segId);
-        if (start < 0) return;
 
         const onlyText = fragments[0] ?? "";
         if (lang === "es") {
@@ -636,7 +655,7 @@ export default function LiveEditor({
         }
 
         const focusOffset = dashTokenIdx + 1;
-        const nextId = segmentIdOrder[start + focusOffset];
+        const nextId = pasteChainIds[focusOffset] ?? segmentIdOrder[start + focusOffset];
         if (nextId) {
           requestAnimationFrame(() => {
             const id =
@@ -650,22 +669,16 @@ export default function LiveEditor({
       }
 
       e.preventDefault();
-      const start = segmentIdOrder.indexOf(segId);
-      if (start < 0) return;
 
-      const room = segmentIdOrder.length - start;
+      const room = pasteChainIds.length;
       if (fragments.length > room) {
         toast.message(
-          `Solo caben ${room} segmento(s) desde aquí; se omitieron ${fragments.length - room} fragmento(s).`,
+          `Solo caben ${room} segmento(s) en ${startPrefix || "esta sección"}; se omitieron ${fragments.length - room} fragmento(s).`,
         );
       }
 
-      for (
-        let i = 0;
-        i < fragments.length && start + i < segmentIdOrder.length;
-        i++
-      ) {
-        const id = segmentIdOrder[start + i];
+      for (let i = 0; i < fragments.length && i < pasteChainIds.length; i++) {
+        const id = pasteChainIds[i];
         const text = fragments[i];
         if (lang === "es") {
           onSpanishChange(id, text);
@@ -680,7 +693,7 @@ export default function LiveEditor({
       // el texto posterior al guion.
       if (dashTokenIdx !== -1) {
         const focusOffset = dashTokenIdx + 1;
-        const nextId = segmentIdOrder[start + focusOffset];
+        const nextId = pasteChainIds[focusOffset];
         if (nextId) {
           requestAnimationFrame(() => {
             const id =
@@ -694,6 +707,7 @@ export default function LiveEditor({
     },
     [
       segmentIdOrder,
+      segmentsReadingOrdered,
       onSpanishChange,
       onEnglishChange,
       scheduleSaveSpanish,
@@ -867,7 +881,7 @@ export default function LiveEditor({
                 pdf={pdf}
                 pageNumber={p}
                 scale={scale}
-                segmentsOrdered={segmentsOrdered}
+                segmentsOrdered={segmentsVisualOrdered}
                 spanishById={spanishById}
                 englishById={englishById}
                 controlFlujoById={controlFlujoById}

@@ -48,6 +48,7 @@ import {
 } from "../../utils/instrumentationFilterPresets";
 import { matchesMultiTokenSearch } from "../../utils/sanitize";
 import {
+  ensureImslpCatalogCache,
   ensureObrasCache,
   removeObraFromCache,
   upsertObraInCache,
@@ -60,6 +61,7 @@ import {
 } from "../../utils/repertoireSelectionStorage";
 import { formatProgramaVigenteLine } from "../../utils/repertoireProgramaFormat";
 import LegacyTag from "../../components/repertoire/LegacyTag";
+import SinScoreTag from "../../components/repertoire/SinScoreTag";
 import ObraEnProgramasChip from "../../components/repertoire/ObraEnProgramasChip";
 import CicloNmaChip from "../../components/repertoire/CicloNmaChip";
 import { useCicloNmaObraMap } from "../../hooks/useCicloNmaObraMap";
@@ -78,6 +80,7 @@ import {
   getObraEstadoTitleTag,
 } from "../../utils/obraEstadoStyles";
 import { composerPersonLabel } from "../../utils/composerPersonLabel";
+import { obraHasScoreRow } from "../../utils/obraScorePresence";
 
 // --- ICONOS ADICIONALES ---
 const IconColumns = ({ size = 20, className = "" }) => (
@@ -609,6 +612,7 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
   const [percussionFilter, setPercussionFilter] = useState("all");
   const [strictMode, setStrictMode] = useState(false);
   const [showLegacyOficialSinDrive, setShowLegacyOficialSinDrive] = useState(false);
+  const [showSinScore, setShowSinScore] = useState(false);
   const [showYaProgramado, setShowYaProgramado] = useState(false);
   const [showYaProgramadoExportModal, setShowYaProgramadoExportModal] = useState(false);
 
@@ -686,6 +690,11 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
     [works],
   );
 
+  const sinScoreCount = useMemo(
+    () => works.filter((w) => !w.has_score).length,
+    [works],
+  );
+
   // Lista de solicitantes que tienen al menos una obra en Solicitud o Pendiente (para el filtro)
   const solicitantesOptions = useMemo(() => {
     const seen = new Set();
@@ -746,7 +755,14 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
     )
   `;
 
-  useEffect(() => { fetchWorks(); fetchTags(); }, []);
+  useEffect(() => {
+    fetchWorks();
+    fetchTags();
+    // Prefetch IMSLP en background: Explorar abre desde memoria/IDB sin spinner largo.
+    void ensureImslpCatalogCache(supabase).catch((e) => {
+      console.warn("RepertoireView: prefetch IMSLP cache", e);
+    });
+  }, []);
 
   // Abrir obra por editId (ej. desde ArreglosDashboard)
   const editIdParam = searchParams.get("editId");
@@ -777,7 +793,7 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
   }, [newObraParam, canEdit]);
 
   // Resetear página al filtrar
-  useEffect(() => { setCurrentPage(1); }, [filters, selectedTags, instrFilters, stringsFilter, percussionFilter, strictMode, sortConfig, pageSize, mobileQuickSearch, showYaProgramado]);
+  useEffect(() => { setCurrentPage(1); }, [filters, selectedTags, instrFilters, stringsFilter, percussionFilter, strictMode, sortConfig, pageSize, mobileQuickSearch, showYaProgramado, showSinScore, showLegacyOficialSinDrive]);
 
   useEffect(() => {
     if (!showYaProgramado) setShowYaProgramadoExportModal(false);
@@ -904,6 +920,7 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
       programas_vigentes: programas_ya_programado,
       ya_programado: programas_ya_programado.length > 0,
       primer_programa_fecha_desde: programas_ya_programado[0]?.fecha_desde || null,
+      has_score: obraHasScoreRow(w.obras_particellas),
     };
   };
 
@@ -984,6 +1001,7 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
     setFilters({ titulo: "", compositor: "", pais: "", arreglador: "", estado: "Todos", solicitante: "", duracionMin: "", duracionMax: "", fechaDesde: "", fechaHasta: "", observaciones: "" });
     setSelectedTags(new Set()); setInstrFilters([]); setStringsFilter("all"); setPercussionFilter("all"); setStrictMode(false);
     setShowLegacyOficialSinDrive(false);
+    setShowSinScore(false);
     setShowYaProgramado(false);
     setMobileQuickSearch("");
   };
@@ -1032,6 +1050,7 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
       ) {
         return false;
       }
+      if (showSinScore && work.has_score) return false;
       if (showYaProgramado && !work.ya_programado) return false;
       if (filters.solicitante && String(work.id_usuario_carga) !== String(filters.solicitante)) return false;
 
@@ -1100,7 +1119,7 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
         sensitivity: "base",
       });
     });
-  }, [works, filters, selectedTags, instrFilters, stringsFilter, percussionFilter, sortConfig, strictMode, showLegacyOficialSinDrive, showYaProgramado, mobileQuickSearch]);
+  }, [works, filters, selectedTags, instrFilters, stringsFilter, percussionFilter, sortConfig, strictMode, showLegacyOficialSinDrive, showSinScore, showYaProgramado, mobileQuickSearch]);
 
   const filteredWorkIds = useMemo(
     () => allFilteredWorks.map((w) => w.id),
@@ -1431,6 +1450,14 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
         onRemove: () => setShowLegacyOficialSinDrive(false),
       });
     }
+    if (showSinScore) {
+      chips.push({
+        key: "sin-score",
+        label: "Sin score",
+        tone: "amber",
+        onRemove: () => setShowSinScore(false),
+      });
+    }
     if (showYaProgramado) {
       chips.push({
         key: "ya-programado",
@@ -1447,6 +1474,7 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
     selectedTagObjects,
     selectedTags,
     showLegacyOficialSinDrive,
+    showSinScore,
     showYaProgramado,
     stringsFilter,
     percussionFilter,
@@ -1570,6 +1598,20 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
               title='Mostrar obras "Oficial" sin link de Drive'
             >
               Legacy: Oficial sin Drive ({legacyOficialSinDriveCount})
+            </button>
+          )}
+          {sinScoreCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowSinScore((v) => !v)}
+              className={`hidden md:inline-flex text-xs font-bold px-3 py-1.5 rounded border transition-colors ${
+                showSinScore
+                  ? "bg-amber-50 border-amber-300 text-amber-800"
+                  : "bg-white border-amber-200 text-amber-800 hover:bg-amber-50"
+              }`}
+              title="Mostrar obras sin particella Score/Director"
+            >
+              Sin score ({sinScoreCount})
             </button>
           )}
           {canEdit && (
@@ -1784,7 +1826,10 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
                       {visibleColumns.pais && <div className="truncate text-slate-500 text-xs">{work.pais_nombre || <span className="text-slate-300 italic">-</span>}</div>}
                       {visibleColumns.obra && (
                         <div className="min-w-0 flex flex-col justify-center gap-1 w-full">
-                          <div className="text-slate-800 leading-tight line-clamp-2"><RichTextPreview content={work.titulo} /></div>
+                          <div className="flex min-w-0 flex-wrap items-center gap-1">
+                            <div className="text-slate-800 leading-tight line-clamp-2 min-w-0"><RichTextPreview content={work.titulo} /></div>
+                            {!work.has_score ? <SinScoreTag size="xs" /> : null}
+                          </div>
                           {work.comentarios?.trim() && (
                             <div
                               className="w-full p-1 rounded shadow-sm border border-amber-200/80 bg-amber-50/90 text-amber-900 text-[9px] leading-tight line-clamp-1 hover:line-clamp-2 transition-[line-clamp] cursor-default"
@@ -2337,6 +2382,20 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
                           Legacy
                         </button>
                       )}
+                      {sinScoreCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowSinScore((v) => !v)}
+                          className={`h-8 shrink-0 rounded-lg border px-2 text-[10px] font-bold ${
+                            showSinScore
+                              ? "border-amber-300 bg-amber-50 text-amber-800"
+                              : "border-amber-200 bg-white text-amber-800"
+                          }`}
+                          title="Mostrar obras sin particella Score/Director"
+                        >
+                          Sin score
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => setShowYaProgramado((v) => !v)}
@@ -2444,6 +2503,7 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
                               <div className="line-clamp-2 min-w-0">
                                 <RichTextPreview content={work.titulo} />
                               </div>
+                              {!work.has_score ? <SinScoreTag size="xs" /> : null}
                               {(() => {
                                 const tag = getObraEstadoTitleTag(work.estado, { variant: "mobile" });
                                 return tag ? (

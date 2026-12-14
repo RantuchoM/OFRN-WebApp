@@ -8,6 +8,7 @@ import { buildMusicianCoverPdf } from "../../utils/particellaMusicianCover";
 import {
   buildMembershipIndex,
   buildMusicianParticellaBundles,
+  groupMusicianBundlesByGeo,
   safeFileToken,
 } from "../../utils/buildMusicianParticellaBundles";
 import {
@@ -205,10 +206,21 @@ export default function ParticellaByMusicianExport({
     return allBundles.filter((b) => sel.has(String(b.musicianId)));
   }, [allBundles, selectedMusicianIds]);
 
-  /** Grupos con separador cuando orden = instrumento | ensamble */
+  /** Grupos con separador cuando orden = instrumento | ensamble | localidad | región */
   const musicianGroups = useMemo(() => {
-    if (sortMode !== "instrument" && sortMode !== "ensamble") {
+    if (
+      sortMode !== "instrument" &&
+      sortMode !== "ensamble" &&
+      sortMode !== "localidad" &&
+      sortMode !== "region"
+    ) {
       return [{ key: "_all", label: null, bundles: allBundles }];
+    }
+    if (sortMode === "localidad" || sortMode === "region") {
+      return groupMusicianBundlesByGeo(
+        allBundles,
+        sortMode === "region" ? "region" : "localidad",
+      );
     }
     const groups = [];
     const indexByKey = new Map();
@@ -232,6 +244,11 @@ export default function ParticellaByMusicianExport({
     }
     return groups;
   }, [allBundles, sortMode]);
+
+  const isMultiFileOutput =
+    outputMode === "per_musician" ||
+    outputMode === "per_localidad" ||
+    outputMode === "per_region";
 
   const toggleObra = (obraId) => {
     const key = String(obraId);
@@ -445,6 +462,59 @@ export default function ParticellaByMusicianExport({
     const nom = safeFileToken(program?.nomenclador || program?.id, "Prog");
 
     try {
+      const saveMultiPdfs = async (pdfs, { zipName, folderName }) => {
+        if (destination === "local") {
+          const zip = new PizZip();
+          for (const f of pdfs) {
+            zip.file(f.fileName, f.bytes);
+          }
+          const zipBlob = zip.generate({
+            type: "blob",
+            compression: "DEFLATE",
+          });
+          saveAs(zipBlob, zipName);
+          globalResults.push({
+            title: `${pdfs.length} PDF(s) en ZIP`,
+            downloadedLocal: true,
+          });
+          return;
+        }
+        const { data: folderData, error: folderErr } =
+          await supabase.functions.invoke("manage-drive", {
+            body: {
+              action: "create_particella_musician_folder",
+              folderName,
+            },
+          });
+        if (folderErr || !folderData?.folderId) {
+          throw new Error(
+            folderErr?.message ||
+              folderData?.error ||
+              "No se pudo crear la carpeta en Drive",
+          );
+        }
+        const token = await ensureGoogleAccessToken();
+        for (const f of pdfs) {
+          const blob = new Blob([f.bytes], { type: "application/pdf" });
+          await yieldExportLoop();
+          const up = await uploadPdfToFolder(
+            blob,
+            f.fileName,
+            folderData.folderId,
+            token,
+          );
+          globalResults.push({
+            title: f.title,
+            link: up.webViewLink || null,
+          });
+        }
+        globalResults.unshift({
+          title: `Carpeta ${folderData.name || ""}`,
+          link: folderData.webViewLink || null,
+          isFolder: true,
+        });
+      };
+
       if (outputMode === "single") {
         const allItems = [];
         for (const bundle of selectedBundles) {
@@ -487,6 +557,52 @@ export default function ParticellaByMusicianExport({
             link: up.webViewLink || null,
           });
         }
+      } else if (
+        outputMode === "per_localidad" ||
+        outputMode === "per_region"
+      ) {
+        const by = outputMode === "per_region" ? "region" : "localidad";
+        const geoGroups = groupMusicianBundlesByGeo(selectedBundles, by);
+        const pdfs = [];
+        for (const group of geoGroups) {
+          const allItems = [];
+          for (const bundle of group.bundles) {
+            stepRef.current += 1;
+            setProgress({
+              current: stepRef.current,
+              total: totalSteps,
+              label: `${group.label}: ${bundle.displayName}`,
+            });
+            await yieldExportLoop();
+            const { bytes, outlines } = await buildMusicianPdfBuffers(
+              bundle,
+              stepRef,
+            );
+            allItems.push({
+              buffer: bytes,
+              title: bundle.displayName,
+              outlineChildren: outlines,
+            });
+          }
+          const merged = await mergeSequential(allItems, {
+            padOddPages: false,
+          });
+          await yieldExportLoop();
+          const prefix = by === "region" ? "Region" : "Localidad";
+          pdfs.push({
+            fileName: `${prefix}_${safeFileToken(group.label, prefix)}_${nom}.pdf`,
+            bytes: new Uint8Array(merged),
+            title: group.label,
+          });
+        }
+        await saveMultiPdfs(pdfs, {
+          zipName:
+            by === "region"
+              ? `GiraPorRegion_${nom}.zip`
+              : `GiraPorLocalidad_${nom}.zip`,
+          folderName:
+            by === "region" ? `${nom}_PorRegion` : `${nom}_PorLocalidad`,
+        });
       } else {
         // per musician
         const pdfs = [];
@@ -506,57 +622,10 @@ export default function ParticellaByMusicianExport({
             title: bundle.displayName,
           });
         }
-
-        if (destination === "local") {
-          const zip = new PizZip();
-          for (const f of pdfs) {
-            zip.file(f.fileName, f.bytes);
-          }
-          const zipBlob = zip.generate({
-            type: "blob",
-            compression: "DEFLATE",
-          });
-          saveAs(zipBlob, `GiraPorMusico_${nom}.zip`);
-          globalResults.push({
-            title: `${pdfs.length} PDF(s) en ZIP`,
-            downloadedLocal: true,
-          });
-        } else {
-          const { data: folderData, error: folderErr } =
-            await supabase.functions.invoke("manage-drive", {
-              body: {
-                action: "create_particella_musician_folder",
-                folderName: `${nom}_PorMusico`,
-              },
-            });
-          if (folderErr || !folderData?.folderId) {
-            throw new Error(
-              folderErr?.message ||
-                folderData?.error ||
-                "No se pudo crear la carpeta en Drive",
-            );
-          }
-          const token = await ensureGoogleAccessToken();
-          for (const f of pdfs) {
-            const blob = new Blob([f.bytes], { type: "application/pdf" });
-            await yieldExportLoop();
-            const up = await uploadPdfToFolder(
-              blob,
-              f.fileName,
-              folderData.folderId,
-              token,
-            );
-            globalResults.push({
-              title: f.title,
-              link: up.webViewLink || null,
-            });
-          }
-          globalResults.unshift({
-            title: `Carpeta ${folderData.name || ""}`,
-            link: folderData.webViewLink || null,
-            isFolder: true,
-          });
-        }
+        await saveMultiPdfs(pdfs, {
+          zipName: `GiraPorMusico_${nom}.zip`,
+          folderName: `${nom}_PorMusico`,
+        });
       }
 
       setResults(globalResults);
@@ -590,6 +659,8 @@ export default function ParticellaByMusicianExport({
             <option value="alpha">Alfabético</option>
             <option value="instrument">Instrumento</option>
             <option value="ensamble">Ensamble</option>
+            <option value="localidad">Localidad</option>
+            <option value="region">Región</option>
           </select>
         </label>
         <label className="flex items-center gap-1.5 text-[11px] text-slate-600">
@@ -604,6 +675,8 @@ export default function ParticellaByMusicianExport({
           >
             <option value="single">Un solo PDF</option>
             <option value="per_musician">Un PDF por músico</option>
+            <option value="per_localidad">Unir por localidad</option>
+            <option value="per_region">Unir por región</option>
           </select>
         </label>
         <label
@@ -802,6 +875,23 @@ export default function ParticellaByMusicianExport({
                                       {bundle.ensambles.join(", ")}
                                     </span>
                                   )}
+                                {(sortMode === "localidad" ||
+                                  sortMode === "region" ||
+                                  outputMode === "per_localidad" ||
+                                  outputMode === "per_region") && (
+                                  <span className="block text-[10px] text-slate-500">
+                                    {sortMode === "region" ||
+                                    outputMode === "per_region"
+                                      ? bundle.regionLabel
+                                      : bundle.localidadLabel}
+                                    {sortMode !== "region" &&
+                                    outputMode !== "per_region" &&
+                                    bundle.regionLabel &&
+                                    bundle.regionLabel !== "Sin región"
+                                      ? ` · ${bundle.regionLabel}`
+                                      : ""}
+                                  </span>
+                                )}
                                 <span className="mt-0.5 block text-[10px] text-slate-400">
                                   {bundle.parts.length} parte
                                   {bundle.parts.length !== 1 ? "s" : ""}
@@ -905,7 +995,11 @@ export default function ParticellaByMusicianExport({
             : ""}
           {outputMode === "per_musician"
             ? " Salida: un PDF por músico (zip o carpeta Drive)."
-            : " Salida: un solo PDF con todos."}
+            : outputMode === "per_localidad"
+              ? " Salida: un PDF por localidad de residencia (músicos unidos; zip o carpeta Drive)."
+              : outputMode === "per_region"
+                ? " Salida: un PDF por región de residencia (músicos unidos; zip o carpeta Drive)."
+                : " Salida: un solo PDF con todos."}
         </p>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <button
@@ -922,9 +1016,7 @@ export default function ParticellaByMusicianExport({
             ) : (
               <>
                 <IconDownload size={14} />
-                {outputMode === "per_musician"
-                  ? "Descargar ZIP"
-                  : "Descargar PDF"}
+                {isMultiFileOutput ? "Descargar ZIP" : "Descargar PDF"}
               </>
             )}
           </button>

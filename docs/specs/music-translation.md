@@ -62,18 +62,29 @@ Utilidades: `src/utils/musicTranslationPoetics.js`. Persistencia: `updateSegment
 
 ## Lógica de estrofas (secciones)
 
-Los segmentos se agrupan visualmente por **prefijo de `segment_name`**: todo lo que va **antes del primer carácter `.`**.
+Los segmentos se agrupan por **prefijo de `segment_name`**: todo lo que va **antes del primer carácter `.`**.
 
 - Ejemplo: `Chorus1.1` y `Chorus1.31` → prefijo `Chorus1` → un bloque bajo el encabezado **CHORUS 1**.
-- `Verse 2.1` → prefijo `Verse 2` → **VERSE 2**.
+- `Verse1.1` / `Verse2.1` → **VERSE 1** y **VERSE 2**.
 
-**Algoritmo (JS):**
+**Letras apiladas (worksheet con 2 estrofas):** en el PDF, Verse1 y Verse2 suelen ocupar la misma X con Y distinto (V1 arriba, V2 abajo). El **orden visual puro** intercala `Verse1.n` / `Verse2.n` y mezclaba Tab, pegado, estructura y paneles de texto. Por eso hay dos órdenes:
 
-1. `prefix = segment_name.trim()`; si existe `.`, `prefix = segment_name.slice(0, segment_name.indexOf("."))`; si queda vacío, usar `—`.
-2. Recorrer `segmentsOrdered` (orden visual PDF); cada vez que `prefix` cambie respecto al segmento anterior, abrir un nuevo bloque con cabecera.
-3. **Título legible** (`formatStanzaHeading`): si el prefijo coincide con `^([A-Za-z_]+)\s*(\d+)$` (con o sin espacio antes del número), mostrar `PALABRA + espacio + número` en mayúsculas; si no, `prefix.toUpperCase()` (sustituyendo `_` por espacio). Para prefijos compactos tipo `Chorus1` (sin espacio), también se acepta `^([A-Za-z_]+)(\d+)$` sobre el prefijo sin espacios internos.
+| Orden | Uso |
+|-------|-----|
+| Visual (`sortSegmentsByPdfVisualOrder`) | Posicionar overlays en el canvas PDF |
+| Lectura por estrofa (`sortSegmentsByStanzaReadingOrder`) | Tab, pegado, vista estructura, paneles «Texto con/sin guiones» |
 
-En **estructura**, cada bloque de estrofa muestra la etiqueta **Estrofa** y un borde/acento violeta para separar visualmente grupos de rimas y secciones.
+**Algoritmo de agrupación (`groupSegmentsByStanzaPrefix`):**
+
+1. `prefix = segment_name` hasta el primer `.` (o nombre completo si no hay punto).
+2. Recorrer en orden visual y **coalescer** todos los segmentos del mismo prefijo en un solo bloque (no abrir un bloque nuevo cada vez que el prefijo reaparece intercalado).
+3. Orden de bloques = primera aparición visual del prefijo.
+4. Dentro del bloque: `orden_secuencia` / sufijo numérico (`Verse1.12` → 12), luego geometría.
+5. **Título legible** (`formatStanzaHeading`): `Chorus1` → `CHORUS 1`, etc.
+
+**Pegado:** la cadena de fragmentos se reparte solo dentro de la **misma estrofa** (mismo prefijo) a partir del campo activo, para no derramar la letra de Verse1 en Verse2.
+
+En **estructura**, cada bloque de estrofa muestra la etiqueta **Estrofa** y un borde/acento violeta.
 
 Índice SQL sugerido: `(partitura_id, segment_name)` — `idx_segment_name_prefix` en migración y `schema.sql`.
 
@@ -93,19 +104,26 @@ En **estructura**, cada bloque de estrofa muestra la etiqueta **Estrofa** y un b
 - **`control_flujo`**: guardado inmediato al ciclar; flash en bloque.
 - **Exportación**: PDF con AcroForms rellenados (`buildTranslatedPdfBytes`).
 
-## Orden visual (lectura en el PDF)
+## Orden visual (geometría en el PDF)
 
 1. `page_number` ascendente  
 2. **Arriba → abajo**: mayor `rect_y + rect_h` primero  
 3. **Izquierda → derecha**: `rect_x` ascendente  
 4. Misma fila si |ΔY| ≤ `PDF_VISUAL_ROW_TOLERANCE_PT` (4 pt).
 
-`src/utils/segmentVisualOrder.js`.
+`src/utils/segmentVisualOrder.js` — solo para colocar campos sobre el canvas.
 
-## Orden de tabulación (PDF y estructura)
+## Orden de tabulación y pegado (PDF y estructura)
 
-- **PDF**: Tab / Shift+Tab por idioma en orden visual global (`music-tr-pdf-es-{id}` / `en-{id}`).
-- **Estructura**: orden DOM natural por columnas.
+- **PDF y estructura**: Tab / Shift+Tab / espacio / guion / pegado en cadena usan **orden de lectura por estrofa** (`sortSegmentsByStanzaReadingOrder`), no el intercalado visual.
+- IDs de foco: `music-tr-pdf-es-{id}` / `en-{id}`; estructura: `music-tr-structure-…`.
+
+## Paneles «Texto con/sin guiones»
+
+- Menú **Previsualizar** → abre sidebar derecho (ancho mínimo 280 px; no colapsa a 0).
+- **Con guiones**: concatena ES respetando guiones de sílaba y `control_flujo`.
+- **Sin guiones**: quita guiones altos / `*`, convierte `_` y `·` (NBSP) en espacios.
+- Bloques por estrofa coalescida (mismo algoritmo que estructura).
 
 ## Storage
 
@@ -130,7 +148,7 @@ Login propio (`integrantes` + anon key) sin Supabase Auth en muchos despliegues;
 | Artefacto | Estado |
 |-----------|--------|
 | `docs/specs/music-translation.md` | Listo |
-| `src/utils/musicTranslationFlow.js` | Implementado (`control_flujo`, estrofas) |
+| `src/utils/musicTranslationFlow.js` | Implementado (`control_flujo`, estrofas coalescidas, orden lectura) |
 | `src/utils/pdfFieldExtractor.js` | Implementado |
 | `src/services/translationService.js` | Implementado (`control_flujo`) |
 | `src/views/MusicTranslation/MusicTranslationView.jsx` | Implementado |

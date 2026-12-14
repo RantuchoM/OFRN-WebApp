@@ -16,8 +16,9 @@ Módulo para la descarga masiva y unificación de particellas de un programa, in
    - 1 PDF de la parte por obra (cuerdas vía contenedor; no multiplica atriles).  
    - Obras y músicos: todos ON por defecto, destildables. La sync de selección solo reacciona a cambios de IDs (no a nueva referencia del array `obras`/`allBundles`), para no re-tildar lo destildado a mano.
    - Overlay: «no cierres la pestaña»; si se oculta, el trabajo sigue (el spinner CSS puede verse quieto). `beforeunload` pide confirmación al cerrar/recargar.  
-   - Orden: alfabético / `id_instr` / ensamble regional (`isRegionalConvocatoriaEnsamble`); desempate apellido.  
-   - Salida: un PDF único, o un PDF por músico (ZIP local / subcarpeta Drive con timestamp si el nombre base ya existe).  
+   - Orden: alfabético / `id_instr` / ensamble regional (`isRegionalConvocatoriaEnsamble`) / **localidad** / **región** (residencia vía `resolveLocalidadResidencia`); desempate apellido.  
+   - Salida: un PDF único; un PDF por músico; **unir por localidad**; **unir por región**. Las dos últimas generan un PDF por grupo (marcadores por músico) → ZIP local / carpeta Drive (`_PorLocalidad` / `_PorRegion`). Localidad/región = residencia del integrante (no sede de viáticos).  
+
    - **Marcadores**: PDF por músico → Portada + obra; PDF unificado → músico (hijos: Portada + obras).  
    - Multi-versión: selector; default primera.
 3. **Filtrado**  

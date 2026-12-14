@@ -1,3 +1,8 @@
+import {
+  compareSegmentsByPdfVisualOrder,
+  sortSegmentsByPdfVisualOrder,
+} from "./segmentVisualOrder";
+
 /** Valores permitidos en `traduccion_segments.control_flujo` */
 export const CONTROL_FLUJO_VALUES = [
   "none",
@@ -179,6 +184,46 @@ export function segmentStanzaPrefix(segmentName) {
 }
 
 /**
+ * Índice de secuencia dentro de la estrofa (para `Verse1.12` → 12).
+ * Prefiere `orden_secuencia` persistido; si falta, parsea el sufijo tras el punto.
+ *
+ * @param {{ segment_name?: string, orden_secuencia?: number | null }} seg
+ * @returns {number | null}
+ */
+export function segmentSequenceIndex(seg) {
+  const fromCol = Number(seg?.orden_secuencia);
+  if (Number.isFinite(fromCol) && fromCol > 0) return fromCol;
+  const name = String(seg?.segment_name ?? "");
+  const m = name.match(/\.(\d+)\s*$/);
+  if (m) return parseInt(m[1], 10);
+  return null;
+}
+
+/**
+ * Orden dentro de una misma estrofa: secuencia numérica, luego geometría PDF.
+ *
+ * @param {object} a
+ * @param {object} b
+ * @param {(a: object, b: object) => number} [visualCompare]
+ */
+export function compareSegmentsWithinStanza(a, b, visualCompare) {
+  const sa = segmentSequenceIndex(a);
+  const sb = segmentSequenceIndex(b);
+  if (sa != null && sb != null && sa !== sb) return sa - sb;
+  if (sa != null && sb == null) return -1;
+  if (sa == null && sb != null) return 1;
+  if (typeof visualCompare === "function") {
+    const v = visualCompare(a, b);
+    if (v !== 0) return v;
+  }
+  return String(a?.segment_name ?? "").localeCompare(
+    String(b?.segment_name ?? ""),
+    undefined,
+    { numeric: true },
+  );
+}
+
+/**
  * Título de sección legible: `Chorus1` → `CHORUS 1`, `Verse2` → `VERSE 2`.
  * Regex: parte alfabética + parte numérica opcional al final del prefijo.
  *
@@ -199,24 +244,54 @@ export function formatStanzaHeading(prefix) {
 }
 
 /**
- * @param {{ segment_name: string }[]} segmentsOrdered
+ * Agrupa por prefijo de estrofa **coalesciendo** segmentos intercalados en el
+ * PDF (p. ej. Verse1 / Verse2 apilados bajo el mismo sistema). El orden de
+ * bloques sigue la primera aparición visual; dentro de cada bloque se ordena
+ * por `orden_secuencia` / sufijo numérico.
+ *
+ * @param {{ segment_name: string }[]} segmentsOrdered — idealmente orden visual PDF
+ * @param {(a: object, b: object) => number} [visualCompare]
  * @returns {{ prefix: string; segments: typeof segmentsOrdered }[]}
  */
-export function groupSegmentsByStanzaPrefix(segmentsOrdered) {
-  const groups = [];
-  let curPrefix = null;
-  let cur = [];
-  for (const seg of segmentsOrdered) {
+export function groupSegmentsByStanzaPrefix(
+  segmentsOrdered,
+  visualCompare = compareSegmentsByPdfVisualOrder,
+) {
+  const prefixOrder = [];
+  const buckets = new Map();
+
+  for (const seg of segmentsOrdered || []) {
     const p = segmentStanzaPrefix(seg.segment_name);
-    if (cur.length && p !== curPrefix) {
-      groups.push({ prefix: curPrefix, segments: cur });
-      cur = [];
+    if (!buckets.has(p)) {
+      prefixOrder.push(p);
+      buckets.set(p, []);
     }
-    curPrefix = p;
-    cur.push(seg);
+    buckets.get(p).push(seg);
   }
-  if (cur.length) groups.push({ prefix: curPrefix, segments: cur });
-  return groups;
+
+  return prefixOrder.map((prefix) => {
+    const segs = buckets.get(prefix) || [];
+    segs.sort((a, b) => compareSegmentsWithinStanza(a, b, visualCompare));
+    return { prefix, segments: segs };
+  });
+}
+
+/**
+ * Orden de lectura / edición: estrofa completa → siguiente estrofa (sin
+ * intercalado de letras apiladas). La geometría del overlay PDF sigue siendo
+ * visual; este orden es para Tab, pegado, estructura y paneles de texto.
+ *
+ * @param {object[]} segments
+ * @param {(a: object, b: object) => number} [visualCompare]
+ */
+export function sortSegmentsByStanzaReadingOrder(
+  segments,
+  visualCompare = compareSegmentsByPdfVisualOrder,
+) {
+  const visual = sortSegmentsByPdfVisualOrder(segments);
+  return groupSegmentsByStanzaPrefix(visual, visualCompare).flatMap(
+    (g) => g.segments,
+  );
 }
 
 /**
