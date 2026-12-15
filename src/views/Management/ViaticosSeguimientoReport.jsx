@@ -20,12 +20,17 @@ import {
   IconSearch,
 } from "../../components/ui/Icons";
 import {
+  DEV_REINT_KIND_FILTER_OPTIONS,
   SEGUIMIENTO_FINANCIAL_COLS,
   downloadViaticosSeguimientoExcel,
   downloadViaticosSeguimientoPdf,
   fetchViaticosSeguimientoRows,
   formatMontoArs,
-  formatDevReintLabel,
+  getDevReintAmount,
+  isMoneyRangeFilterActive,
+  matchesDevReintKindFilter,
+  matchesMoneyRangeFilter,
+  parseMoneyRangeBound,
   patchViaticoSeguimiento,
 } from "../../services/viaticosSeguimientoService";
 import SeguimientoColorSelect, {
@@ -252,38 +257,24 @@ const COLUMN_DEFS = [
     key: "anticipo",
     label: "Anticipo",
     align: "right",
-    getValue: (row) =>
-      Number.isFinite(Number(row.anticipo))
-        ? String(roundMoneyKey(row.anticipo))
-        : EMPTY_VALUE,
-    getLabel: (row) =>
-      Number.isFinite(Number(row.anticipo))
-        ? formatMontoArs(row.anticipo)
-        : "(sin anticipo)",
+    filter: "range",
+    getNumber: (row) =>
+      Number.isFinite(Number(row.anticipo)) ? Number(row.anticipo) : null,
   },
   {
     key: "dev_reint",
     label: "Dev/Reint",
     align: "right",
-    getValue: (row) => {
-      if ((Number(row.reintegro) || 0) > 0) return `reint:${roundMoneyKey(row.reintegro)}`;
-      if ((Number(row.devolucion) || 0) > 0) return `dev:${roundMoneyKey(row.devolucion)}`;
-      return EMPTY_VALUE;
-    },
-    getLabel: (row) => formatDevReintLabel(row),
+    filter: "range",
+    getNumber: (row) => getDevReintAmount(row),
   },
   {
     key: "rendicion",
     label: "Rendición",
     align: "right",
-    getValue: (row) =>
-      Number.isFinite(Number(row.rendicion))
-        ? String(roundMoneyKey(row.rendicion))
-        : EMPTY_VALUE,
-    getLabel: (row) =>
-      Number.isFinite(Number(row.rendicion))
-        ? formatMontoArs(row.rendicion)
-        : "(sin rendición)",
+    filter: "range",
+    getNumber: (row) =>
+      Number.isFinite(Number(row.rendicion)) ? Number(row.rendicion) : null,
   },
   {
     key: "color",
@@ -300,8 +291,37 @@ const COLUMN_DEFS = [
   },
 ];
 
-function roundMoneyKey(value) {
-  return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+const VALUE_FILTER_COLS = COLUMN_DEFS.filter((c) => c.filter !== "range");
+const RANGE_FILTER_COLS = COLUMN_DEFS.filter((c) => c.filter === "range");
+
+function emptyValueFilters() {
+  return Object.fromEntries(VALUE_FILTER_COLS.map((c) => [c.key, new Set()]));
+}
+
+function emptyRangeFilters() {
+  return Object.fromEntries(
+    RANGE_FILTER_COLS.map((c) => [c.key, { min: "", max: "" }]),
+  );
+}
+
+function formatRangeBoundLabel(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return String(value);
+  return n.toLocaleString("es-AR", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  });
+}
+
+function rangeFilterButtonText(range) {
+  const min = parseMoneyRangeBound(range?.min);
+  const max = parseMoneyRangeBound(range?.max);
+  if (min == null && max == null) return "Todos";
+  if (min != null && max != null) {
+    return `${formatRangeBoundLabel(min)} – ${formatRangeBoundLabel(max)}`;
+  }
+  if (min != null) return `≥ ${formatRangeBoundLabel(min)}`;
+  return `≤ ${formatRangeBoundLabel(max)}`;
 }
 
 function buildUniqueOptions(rows, col) {
@@ -323,6 +343,97 @@ function buildUniqueOptions(rows, col) {
         sensitivity: "base",
       }),
     );
+}
+
+function ColumnRangeFilter({ label, value, onChange, compact }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef(null);
+  const active = isMoneyRangeFilterActive(value);
+  const buttonText = rangeFilterButtonText(value);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDoc = (e) => {
+      if (!rootRef.current?.contains(e.target)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, [open]);
+
+  const setBound = (bound, raw) => {
+    onChange({
+      min: bound === "min" ? raw : value?.min ?? "",
+      max: bound === "max" ? raw : value?.max ?? "",
+    });
+  };
+
+  return (
+    <div
+      ref={rootRef}
+      className={`relative mt-1 normal-case tracking-normal ${
+        open ? "z-40" : ""
+      }`}
+    >
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        title={buttonText}
+        className={`inline-flex items-center justify-between gap-1 rounded border px-1.5 py-1 text-[10px] font-semibold ${
+          compact ? "w-auto max-w-full" : "w-full min-w-0"
+        } ${
+          active
+            ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+            : "border-slate-200 bg-white text-slate-500 hover:border-slate-300"
+        }`}
+        aria-expanded={open}
+        aria-label={`Filtrar ${label} por rango`}
+      >
+        <span className="inline-flex min-w-0 items-center gap-1">
+          <IconFilter size={11} className="shrink-0" />
+          <span className="truncate">{buttonText}</span>
+        </span>
+      </button>
+
+      {open && (
+        <div className="absolute right-0 z-30 mt-1 w-[min(14rem,70vw)] rounded-lg border border-slate-200 bg-white p-2 shadow-lg">
+          <p className="mb-2 text-[10px] font-semibold text-slate-500">
+            Rango inclusivo · solo Desde = ≥ · solo Hasta = ≤
+          </p>
+          <label className="mb-2 block text-[10px] font-bold text-slate-600">
+            Desde (mín.)
+            <input
+              type="number"
+              inputMode="decimal"
+              step="any"
+              value={value?.min ?? ""}
+              onChange={(e) => setBound("min", e.target.value)}
+              placeholder="Sin mínimo"
+              className="mt-0.5 w-full rounded border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-800 outline-none focus:border-emerald-300"
+            />
+          </label>
+          <label className="mb-2 block text-[10px] font-bold text-slate-600">
+            Hasta (máx.)
+            <input
+              type="number"
+              inputMode="decimal"
+              step="any"
+              value={value?.max ?? ""}
+              onChange={(e) => setBound("max", e.target.value)}
+              placeholder="Sin máximo"
+              className="mt-0.5 w-full rounded border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-800 outline-none focus:border-emerald-300"
+            />
+          </label>
+          <button
+            type="button"
+            className="text-[10px] font-bold text-slate-500 hover:text-slate-800"
+            onClick={() => onChange({ min: "", max: "" })}
+          >
+            Limpiar
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function ColumnValueFilter({
@@ -464,9 +575,9 @@ export default function ViaticosSeguimientoReport({ supabase }) {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState("");
-  const [columnFilters, setColumnFilters] = useState(() =>
-    Object.fromEntries(COLUMN_DEFS.map((c) => [c.key, new Set()])),
-  );
+  const [columnFilters, setColumnFilters] = useState(() => emptyValueFilters());
+  const [rangeFilters, setRangeFilters] = useState(() => emptyRangeFilters());
+  const [devReintKind, setDevReintKind] = useState("");
   const [savingIds, setSavingIds] = useState(() => new Set());
   const [exporting, setExporting] = useState(null);
   const [showAnticipoDetalle, setShowAnticipoDetalle] = useState(false);
@@ -492,9 +603,9 @@ export default function ViaticosSeguimientoReport({ supabase }) {
         year,
       });
       setRows(next);
-      setColumnFilters(
-        Object.fromEntries(COLUMN_DEFS.map((c) => [c.key, new Set()])),
-      );
+      setColumnFilters(emptyValueFilters());
+      setRangeFilters(emptyRangeFilters());
+      setDevReintKind("");
     } catch (err) {
       console.error(err);
       toast.error(err?.message || "No se pudo cargar el seguimiento de viáticos");
@@ -510,23 +621,38 @@ export default function ViaticosSeguimientoReport({ supabase }) {
 
   const filterOptionsByCol = useMemo(() => {
     const out = {};
-    for (const col of COLUMN_DEFS) {
+    for (const col of VALUE_FILTER_COLS) {
       out[col.key] = buildUniqueOptions(rows, col);
     }
     return out;
   }, [rows]);
 
   const hasColumnFilters = useMemo(
-    () => COLUMN_DEFS.some((col) => columnFilters[col.key]?.size > 0),
-    [columnFilters],
+    () =>
+      VALUE_FILTER_COLS.some((col) => columnFilters[col.key]?.size > 0) ||
+      RANGE_FILTER_COLS.some((col) =>
+        isMoneyRangeFilterActive(rangeFilters[col.key]),
+      ),
+    [columnFilters, rangeFilters],
   );
+
+  const hasActiveFilters =
+    hasColumnFilters || Boolean(query.trim()) || Boolean(devReintKind);
 
   const filteredRows = useMemo(() => {
     const q = query.trim();
     return rows.filter((row) => {
-      for (const col of COLUMN_DEFS) {
+      if (!matchesDevReintKindFilter(row, devReintKind)) return false;
+      for (const col of VALUE_FILTER_COLS) {
         const selected = columnFilters[col.key];
         if (selected?.size > 0 && !selected.has(col.getValue(row))) {
+          return false;
+        }
+      }
+      for (const col of RANGE_FILTER_COLS) {
+        if (
+          !matchesMoneyRangeFilter(col.getNumber(row), rangeFilters[col.key])
+        ) {
           return false;
         }
       }
@@ -543,7 +669,7 @@ export default function ViaticosSeguimientoReport({ supabase }) {
         q,
       );
     });
-  }, [rows, query, columnFilters]);
+  }, [rows, query, columnFilters, rangeFilters, devReintKind]);
 
   const totals = useMemo(() => {
     return filteredRows.reduce(
@@ -570,11 +696,15 @@ export default function ViaticosSeguimientoReport({ supabase }) {
     setColumnFilters((prev) => ({ ...prev, [key]: nextSet }));
   }, []);
 
+  const setRangeFilter = useCallback((key, nextRange) => {
+    setRangeFilters((prev) => ({ ...prev, [key]: nextRange }));
+  }, []);
+
   const clearAllFilters = () => {
     setQuery("");
-    setColumnFilters(
-      Object.fromEntries(COLUMN_DEFS.map((c) => [c.key, new Set()])),
-    );
+    setDevReintKind("");
+    setColumnFilters(emptyValueFilters());
+    setRangeFilters(emptyRangeFilters());
   };
 
   const patchRow = useCallback(
@@ -699,6 +829,26 @@ export default function ViaticosSeguimientoReport({ supabase }) {
           </div>
         </div>
 
+        <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
+          Dev/Reint
+          <select
+            value={devReintKind}
+            onChange={(e) => setDevReintKind(e.target.value)}
+            className={`rounded border bg-white px-2 py-1.5 text-xs font-bold ${
+              devReintKind
+                ? "border-emerald-300 text-emerald-800"
+                : "border-slate-200 text-slate-800"
+            }`}
+            aria-label="Filtrar por devolución o reintegro"
+          >
+            {DEV_REINT_KIND_FILTER_OPTIONS.map((opt) => (
+              <option key={opt.value || "all"} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
         <div className="relative min-w-[12rem] flex-1 sm:max-w-xs">
           <IconSearch
             size={14}
@@ -713,7 +863,7 @@ export default function ViaticosSeguimientoReport({ supabase }) {
           />
         </div>
 
-        {(hasColumnFilters || query.trim()) && (
+        {hasActiveFilters && (
           <button
             type="button"
             onClick={clearAllFilters}
@@ -801,13 +951,22 @@ export default function ViaticosSeguimientoReport({ supabase }) {
                       }`}
                     >
                       {col.label}
-                      <ColumnValueFilter
-                        label={col.label}
-                        options={filterOptionsByCol[col.key] || []}
-                        selected={columnFilters[col.key] || new Set()}
-                        onChange={(next) => setColFilter(col.key, next)}
-                        compact={Boolean(col.narrow)}
-                      />
+                      {col.filter === "range" ? (
+                        <ColumnRangeFilter
+                          label={col.label}
+                          value={rangeFilters[col.key] || { min: "", max: "" }}
+                          onChange={(next) => setRangeFilter(col.key, next)}
+                          compact={Boolean(col.narrow)}
+                        />
+                      ) : (
+                        <ColumnValueFilter
+                          label={col.label}
+                          options={filterOptionsByCol[col.key] || []}
+                          selected={columnFilters[col.key] || new Set()}
+                          onChange={(next) => setColFilter(col.key, next)}
+                          compact={Boolean(col.narrow)}
+                        />
+                      )}
                     </th>
                     {col.key === "anticipo" &&
                       showDetalle &&
