@@ -505,6 +505,15 @@ export function formatDevReintLabel(row) {
   return "—";
 }
 
+export {
+  DEV_REINT_KIND_FILTER_OPTIONS,
+  getDevReintAmount,
+  isMoneyRangeFilterActive,
+  matchesDevReintKindFilter,
+  matchesMoneyRangeFilter,
+  parseMoneyRangeBound,
+} from "../utils/viaticosSeguimientoFilters";
+
 const ROW_FILL_ARGB = {
   amarillo: "FFFFF59D",
   verde: "FFA5D6A7",

@@ -12,7 +12,9 @@ Informe en **Gestión → Seguimiento viáticos** (`/management/viaticos_seguimi
 - La misma marca se ve y se cambia en la tabla de viáticos de la gira (`ViaticosTable`, columna Color a la **derecha**) con el control compartido; no hay un segundo sistema de color. En `ViaticosTable` el tinte pinta **toda la fila** salvo **Salida**, **Llegada** y **Días** (quedan blancas). El panel masivo de la gira la ofrece como **tercera opción al cargar** (junto a Editar Datos y Exportar y Comunicar), con el desplegable visible sin entrar a Editar Datos; también sigue en el acordeón de edición combinada.
 - Filtro por año de `programas.fecha_desde` (default: año calendario actual) + búsqueda por nombre/programa.
 - Filtro de **persona** en la barra (y el de columna, mismo estado): valores únicos de apellido y nombre.
-- Filtros por columna (valores únicos con checkboxes) en persona, salida, regreso, programa, anticipo, dev/reint, rendición y color.
+- Filtro de barra **Dev/Reint**: Todos / Solo devoluciones / Solo reintegros (filas con `devolucion` o `reintegro` &gt; 0). Aplica también a Excel/PDF.
+- Filtros por columna (valores únicos con checkboxes) en persona, salida, regreso, programa y color.
+- Filtros por **rango** en columnas numéricas Anticipo, Dev/Reint y Rendición: Desde (≥), Hasta (≤) o ambos (rango inclusivo). Aplica también a Excel/PDF.
 - Export **Excel** y **PDF** de las filas filtradas, con total al pie (anticipo, rendición, dev/reint y desglose).
 - Excel: columnas visibles de la planilla. El desglose de anticipo (`Ant. …`) y de rendición (`Rend. …`) va agrupado y oculto; el `+` de Anticipo y de Rendición lo despliega.
 - PDF apaisado (A4 horizontal): cada fila ocupa dos renglones, anticipo (naranja) arriba y rendición (verde) abajo, como las celdas apiladas de `ViaticosTable`. Persona, salida, regreso, programa, dev/reint y color abarcan las dos filas.
@@ -46,6 +48,7 @@ Migración `20260831201720_giras_viaticos_detalle_seguimiento.sql`:
 | Área | Archivo |
 |------|--------|
 | Servicio | `src/services/viaticosSeguimientoService.js` |
+| Filtros (tipo Dev/Reint + rangos) | `src/utils/viaticosSeguimientoFilters.js` |
 | Control de color | `src/components/viaticos/SeguimientoColorSelect.jsx` (también `ViaticosTable` y panel masivo) |
 | Panel masivo gira | `src/views/Giras/Viaticos/ViaticosBulkEditPanel.jsx` + `ViaticosManager.jsx` |
 | Vista | `src/views/Management/ViaticosSeguimientoReport.jsx` |
@@ -61,6 +64,8 @@ Migración `20260831201720_giras_viaticos_detalle_seguimiento.sql`:
 - [x] Export Excel (detalle de anticipo y rendición agrupado y oculto, total al pie)
 - [x] Export PDF horizontal (anticipo sobre rendición, total al pie)
 - [x] Filtro por persona en la barra, aplicado a ambas exportaciones
+- [x] Filtro de barra Solo devoluciones / Solo reintegros
+- [x] Filtro por rango (Desde/Hasta) en Anticipo, Dev/Reint y Rendición
 - [x] Spec
 - [x] Columna `backup_viatico` asegurada en remoto (`20260831202349_…_ensure`)
 - [x] Colores Dev/Reint invertidos (Dev = celeste, Reint = rojo)
