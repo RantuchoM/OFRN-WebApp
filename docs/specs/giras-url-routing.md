@@ -92,6 +92,7 @@ const url = `${window.location.origin}${window.location.pathname}?tab=giras&view
 ## Dónde se usa
 
 - **Tarjetas de programas (Coordinación)**: `ProgramCardItem` en `EnsembleCoordinatorView.jsx` — botones "Ver Agenda" y "Ver Repertorio" usan `navigate({ pathname: "/", search: "?tab=giras&view=AGENDA&giraId=…" })` y análogo para `REPERTOIRE`.
+- **Proyección del año (Coordinación)**: icono externo de cada fila abre `/?tab=giras&view=REPERTOIRE&giraId=…` en pestaña nueva.
 - **GirasView.jsx**: Lee `searchParams.get("view")`, `searchParams.get("giraId")` y muestra la vista correspondiente; actualiza la URL con `setSearchParams` / `updateView`.
 - **GiraRoster.jsx**: Genera enlace al repertorio con `?tab=giras&view=REPERTOIRE&giraId=…`.
 - **RepertoireView.jsx**: Navega a repertorio de una gira con `setSearchParams({ tab: "giras", view: "REPERTOIRE", giraId })`.

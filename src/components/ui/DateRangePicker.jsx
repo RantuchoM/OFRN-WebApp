@@ -35,6 +35,12 @@ function parseIso(value) {
   }
 }
 
+const CUSTOM_PRESET = {
+  id: "custom",
+  label: "Rango personalizado",
+  range: null,
+};
+
 function buildPresets(today = new Date()) {
   const yearEnd = endOfYear(today);
   return [
@@ -111,11 +117,7 @@ function buildPresets(today = new Date()) {
         };
       },
     },
-    {
-      id: "custom",
-      label: "Rango personalizado",
-      range: null,
-    },
+    CUSTOM_PRESET,
   ];
 }
 
@@ -216,6 +218,8 @@ export default function DateRangePicker({
   end = "",
   onChange,
   className = "",
+  /** Lista de presets; si se omite, usa los presets generales de Giras. */
+  presets: presetsProp,
 }) {
   const [open, setOpen] = useState(false);
   const [draftStart, setDraftStart] = useState(start || "");
@@ -229,7 +233,12 @@ export default function DateRangePicker({
   const panelRef = useRef(null);
   const [panelPos, setPanelPos] = useState({ top: 0, left: 0 });
 
-  const presets = useMemo(() => buildPresets(new Date()), [open]);
+  const presets = useMemo(() => {
+    if (Array.isArray(presetsProp) && presetsProp.length > 0) {
+      return presetsProp;
+    }
+    return buildPresets(new Date());
+  }, [open, presetsProp]);
 
   useEffect(() => {
     if (!open) return;

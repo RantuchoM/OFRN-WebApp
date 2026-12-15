@@ -18,6 +18,8 @@ export default function RepertorioPreparacionSelect({
   title = "Repertorio / Preparación",
   placeholder = "Vincular con Programas...",
   helperText = "* Se mostrará el repertorio de estos programas en la agenda.",
+  /** Máximo de programas seleccionables a la vez (`null` = sin tope). */
+  maxSelected = null,
   supabase = null,
   activeMembersSet = null,
 }) {
@@ -58,6 +60,24 @@ export default function RepertorioPreparacionSelect({
     supabase,
     options,
     activeMembersSet,
+  );
+
+  const handleChange = useCallback(
+    (ids) => {
+      const next = ids || [];
+      const limit =
+        maxSelected != null && Number.isFinite(Number(maxSelected))
+          ? Number(maxSelected)
+          : null;
+      if (limit != null && next.length > limit) {
+        toast.error(
+          `Máximo ${limit} programa${limit === 1 ? "" : "s"} por ensayo`,
+        );
+        return;
+      }
+      onChange?.(next);
+    },
+    [maxSelected, onChange],
   );
 
   const renderParticipationBadge = useCallback(
@@ -150,7 +170,7 @@ export default function RepertorioPreparacionSelect({
         placeholder={placeholder}
         options={filteredOptions}
         selectedIds={selectedIds}
-        onChange={onChange}
+        onChange={handleChange}
         useOptionTypeColors
         optionTrailingActions={
           activeMembersSet?.size ? renderParticipationBadge : undefined
@@ -158,7 +178,19 @@ export default function RepertorioPreparacionSelect({
       />
 
       {helperText ? (
-        <p className="text-[10px] text-emerald-600 mt-2 ml-1">{helperText}</p>
+        <p className="text-[10px] text-emerald-600 mt-2 ml-1">
+          {helperText}
+          {maxSelected != null ? (
+            <>
+              {" "}
+              Máx. {maxSelected} por ensayo
+              {selectedIds.length > 0
+                ? ` (${selectedIds.length}/${maxSelected})`
+                : ""}
+              .
+            </>
+          ) : null}
+        </p>
       ) : null}
     </div>
   );

@@ -54,8 +54,17 @@ ADD COLUMN IF NOT EXISTS id_folder_arcos TEXT;
 COMMENT ON COLUMN public.programas.id_folder_arcos IS 'ID de Google Drive de la carpeta destinada a las particellas de arcos';
 ```
 
+## Quitar obra del programa → limpiar arcos
+Al sacar una obra del repertorio (o reemplazar/borrar el bloque) hay que borrar su carpeta/shortcut de arcos en la gira:
+
+1. Acción EF `delete_work_shortcuts` (`programId`, `obraId`, opcional `repertoireBlockId`).
+2. Destino canónico: `programas.id_folder_arcos` (`Arcos {nomenclador}`), **no** la carpeta `{nomenclador}` suelta (legado de `create_bowing_set`).
+3. Con varios bloques: limpia la subcarpeta `{orden}. {nombreBloque}` si existe + la raíz (legado plano). Sin `repertoireBlockId`, barre también todas las subcarpetas de bloque.
+4. Borra shortcuts, carpetas y scores `[ARCOS]` cuyo nombre contiene el de la carpeta Drive de la obra (`link_drive`).
+5. Callers: `RepertoireManager.removeWork`, `removeDirectRepertorioAssignment` (AssignProgramModal), import REPLACE en `ProgramRepertoire`, `delete_repertoire_block` (borra la subcarpeta de arcos del bloque o limpia ítems si hay un solo bloque), Ciclo NMA / Concerto al desvincular.
+
 ## Estado de Implementación
-- **Edge Function `manage-drive`**: acciones `COPY_FILES_BATCH` y `sync_bowing_to_program` implementadas; `resolveTourArcosShortcutsParent` crea subcarpetas por bloque cuando hay >1 repertorio.
+- **Edge Function `manage-drive`**: acciones `COPY_FILES_BATCH`, `sync_bowing_to_program` y `delete_work_shortcuts` (limpia `Arcos {nomenclador}` / subcarpetas de bloque); `resolveTourArcosShortcutsParent` crea subcarpetas por bloque cuando hay >1 repertorio.
 - **Frontend `ProgramRepertoire.jsx`**:
   - Menú **Arcos** con portal fijo en móvil/desktop y cuatro acciones: «Carpeta de arcos», «Generar toda la gira», «Acomodar Arcos», «Scores para Arcos» (`isEditor`, `isManagement` o `canEdit`).
   - `executeGenerateBowScores` / `executeRepairArcos` reutilizados por el flujo batch y el modal final de scores.

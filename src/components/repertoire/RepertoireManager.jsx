@@ -2767,25 +2767,28 @@ export default function RepertoireManager({
       destructive: true,
     }))) return;
 
-    // Buscar la obra para obtener su id (la EF resuelve el nombre desde link_drive)
+    // Buscar obra + bloque (la EF resuelve el nombre desde link_drive)
     let workObraId = null;
+    let workBlockId = null;
     repertorios.forEach((rep) => {
       const found = rep.repertorio_obras?.find((o) => o.id === itemId);
       if (found?.obras?.id) {
         workObraId = found.obras.id;
+        workBlockId = rep.id;
       }
     });
 
     try {
       setLoading(true);
 
-      // 1. Limpiar shortcuts asociados a la carpeta Drive de la obra
+      // 1. Quitar carpeta/shortcut de arcos de la gira para esta obra
       if (workObraId) {
         await supabase.functions.invoke("manage-drive", {
           body: {
             action: "delete_work_shortcuts",
             programId: programId || giraId,
             obraId: workObraId,
+            repertoireBlockId: workBlockId || undefined,
           },
         });
       }

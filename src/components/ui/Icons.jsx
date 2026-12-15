@@ -1869,6 +1869,72 @@ export const IconExternalLink = ({ size = 24, className = "" }) => (
     <line x1="10" y1="14" x2="21" y2="3" />
   </svg>
 );
+
+/**
+ * Corchete de sistema musical (staff bracket) de altura variable.
+ * Puntas = glifos Bravura SMuFL `bracketTop` / `bracketBottom` (SIL OFL 1.1),
+ * espejados en X para cierre (picos a la izquierda). El tallo es un rectángulo
+ * flexible — misma composición que VexFlow/SMuFL (no estirar los picos).
+ * @see https://w3c.github.io/smufl/latest/tables/staff-brackets-and-dividers.html
+ */
+const BRAVURA_BRACKET_TOP =
+  "M0 0L125 0C285 30 428 104 468 271C469 275 469 278 469 281C469 289 466 293 461 295C452 295 441 288 436 281C426 270 300 138 109 124L8 124C2 124 0 123 0 117Z";
+const BRAVURA_BRACKET_BOTTOM =
+  "M0 0L0-117C0-123 2-124 8-124L109-124C300-138 426-270 436-281C441-288 452-295 461-295C466-293 469-289 469-281C469-278 469-275 468-271C428-104 285-30 125 0Z";
+
+/**
+ * Corchete de sistema musical (Bravura).
+ * `side="end"` (default): picos a la izquierda — cierre `]` a la derecha del tramo.
+ * `side="start"`: picos a la derecha — apertura `[` a la izquierda del tramo.
+ */
+export const IconMusicSystemBracket = ({
+  width = 14,
+  className = "",
+  side = "end",
+}) => {
+  const tipH = Math.round((Number(width) || 14) * (295 / 469));
+  const stemW = Math.max(2.5, (Number(width) || 14) * (125 / 469));
+  const open = side === "start";
+  // y-up Bravura → SVG; scaleX(-1) = picos a la izquierda (cierre)
+  const topTransform = open
+    ? "translate(0 295) scale(1 -1)"
+    : "translate(469 295) scale(-1 -1)";
+  const bottomTransform = open
+    ? "translate(0 0) scale(1 -1)"
+    : "translate(469 0) scale(-1 -1)";
+  return (
+    <span
+      className={`inline-flex h-full flex-col justify-between ${open ? "items-start" : "items-end"} ${className}`}
+      style={{ width }}
+      aria-hidden
+    >
+      <svg
+        width={width}
+        height={tipH}
+        viewBox="0 0 469 295"
+        className="block shrink-0"
+      >
+        <g transform={topTransform}>
+          <path fill="currentColor" d={BRAVURA_BRACKET_TOP} />
+        </g>
+      </svg>
+      <span
+        className="min-h-[2px] flex-1 bg-current"
+        style={{ width: stemW }}
+      />
+      <svg
+        width={width}
+        height={tipH}
+        viewBox="0 0 469 295"
+        className="block shrink-0"
+      >
+        <g transform={bottomTransform}>
+          <path fill="currentColor" d={BRAVURA_BRACKET_BOTTOM} />
+        </g>
+      </svg>
+    </span>
+  );
+};
 export const IconCalendarPlus = ({ size = 24, className = "" }) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"

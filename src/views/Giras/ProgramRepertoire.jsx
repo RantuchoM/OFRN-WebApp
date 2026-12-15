@@ -1055,6 +1055,28 @@ export default function ProgramRepertoire({ supabase, program, onBack, onRefresh
     }
 
     if (mode === DESTINATION_MODES.REPLACE) {
+      const previousWorks = repertorios.find(
+        (b) => Number(b.id) === Number(targetRepoId),
+      )?.repertorio_obras;
+      for (const prev of previousWorks || []) {
+        const prevObraId = Number(prev.obras?.id || prev.id_obra);
+        if (!Number.isFinite(prevObraId) || prevObraId <= 0) continue;
+        try {
+          await supabase.functions.invoke("manage-drive", {
+            body: {
+              action: "delete_work_shortcuts",
+              programId: program.id,
+              obraId: prevObraId,
+              repertoireBlockId: targetRepoId,
+            },
+          });
+        } catch (err) {
+          console.warn(
+            "delete_work_shortcuts (import REPLACE):",
+            err?.message || err,
+          );
+        }
+      }
       const { error: deleteError } = await supabase
         .from("repertorio_obras")
         .delete()

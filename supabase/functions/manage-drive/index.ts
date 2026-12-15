@@ -99,12 +99,12 @@ const DRIVE_SHARED_OPTS_ARCOS = {
   includeItemsFromAllDrives: true,
 };
 
-/** Busca o crea una subcarpeta por nombre exacto bajo `parentId`. */
-async function findOrCreateChildFolder(
+/** Busca una subcarpeta por nombre exacto bajo `parentId` (sin crear). */
+async function findChildFolderId(
   drive: any,
   parentId: string,
   folderName: string,
-): Promise<string> {
+): Promise<string | null> {
   const safeName = escapeDriveQueryLiteral(folderName);
   const q =
     `name = '${safeName}' and '${parentId}' in parents and mimeType = '${FOLDER_MIME}' and trashed = false`;
@@ -115,15 +115,24 @@ async function findOrCreateChildFolder(
       pageSize: 1,
       ...DRIVE_SHARED_OPTS_ARCOS,
     });
-    if (search.data.files?.length) {
-      return search.data.files[0].id as string;
-    }
+    return (search.data.files?.[0]?.id as string) || null;
   } catch (searchErr) {
     console.warn(
-      "[findOrCreateChildFolder] Búsqueda falló, se creará:",
+      "[findChildFolderId] Búsqueda falló:",
       (searchErr as Error)?.message || searchErr,
     );
+    return null;
   }
+}
+
+/** Busca o crea una subcarpeta por nombre exacto bajo `parentId`. */
+async function findOrCreateChildFolder(
+  drive: any,
+  parentId: string,
+  folderName: string,
+): Promise<string> {
+  const existing = await findChildFolderId(drive, parentId, folderName);
+  if (existing) return existing;
   const created = await drive.files.create({
     requestBody: {
       name: folderName,
@@ -238,6 +247,90 @@ function buildArcoDriveLabel(setDriveName: string, obraDriveFolderName: string):
     return `${prefix}${setName}`.trim();
   }
   return `${prefix}${setName} - ${folderName}`.trim();
+}
+
+/** Lista hijos directos (no papelera) de una carpeta Drive. */
+async function listDriveChildren(
+  drive: any,
+  parentId: string,
+): Promise<{ id: string; name: string; mimeType?: string }[]> {
+  const out: { id: string; name: string; mimeType?: string }[] = [];
+  let pageToken: string | undefined;
+  do {
+    const res = await drive.files.list({
+      q: `'${parentId}' in parents and trashed = false`,
+      fields: "nextPageToken, files(id, name, mimeType)",
+      pageSize: 200,
+      pageToken,
+      ...DRIVE_SHARED_OPTS_ARCOS,
+    });
+    for (const f of res.data.files || []) {
+      if (f.id && f.name) out.push({ id: f.id, name: f.name, mimeType: f.mimeType || undefined });
+    }
+    pageToken = res.data.nextPageToken || undefined;
+  } while (pageToken);
+  return out;
+}
+
+/**
+ * Borra en `parentIds` (y, si `includeBlockSubfolders`, en subcarpetas inmediatas)
+ * todo ítem cuyo nombre contenga `obraFolderName` (shortcuts de set, carpetas o scores [ARCOS]).
+ */
+async function deleteArcosItemsMatchingObra(
+  drive: any,
+  parentIds: string[],
+  obraFolderName: string,
+  opts: { includeBlockSubfolders?: boolean } = {},
+): Promise<number> {
+  const needle = String(obraFolderName || "").trim().toLowerCase();
+  if (!needle || !parentIds.length) return 0;
+
+  const parents = new Set<string>(parentIds.filter(Boolean));
+  if (opts.includeBlockSubfolders) {
+    for (const parentId of [...parents]) {
+      try {
+        const kids = await listDriveChildren(drive, parentId);
+        for (const kid of kids) {
+          if (kid.mimeType === FOLDER_MIME) parents.add(kid.id);
+        }
+      } catch (e) {
+        console.warn(
+          "[deleteArcosItemsMatchingObra] No se listaron hijos de",
+          parentId,
+          (e as Error)?.message || e,
+        );
+      }
+    }
+  }
+
+  let deleted = 0;
+  for (const parentId of parents) {
+    let kids: { id: string; name: string }[] = [];
+    try {
+      kids = await listDriveChildren(drive, parentId);
+    } catch (e) {
+      console.warn(
+        "[deleteArcosItemsMatchingObra] list falló",
+        parentId,
+        (e as Error)?.message || e,
+      );
+      continue;
+    }
+    for (const file of kids) {
+      const name = String(file.name || "");
+      if (!name.toLowerCase().includes(needle)) continue;
+      try {
+        await drive.files.delete({ fileId: file.id, ...DRIVE_SHARED_OPTS_ARCOS });
+        deleted += 1;
+      } catch (e) {
+        console.warn(
+          `[deleteArcosItemsMatchingObra] No se pudo borrar ${name}:`,
+          (e as Error)?.message || e,
+        );
+      }
+    }
+  }
+  return deleted;
 }
 
 /** Copia recursivamente el contenido de una carpeta Drive a otra carpeta destino (solo contenido, no la carpeta raíz). */
@@ -2974,9 +3067,13 @@ serve(async (req) => {
       return new Response(JSON.stringify({ success: true, shortcutId: res.data.id }), { headers: corsHeaders });
     }
 
-    // --- ACCIÓN: LIMPIAR SHORTCUTS AL ELIMINAR OBRA ---
+    // --- ACCIÓN: LIMPIAR SHORTCUTS/CARPETAS DE ARCOS AL QUITAR OBRA DEL PROGRAMA ---
+    // Busca en `programas.id_folder_arcos` (`Arcos {nomenclador}`), no en `{nomenclador}` suelto.
+    // Opcional: `repertoireBlockId` limita a esa subcarpeta de bloque (+ raíz por legado plano).
     if (action === "delete_work_shortcuts") {
       const obraIdForDelete = body.obraId || body.id_obra;
+      const repertoireBlockIdForDelete =
+        body.repertoireBlockId || body.id_repertorio || body.blockId || null;
       let folderNameForSearch = "";
 
       if (obraIdForDelete) {
@@ -2986,7 +3083,14 @@ serve(async (req) => {
           .eq("id", obraIdForDelete)
           .single();
         if (obraForDelete) {
-          folderNameForSearch = await resolveObraDriveFolderName(drive, obraForDelete);
+          try {
+            folderNameForSearch = await resolveObraDriveFolderName(drive, obraForDelete);
+          } catch (e) {
+            console.warn(
+              "[delete_work_shortcuts] Sin nombre Drive de obra:",
+              (e as Error)?.message || e,
+            );
+          }
         }
       }
 
@@ -2998,26 +3102,118 @@ serve(async (req) => {
         throw new Error("No se pudo resolver el nombre de carpeta Drive de la obra.");
       }
 
-      const { data: prog } = await supabase.from("programas").select("nomenclador").eq("id", programId).single();
-      const programFolderName = prog?.nomenclador || `Prog_${programId}`;
+      const { data: prog } = await supabase
+        .from("programas")
+        .select("id, nomenclador, id_folder_arcos")
+        .eq("id", programId)
+        .single();
+      if (!prog) throw new Error("Programa no encontrado.");
 
-      const parentSearch = await drive.files.list({
-        q: `name = '${escapeDriveQueryLiteral(programFolderName)}' and '${PROGRAMAS_ARCOS_ROOT_ID}' in parents and trashed = false`,
-        fields: "files(id)"
-      });
+      const tourArcosName = `Arcos ${prog.nomenclador || "Gira"}`;
+      const parentIds: string[] = [];
 
-      if (parentSearch.data.files?.length) {
-        const pId = parentSearch.data.files[0].id;
-        // Buscar archivos que contengan el título de la obra
-        const toDelete = await drive.files.list({
-          q: `'${pId}' in parents and name contains '${escapeDriveQueryLiteral(folderNameForSearch)}' and trashed = false`,
-          fields: "files(id)"
-        });
-        for (const file of (toDelete.data.files || [])) {
-          await drive.files.delete({ fileId: file.id });
+      // 1) Carpeta canónica de arcos de la gira
+      let tourArcosId = prog.id_folder_arcos as string | null;
+      if (tourArcosId) {
+        const stillThere = await getDriveItemName(drive, tourArcosId);
+        if (!stillThere) tourArcosId = null;
+      }
+      if (!tourArcosId) {
+        try {
+          const search = await drive.files.list({
+            q: `name = '${escapeDriveQueryLiteral(tourArcosName)}' and '${PROGRAMAS_ARCOS_ROOT_ID}' in parents and mimeType = '${FOLDER_MIME}' and trashed = false`,
+            fields: "files(id)",
+            pageSize: 1,
+            ...DRIVE_SHARED_OPTS_ARCOS,
+          });
+          tourArcosId = search.data.files?.[0]?.id || null;
+        } catch (e) {
+          console.warn(
+            "[delete_work_shortcuts] Búsqueda Arcos {nomenclador} falló:",
+            (e as Error)?.message || e,
+          );
         }
       }
-      return new Response(JSON.stringify({ success: true }), { headers: corsHeaders });
+
+      if (tourArcosId) {
+        parentIds.push(tourArcosId);
+        // Subcarpeta del bloque (si existe): no crear al borrar.
+        if (repertoireBlockIdForDelete) {
+          try {
+            const { data: blocks } = await supabase
+              .from("programas_repertorios")
+              .select("id, nombre, orden")
+              .eq("id_programa", programId)
+              .order("orden", { ascending: true })
+              .order("id", { ascending: true });
+            if (blocks && blocks.length > 1) {
+              const block = blocks.find(
+                (b: { id: number | string }) =>
+                  String(b.id) === String(repertoireBlockIdForDelete),
+              );
+              if (block) {
+                const orderNum = Number(block.orden);
+                const prefix = String(
+                  Number.isFinite(orderNum) && orderNum > 0
+                    ? orderNum
+                    : blocks.indexOf(block) + 1,
+                ).padStart(2, "0");
+                const blockName =
+                  String(block.nombre || "Repertorio").trim() || "Repertorio";
+                const blockFolderId = await findChildFolderId(
+                  drive,
+                  tourArcosId,
+                  `${prefix}. ${blockName}`,
+                );
+                if (blockFolderId) parentIds.push(blockFolderId);
+              }
+            }
+          } catch (e) {
+            console.warn(
+              "[delete_work_shortcuts] subcarpeta bloque:",
+              (e as Error)?.message || e,
+            );
+          }
+        }
+      }
+
+      // 2) Legado: carpeta `{nomenclador}` (create_bowing_set / link_existing_arco viejos)
+      const legacyName = prog.nomenclador || `Prog_${programId}`;
+      try {
+        const legacySearch = await drive.files.list({
+          q: `name = '${escapeDriveQueryLiteral(legacyName)}' and '${PROGRAMAS_ARCOS_ROOT_ID}' in parents and mimeType = '${FOLDER_MIME}' and trashed = false`,
+          fields: "files(id)",
+          pageSize: 1,
+          ...DRIVE_SHARED_OPTS_ARCOS,
+        });
+        const legacyId = legacySearch.data.files?.[0]?.id;
+        if (legacyId) parentIds.push(legacyId);
+      } catch (e) {
+        console.warn(
+          "[delete_work_shortcuts] Búsqueda carpeta legado falló:",
+          (e as Error)?.message || e,
+        );
+      }
+
+      const uniqueParents = [...new Set(parentIds.filter(Boolean))];
+      // Sin bloque: barrer también subcarpetas `01. Bloque` bajo Arcos {nomenclador}.
+      // Con bloque: ya incluimos esa subcarpeta + raíz (legado plano).
+      const deleted = await deleteArcosItemsMatchingObra(
+        drive,
+        uniqueParents,
+        folderNameForSearch,
+        { includeBlockSubfolders: !repertoireBlockIdForDelete },
+      );
+
+      return new Response(
+        JSON.stringify({
+          success: true,
+          deleted,
+          parents: uniqueParents.length,
+          obraFolderName: folderNameForSearch,
+        }),
+        { headers: corsHeaders },
+      );
     }
     // --- ACCIÓN: GENERAR DJ INDIVIDUAL ---
     if (action === "generate_dj_bucket") {
@@ -3794,7 +3990,7 @@ serve(async (req) => {
 
       const { data: block, error: blockError } = await supabase
         .from("programas_repertorios")
-        .select("id, id_programa, google_drive_folder_id, nombre")
+        .select("id, id_programa, google_drive_folder_id, nombre, orden")
         .eq("id", blockId)
         .single();
 
@@ -3817,6 +4013,88 @@ serve(async (req) => {
             `No se pudo borrar la carpeta en Drive: ${(e as Error).message}`,
           );
         }
+      }
+
+      // Quitar subcarpeta de arcos del bloque (y shortcuts/scores de sus obras)
+      try {
+        const { data: progArcos } = await supabase
+          .from("programas")
+          .select("id, nomenclador, id_folder_arcos")
+          .eq("id", block.id_programa)
+          .single();
+        let tourArcosId = progArcos?.id_folder_arcos as string | null;
+        if (tourArcosId && !(await getDriveItemName(drive, tourArcosId))) {
+          tourArcosId = null;
+        }
+        if (!tourArcosId && progArcos?.nomenclador) {
+          const search = await drive.files.list({
+            q: `name = '${escapeDriveQueryLiteral(`Arcos ${progArcos.nomenclador}`)}' and '${PROGRAMAS_ARCOS_ROOT_ID}' in parents and mimeType = '${FOLDER_MIME}' and trashed = false`,
+            fields: "files(id)",
+            pageSize: 1,
+            ...DRIVE_SHARED_OPTS_ARCOS,
+          });
+          tourArcosId = search.data.files?.[0]?.id || null;
+        }
+        if (tourArcosId) {
+          const { data: siblingBlocks } = await supabase
+            .from("programas_repertorios")
+            .select("id, nombre, orden")
+            .eq("id_programa", block.id_programa)
+            .order("orden", { ascending: true })
+            .order("id", { ascending: true });
+          if (siblingBlocks && siblingBlocks.length > 1) {
+            const orderNum = Number(block.orden);
+            const prefix = String(
+              Number.isFinite(orderNum) && orderNum > 0
+                ? orderNum
+                : Math.max(
+                    1,
+                    siblingBlocks.findIndex(
+                      (b: { id: number | string }) => String(b.id) === String(blockId),
+                    ) + 1,
+                  ),
+            ).padStart(2, "0");
+            const blockName =
+              String(block.nombre || "Repertorio").trim() || "Repertorio";
+            const arcosBlockId = await findChildFolderId(
+              drive,
+              tourArcosId,
+              `${prefix}. ${blockName}`,
+            );
+            if (arcosBlockId) {
+              await drive.files.delete({
+                fileId: arcosBlockId,
+                ...DRIVE_SHARED_OPTS_ARCOS,
+              });
+            }
+          } else if (tourArcosId) {
+            // Un solo bloque: limpiar ítems de cada obra en la raíz de arcos
+            const { data: obrasRows } = await supabase
+              .from("repertorio_obras")
+              .select("id_obra, obras ( link_drive, id_folder_arcos )")
+              .eq("id_repertorio", blockId);
+            for (const row of obrasRows || []) {
+              const obra = row.obras as {
+                link_drive?: string | null;
+                id_folder_arcos?: string | null;
+              } | null;
+              if (!obra) continue;
+              try {
+                const name = await resolveObraDriveFolderName(drive, obra);
+                await deleteArcosItemsMatchingObra(drive, [tourArcosId], name, {
+                  includeBlockSubfolders: false,
+                });
+              } catch {
+                /* best-effort */
+              }
+            }
+          }
+        }
+      } catch (e) {
+        console.warn(
+          "[delete_repertoire_block] Limpieza arcos:",
+          (e as Error)?.message || e,
+        );
       }
 
       const { error: obrasError } = await supabase

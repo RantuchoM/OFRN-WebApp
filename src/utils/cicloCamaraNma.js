@@ -8,6 +8,18 @@ export const CICLO_NMA_MIN_MINUTOS = 40;
 export const CICLO_NMA_MAX_MINUTOS = 60;
 export const CICLO_NMA_MAX_ENSAMBLES = 2;
 
+/** Prefijo de `programas.nombre_gira` del ciclo NMA (RPCs/UI). */
+export const CICLO_CAMARA_II_NOMBRE_PREFIX = "Ciclo de Cámara II";
+
+/** True si el nombre de gira/programa es del Ciclo de Cámara II (NMA). */
+export function isCicloCamaraIiProgramNombre(nombre) {
+  const n = String(nombre || "").trim();
+  return (
+    n.startsWith(CICLO_CAMARA_II_NOMBRE_PREFIX) ||
+    n.startsWith("Ciclo de Camara II")
+  );
+}
+
 /** Texto de fuente: constante única (cambiar acá si cambia la redacción). */
 export const CICLO_NMA_FUENTE_PREFIJO =
   "Proviene del Ciclo de Cámara Nueva Música Argentina. Fuente:";

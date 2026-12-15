@@ -376,11 +376,11 @@ export function getEventProgramIds(evt) {
 /** True si el evento ya trae relaciones embebidas (p. ej. desde la query de coordinación). */
 export function eventHasEmbeddedRelations(evt) {
   if (!evt) return false;
+  // Hace falta ensambles Y programas embebidos. Si solo viene uno (p. ej.
+  // proyección con eventos_ensambles parcial), el form debe refetch.
   return (
-    Array.isArray(evt.eventos_ensambles) ||
-    Array.isArray(evt.eventos_programas_asociados) ||
-    Array.isArray(evt.eventos_asistencia_custom) ||
-    Array.isArray(evt.eventos_grupos)
+    Array.isArray(evt.eventos_ensambles) &&
+    Array.isArray(evt.eventos_programas_asociados)
   );
 }
 

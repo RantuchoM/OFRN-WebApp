@@ -16,10 +16,28 @@ Asociar cada ensamble a una localidad (tabla `localidades`) como sede/base del g
 
 - [x] **Ensambles** (`EnsemblesView.jsx`): selector de localidad, **familia** (`id_familia`) y **cameratas CF multi-select** (`ensambles_cf`: CFVal/CFMon/CFMar/Jazz Band, solo no-cameratas) al editar cabecera (portal z-[100]); lectura en panel.
 - [x] **Ensayos estándar (proyección):** en `EnsemblesView` chips de día/horario/lugar + pestaña editable (`EnsambleProyeccionEnsayosEditor`) leyendo `ensamble_proyeccion_ensayos` (misma plantilla que Gestión → Informes → Proyección).
+- [x] **Ensayos de agenda 2027** materializados desde esa plantilla × tramos (`supabase/seed_ensayos_ensambles_proyeccion_2027.sql`); ES/CPAT excluidos (carga previa manual).
 - [x] **Datos** (`DataView.jsx` → `UniversalTable`): columna `id_localidad` editable en pestaña Ensambles.
 - [x] En el listado de integrantes vigentes, la tarjeta es informativa: la baja solo se carga desde el control **Cargar baja** o editando su fecha, nunca al hacer clic en el resto de la tarjeta.
 - [x] Misma UX de baja (`BajaDateField` + `BajaDateModal` en `BajaDateControls.jsx`) en ficha de músico: membresías de ensamble (`EnsembleMembershipEditor`) y **Legajo → Fecha Baja** (`MusicianDocsSection`). El ícono de basura en membresías solo elimina el tramo (con `ConfirmDialog`), no carga baja.
 - [x] Al cargar **Legajo → Fecha Baja**, el modal ofrece cerrar también todas las membresías de ensamble abiertas usando exactamente la misma fecha. La opción viene **tildada por defecto** (se puede destildar) y valida que la baja no sea anterior al alta de ningún tramo.
+
+## Coordinación → Ciclo de Cámara II
+
+- [x] Pestaña «Ciclo Cámara II» y programas `Ciclo de Cámara II — %` visibles **solo** para `admin` en Coordinación (ocultos para coordinadores; Curaduría sin cambio).
+
+## Coordinación → Proyección del año
+
+- [x] Pestaña **«Proyección del año»** (`ProyeccionAnioGrid.jsx`): grilla **programa × ensayo** con filtro de fechas (`DateRangePicker`). **Año objetivo** = `getAnioProyeccion()` (p. ej. **2027**). **Default escritorio** (`defaultProyeccionDateRange`): 1ª/2ª mitad de ese año (corte 9/7; persiste si el usuario ya eligió rango). Presets: **Año 2027**, **Primera mitad 2027**, **Segunda mitad 2027**. **Un solo ensamble** activo.
+- **Móvil (`max-width: 767px`)**: sin DateRangePicker; columnas = **próximos 10 ensayos desde hoy** (`MOBILE_PROYECCION_ENSAYOS`); encabezado de **meses** (label corto sin año); solo programas que solapan esos ensayos; columna sticky angosta; sin columna Ensayos ni íconos de fila/editar; tildes más grandes; contador de ensayos bajo el nombre.
+- Filas = programas que involucran al ensamble (misma lista que Programas; Ciclo II solo admin). Colores de fila = `getProgramTypeColor(tipo)`. Convocatoria en proyección (`proyeccionConvocatoria.js`) **sin mezclar criterios**:
+  1. **Grupo** (fila plena vs tenue): ENSAMBLE / FAMILIA / camerata CF − `EXCL_ENSAMBLE` (`classifyProgramaEnsambleConvocatoria`).
+  2. **Tag `n integrantes convocados`** (solo si no hay grupo): conteo = integrantes del ensamble en el roster de seating (`fetchRosterForGira` lite; mismo motor que el badge «Participan n»). No alcanza mirar solo `giras_integrantes`: muchas giras no tienen filas ahí (entran por ENSAMBLE/FAMILIA de otro grupo).
+- Perf: contexto de conflicto agenda filtra por tipos Sinfónico/Camerata; ensayos cache 5 min; convocatoria = fuentes en paralelo a la grilla + roster lite **solo** para filas parciales (chunks de 6).
+- Columnas = ensayos tipo 13 del ensamble en el año, agrupadas por mes (día arriba, hora abajo). Icono editar → `IndependentRehearsalForm`. **Conflicto pleno** (`useEnsayosConflictoImpact`, sin Tutti-N): **toda la columna** en ámbar (`ENSAYO_CONFLICTO_BG`) + `IconAlertTriangle` en el header + tooltip con giras (mismo criterio Agenda: ENSAMBLE/familia/CF convocados, sin EXCL).
+- Celda = tilde sobre `eventos_programas_asociados` (sin cambios de schema). Tildable desde el **1/1 del año** hasta `fecha_hasta` (no exige `fecha_desde`); después del hasta = bloqueada (gris). Color pleno desde el **primer ensayo tildado** de esa fila hasta el hasta; celdas anteriores al primer seleccionado = gris (siguen tildables). Sin tildes aún = color en todo el tramo. **Máx. 2 programas por ensayo**. Contador en header de cada ensayo = n programas; columna sticky **Ensayos** por fila = `exclusivos + compartidos×0.5` (p. ej. `5 + 3×0.5`, con total si hay compartidos). Tilde exclusiva = índigo; tilde de ensayo compartido (×0.5) = ámbar (`accent-amber-500`). Tramo de ensayos: corchete de apertura (`IconMusicSystemBracket` `side="start"`) en el **primer ensayo tildado**; corchete de cierre (`side="end"`) tras el último ensayo ≤ `fecha_hasta`. Spinner visible mientras cargan programas y/o ensayos.
+- Acciones de fila: IconMusic → modal repertorio (`RepertoireManager`); IconExternalLink → `/?tab=giras&view=REPERTOIRE&giraId=…`.
+- Helpers: `src/utils/proyeccionAnioGrid.js`.
 
 ## Coordinación → Programas (visibilidad y convocados)
 

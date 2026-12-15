@@ -1,6 +1,6 @@
 /**
  * Solicitudes Natalia González 2026-12-14 (obras 4038–4042).
- * 4040 Turkish March + 4041 Yorkscher acomodadas; 4038/4042 duplicados;
+ * 4038 Gale Sym5 Mov1 + 4040 Turkish + 4041 Yorkscher + 4042 Egmont quinteto acomodadas;
  * 4039 Pathétique sin link_drive.
  */
 export const PARA_ACOMODAR_ROOT =
@@ -77,24 +77,7 @@ export const YORKSCHER_JOSEF_WORK = {
   crops: [],
 };
 
-export const DUPLICATES = [
-  {
-    solicitudId: 4038,
-    titulo: "Sinfonia No.5 Mov 1",
-    oficialId: 2462,
-    oficialTitulo: "Sinfonía Nro 5, op. 67",
-    reason:
-      "Duplicado de oficial #2462 (orquesta completa ya archivada con SCORE + partes). La solicitud pedía solo Mov. 1.",
-  },
-  {
-    solicitudId: 4042,
-    titulo: "Egmont Overture",
-    oficialId: 2467,
-    oficialTitulo: "Obertura Egmont, Op. 84",
-    reason:
-      "Duplicado de oficial #2467 (orquesta completa ya archivada con SCORE + partes). Comentario de la solicitud: solo tenían el score.",
-  },
-];
+export const DUPLICATES = [];
 
 export const BLOCKED = [
   {

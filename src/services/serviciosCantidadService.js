@@ -279,10 +279,13 @@ export async function fetchConflictoAgendaContext(
   }
   const range = normalizeDateRange(fechaDesde, fechaHasta);
   try {
+    // Solo valores válidos del enum `tipo_programa` que disparan conflicto pleno.
+    // (Aliases sin tilde viven solo en el Set JS de isProgramaTipoConflicto.)
     const programasRaw = await fetchAllPaged(() =>
       supabase
         .from("programas")
         .select(PROGRAMAS_FUENTES_SELECT)
+        .in("tipo", ["Sinfónico", "Camerata Filarmónica"])
         .lte("fecha_desde", range.fechaHasta)
         .or(`fecha_hasta.gte.${range.fechaDesde},fecha_hasta.is.null`),
     );

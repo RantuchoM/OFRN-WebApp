@@ -15,20 +15,31 @@ export function countInvolvedEnsembleMembers(roster, activeMembersSet) {
 
 /**
  * Roster por programa + conteo de integrantes del ensamble activo (caché compartida).
+ * Usa el mismo motor que convocatoria (`fetchRosterForGira`: ENSAMBLE / FAMILIA /
+ * exclusiones + overrides en `giras_integrantes`).
+ * @param {{ lite?: boolean }} [options] `lite: true` aligera seating (proyección).
  */
 export function useProgramParticipationMap(
   supabase,
   programs,
   activeMembersSet,
+  options = {},
 ) {
+  const { lite = false } = options;
   const list = programs || [];
   const enabled = Boolean(supabase && activeMembersSet?.size > 0);
 
   const rosterQueries = useQueries({
     queries: list.map((gira) => ({
+      // Misma key base que el resto de la app; el roster es el mismo.
       queryKey: giraRosterQueryKey(gira),
       queryFn: async () => {
-        const { roster } = await fetchRosterForGira(supabase, gira);
+        const { roster } = await fetchRosterForGira(supabase, gira, {
+          lite,
+          fuentesOverride: Array.isArray(gira?.giras_fuentes)
+            ? gira.giras_fuentes
+            : null,
+        });
         return roster;
       },
       enabled: enabled && Boolean(gira?.id),

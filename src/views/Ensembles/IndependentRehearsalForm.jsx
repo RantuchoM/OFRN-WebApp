@@ -28,6 +28,7 @@ import {
 import { ENSAYO_CUSTOM_TIPO_ASISTE_IGUAL } from "../../utils/serviciosConflictoActions";
 import { useRehearsalProgramasOptions } from "../../hooks/useRehearsalProgramasOptions";
 import RepertorioPreparacionSelect from "../../components/ensembles/RepertorioPreparacionSelect";
+import { MAX_PROGRAMAS_POR_ENSAYO } from "../../utils/proyeccionAnioGrid";
 import {
   fetchGiraGrupos,
   setEventoGrupos,
@@ -526,6 +527,14 @@ export default function IndependentRehearsalForm({
       return toast.error("Debes incluir al menos un ensamble que coordines.");
     }
 
+    if (
+      (formData.selectedProgramas || []).length > MAX_PROGRAMAS_POR_ENSAYO
+    ) {
+      return toast.error(
+        `Máximo ${MAX_PROGRAMAS_POR_ENSAYO} programas por ensayo`,
+      );
+    }
+
     setLoading(true);
 
     toast.promise(
@@ -864,6 +873,7 @@ export default function IndependentRehearsalForm({
                 onChange={(ids) =>
                   setFormData({ ...formData, selectedProgramas: ids })
                 }
+                maxSelected={MAX_PROGRAMAS_POR_ENSAYO}
                 minRehearsalDate={formData.fecha || null}
                 supabase={supabase}
                 activeMembersSet={activeMembersSet}

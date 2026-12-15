@@ -203,8 +203,37 @@ export async function fetchDirectRepertorioAssignmentsForObra(supabase, obraId) 
   return data || [];
 }
 
-/** Quita una obra de un bloque de repertorio (fila definitiva). */
+/** Quita una obra de un bloque de repertorio (fila definitiva) y limpia arcos en Drive. */
 export async function removeDirectRepertorioAssignment(supabase, repertorioObraId) {
+  const { data: row, error: fetchError } = await supabase
+    .from("repertorio_obras")
+    .select("id, id_obra, id_repertorio, programas_repertorios ( id, id_programa )")
+    .eq("id", repertorioObraId)
+    .maybeSingle();
+  if (fetchError) throw fetchError;
+
+  const obraId = row?.id_obra;
+  const blockId = row?.id_repertorio ?? row?.programas_repertorios?.id;
+  const programId = row?.programas_repertorios?.id_programa;
+
+  if (obraId && programId) {
+    try {
+      await supabase.functions.invoke("manage-drive", {
+        body: {
+          action: "delete_work_shortcuts",
+          programId,
+          obraId,
+          repertoireBlockId: blockId || undefined,
+        },
+      });
+    } catch (err) {
+      console.warn(
+        "delete_work_shortcuts (quitar asignación):",
+        err?.message || err,
+      );
+    }
+  }
+
   const { error } = await supabase
     .from("repertorio_obras")
     .delete()

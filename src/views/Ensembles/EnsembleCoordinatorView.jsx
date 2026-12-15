@@ -47,6 +47,8 @@ import {
 import EnsayosPorProgramaReportModal from "./EnsayosPorProgramaReportModal";
 import CicloCamaraNmaPanel from "./CicloCamaraNmaPanel";
 import InformeEnsambleCoordinacion from "./InformeEnsambleCoordinacion";
+import ProyeccionAnioGrid from "./ProyeccionAnioGrid";
+import { isCicloCamaraIiProgramNombre } from "../../utils/cicloCamaraNma";
 import ManualTrigger from "../../components/manual/ManualTrigger";
 import GiraForm from "../Giras/GiraForm";
 import IndependentRehearsalForm from "./IndependentRehearsalForm";
@@ -84,6 +86,7 @@ import { exportAgendaToPDF } from "../../utils/agendaPdfExporter";
 import { useCoordinatorPrograms } from "../../hooks/useCoordinatorPrograms";
 import { GIRAS_LIST_SELECT } from "../../hooks/useGirasList";
 import { programOverlapsDateRange } from "../../utils/giraDateRange";
+import { defaultProyeccionDateRange } from "../../utils/proyeccionAnioGrid";
 import { getEventProgramIds } from "../../utils/rehearsalProgramas";
 import { useEnsayosConflictoImpact } from "../../hooks/useEnsayosConflictoImpact";
 import {
@@ -2101,6 +2104,13 @@ export default function EnsembleCoordinatorView({ supabase }) {
   const [repertoireYear, setRepertoireYear] = useState(
     () => persistedUiState?.repertoireYear || new Date().getFullYear(),
   );
+  const [proyeccionDateFilter, setProyeccionDateFilter] = useState(() => {
+    const saved = persistedUiState?.proyeccionDateFilter;
+    if (saved?.start) {
+      return { start: saved.start, end: saved.end || "" };
+    }
+    return defaultProyeccionDateRange();
+  });
   const [deleteConfirm, setDeleteConfirm] = useState({
     isOpen: false,
     id: null,
@@ -2401,6 +2411,14 @@ export default function EnsembleCoordinatorView({ supabase }) {
       suppressNextUiPersistRef.current = true;
       setAdminFilterIds(saved.adminFilterIds || []);
       setRepertoireYear(saved.repertoireYear || new Date().getFullYear());
+      setProyeccionDateFilter(
+        saved.proyeccionDateFilter?.start
+          ? {
+              start: saved.proyeccionDateFilter.start,
+              end: saved.proyeccionDateFilter.end || "",
+            }
+          : defaultProyeccionDateRange(),
+      );
       setActiveTab(saved.activeTab || "ensayos");
       setProgramTypeFilter(saved.programTypeFilter || "ALL");
       setProgramDateFilter({
@@ -2434,6 +2452,7 @@ export default function EnsembleCoordinatorView({ supabase }) {
     setCoordinatorUiState(user?.id, {
       adminFilterIds,
       repertoireYear,
+      proyeccionDateFilter,
       activeTab,
       programTypeFilter,
       programDateFilter,
@@ -2446,6 +2465,7 @@ export default function EnsembleCoordinatorView({ supabase }) {
   }, [
     user?.id,
     adminFilterIds,
+    proyeccionDateFilter,
     repertoireYear,
     activeTab,
     programTypeFilter,
@@ -2473,6 +2493,15 @@ export default function EnsembleCoordinatorView({ supabase }) {
     userRoles.includes("admin") ||
     userRoles.includes("produccion_general") ||
     userRoles.includes("curador");
+
+  /** Ciclo Cámara II en Coordinación: solo admin (curador lo ve en Curaduría). */
+  const canSeeCicloCamaraIi = userRoles.includes("admin");
+
+  useEffect(() => {
+    if (!canSeeCicloCamaraIi && activeTab === "ciclo_camara_nma") {
+      setActiveTab("ensayos");
+    }
+  }, [canSeeCicloCamaraIi, activeTab]);
 
   // Coordinador general puede ver/gestionar todos los ensambles para filtrar.
   const canSelectAllEnsembles = isSuperUser || userRoles.includes("coord_general");
@@ -2716,14 +2745,29 @@ export default function EnsembleCoordinatorView({ supabase }) {
   );
 
   const {
-    programs,
-    programasOptions,
+    programs: programsRaw,
+    programasOptions: programasOptionsRaw,
     isLoading: programsLoading,
   } = useCoordinatorPrograms(supabase, {
     ensembleIds: activeEnsembleIds,
     memberIds: activeMemberIdsArray,
     enabled: activeEnsembles.length > 0,
   });
+
+  const programs = useMemo(() => {
+    if (canSeeCicloCamaraIi) return programsRaw;
+    return (programsRaw || []).filter(
+      (p) => !isCicloCamaraIiProgramNombre(p?.nombre_gira),
+    );
+  }, [programsRaw, canSeeCicloCamaraIi]);
+
+  const programasOptions = useMemo(() => {
+    if (canSeeCicloCamaraIi) return programasOptionsRaw;
+    const allowedIds = new Set(programs.map((p) => Number(p.id)));
+    return (programasOptionsRaw || []).filter((o) =>
+      allowedIds.has(Number(o.id)),
+    );
+  }, [programasOptionsRaw, programs, canSeeCicloCamaraIi]);
 
   const locationSelectOptions = useMemo(
     () =>
@@ -3094,6 +3138,7 @@ export default function EnsembleCoordinatorView({ supabase }) {
     queryClient.invalidateQueries({ queryKey: ["coordinator-programs"] });
     queryClient.invalidateQueries({ queryKey: ["coordinator-program-giras"] });
     queryClient.invalidateQueries({ queryKey: ["gira-roster"] });
+    queryClient.invalidateQueries({ queryKey: ["proyeccion-anio"] });
   };
 
   const buildCoordinatorPdfMeta = useCallback(() => {
@@ -4023,6 +4068,14 @@ export default function EnsembleCoordinatorView({ supabase }) {
             Programas
           </button>
           <button
+            onClick={() => setActiveTab("proyeccion_anio")}
+            className={`shrink-0 px-2.5 md:px-4 py-1.5 md:py-2 text-[11px] md:text-xs font-bold border-b-2 transition-colors flex items-center gap-1 md:gap-2 ${activeTab === "proyeccion_anio" ? "border-indigo-600 text-indigo-600" : "border-transparent text-slate-500"}`}
+          >
+            <IconLayers size={14} />
+            <span className="md:hidden">Proyección</span>
+            <span className="hidden md:inline">Proyección del año</span>
+          </button>
+          <button
             onClick={() => setActiveTab("repertorio")}
             className={`shrink-0 px-2.5 md:px-4 py-1.5 md:py-2 text-[11px] md:text-xs font-bold border-b-2 transition-colors flex items-center gap-1 md:gap-2 ${activeTab === "repertorio" ? "border-fixed-indigo-600 text-fixed-indigo-600" : "border-transparent text-slate-500"}`}
           >
@@ -4030,13 +4083,15 @@ export default function EnsembleCoordinatorView({ supabase }) {
             <span className="md:hidden">Repertorio</span>
             <span className="hidden md:inline">Programación de Repertorio</span>
           </button>
-          <button
-            onClick={() => setActiveTab("ciclo_camara_nma")}
-            className={`shrink-0 px-2.5 md:px-4 py-1.5 md:py-2 text-[11px] md:text-xs font-bold border-b-2 transition-colors flex items-center gap-1 md:gap-2 ${activeTab === "ciclo_camara_nma" ? "border-fixed-indigo-600 text-fixed-indigo-600" : "border-transparent text-slate-500"}`}
-          >
-            <IconMusic size={14} />
-            Ciclo Cámara II
-          </button>
+          {canSeeCicloCamaraIi && (
+            <button
+              onClick={() => setActiveTab("ciclo_camara_nma")}
+              className={`shrink-0 px-2.5 md:px-4 py-1.5 md:py-2 text-[11px] md:text-xs font-bold border-b-2 transition-colors flex items-center gap-1 md:gap-2 ${activeTab === "ciclo_camara_nma" ? "border-fixed-indigo-600 text-fixed-indigo-600" : "border-transparent text-slate-500"}`}
+            >
+              <IconMusic size={14} />
+              Ciclo Cámara II
+            </button>
+          )}
         </div>
 
         {(activeTab === "ensayos" || activeTab === "calendario") && (
@@ -4298,6 +4353,24 @@ export default function EnsembleCoordinatorView({ supabase }) {
                 />
               </div>
             )}
+            {activeTab === "proyeccion_anio" && (
+              <ProyeccionAnioGrid
+                supabase={supabase}
+                ensemble={
+                  activeEnsembles.length === 1 ? activeEnsembles[0] : null
+                }
+                dateStart={proyeccionDateFilter.start}
+                dateEnd={
+                  proyeccionDateFilter.end ||
+                  `${new Date().getFullYear()}-12-31`
+                }
+                onDateRangeChange={setProyeccionDateFilter}
+                programs={programs}
+                programsLoading={programsLoading}
+                memberIds={activeMemberIdsArray}
+                onEditEnsayo={handleEditRehearsal}
+              />
+            )}
             {activeTab === "programas" && (
               <div className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-slate-100">
@@ -4443,7 +4516,7 @@ export default function EnsembleCoordinatorView({ supabase }) {
                 }}
               />
             )}
-            {activeTab === "ciclo_camara_nma" && (
+            {canSeeCicloCamaraIi && activeTab === "ciclo_camara_nma" && (
               <CicloCamaraNmaPanel
                 supabase={supabase}
                 ensembles={myEnsembles}
