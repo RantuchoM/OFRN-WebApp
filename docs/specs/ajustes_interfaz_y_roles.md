@@ -111,6 +111,14 @@
 - **Historial:** botón solo ícono (`IconHistory`); `title` / `aria-label` «Ver historial». Sin la palabra «Historial» en `ConcertHistoryControls`, UnifiedAgenda ni EventForm. **Sin** línea «Creado el …» en la tarjeta de agenda (el alta y los diffs van en `EventHistoryModal`).
 - **Implementación:** `UnifiedAgenda.jsx`, `EventGruposAssignModal.jsx`, `ConcertHistoryControls.jsx`, `EventForm.jsx`. Specs: `giras-grupos-convocatoria.md`, `011-event-change-logs.md`.
 
+## 13b. Agenda de gira: contador de servicios
+- **Estado:** Completado (2026-12-16).
+- **Quién:** `admin` y `editor` (`canSeeGiraAgendaServicios`). No lo ven curador, gestión, técnico ni músico. En «Ver como» sigue el rol de la persona simulada.
+- **Dónde:** barra de `UnifiedAgenda` solo con `giraId` (agenda dentro de una gira). El chip es una suma con `+` entre términos: `n ens + m ens 0,5 + x conc + y did 0,5 = total`. `n` y `m` son cantidades de ensayos (2 h o más, y más de 30 min y menos de 2 h). `y` es la cantidad de didácticos; cada uno vale ½ en el total. Un rubro en 0 no se muestra (si no hay nada, queda `= 0`). Colores: Ensayo `#4090f2`, Ensayo Ensamble `#1b7c0e`, Concierto `#dc2626`, didáctico `#d97706` (no tiene tipo propio). El total va en pastilla oscura. El mismo formato se repite en cada fila del panel de grupos.
+- **Con grupos** (`giras_grupos` de esa gira): el chip es **Tutti** (eventos de servicio sin `eventos_grupos`). La lupa abre un panel portal `z-[110]` con Tutti y una fila por grupo (`nombre` + color). Un evento etiquetado en varios grupos suma en cada uno. Sin grupos, el chip sigue siendo el total del programa y no hay lupa.
+- **Qué suma:** `summarizeAgendaServicios` / `summarizeAgendaServiciosPorGrupo` = `classifyServicioEvent` sobre los eventos cargados de esa gira (carga del programa, sin convocatoria personal). Ensayo ≥2 h = 1; más de 30 min y menos de 2 h = ½; concierto = 1; didáctico = ½ y va en su propio término. No cuentan técnicos, eliminados, comidas, viajes ni bloques de 30 min o menos. El filtro de la vista no cambia el número.
+- **Implementación:** `serviciosCantidad.js`, `agendaPermissions.js`, `UnifiedAgenda.jsx`.
+
 ## 14. Agenda general: ventana futura y «Cargar más meses»
 - **Estado:** Completado (2026-09-23). **No estaba en `origin/main`** (solo WIP local): production seguía cortando ~26/10.
 - **Por qué 26/10:** PostgREST devuelve máx. 1000 filas (`order fecha asc`). La query general arranca ~1 mes atrás (hoy 23/09 → ~23/08). Esas 1000 filas llenan hasta ~26/10. El filtro visual 20/10→25/11 **no cambiaba el fetch** en production: `UnifiedAgenda` no re-consultaba al cambiar Hasta (deps sin `filterDateTo` / `fetchAgenda`) y, sin `.range` paginado, un refetch igual devolvía las mismas 1000 filas desde agosto. La caché `v11` (array, sin ventana) re-pintaba esa lista corta.

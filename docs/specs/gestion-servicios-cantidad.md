@@ -19,6 +19,7 @@ Menú: **Gestión** (staff: `isAdmin || isEditor` en `App.jsx`), mismo módulo q
 - **≤ 30 min** (`ENSAYO_MIN_COUNT_SECONDS` = 1800): **0** (temperamento, afinación, bloques de 15/30). El límite es inclusivo: 30:00 no cuenta; 30:01 sí (½ si &lt; 2 h).
 - Sin `hora_inicio` o `hora_fin`: el ensayo **no cuenta**. Concierto/didáctico sin horas sigue contando (1 / ½).
 - `tecnica = true` o `is_deleted = true`: no cuenta.
+- **Agenda de una gira** (editor/admin): el chip de la barra usa esta misma clasificación sobre los eventos del programa (`summarizeAgendaServicios`), sin roster personal. Si la gira tiene grupos, el chip es el Tutti y la lupa lista cada grupo (`summarizeAgendaServiciosPorGrupo`). Didácticos van aparte (`did 0,5`); un rubro en 0 no se muestra. Detalle: `ajustes_interfaz_y_roles.md` §13b.
 - Programas **Borrador** (`isProgramBorrador`): eventos de gira no cuentan.
 - Didáctico: flag real `eventos.es_didactico` (no `PROGRAM_TYPES`). `PROGRAM_TYPES` / `TIPOS_PROGRAMA_ASISTENCIA_MATRIZ` solo filtran programas como en Convocatorias.
 

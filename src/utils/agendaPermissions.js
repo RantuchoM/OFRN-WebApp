@@ -18,6 +18,13 @@ const AGENDA_TECH_STAFF_ROLES = [
   "director",
 ];
 
+/** Contador de servicios en la agenda de una gira: admin y editor. */
+export function canSeeGiraAgendaServicios(rolSistema) {
+  return normalizeSystemRoles(rolSistema).some(
+    (r) => r === "admin" || r === "editor",
+  );
+}
+
 /** Permisos de agenda alineados con AuthContext (filtros y visibilidad). */
 export function deriveAgendaPermissions(roles) {
   const normalized = Array.isArray(roles) ? roles : normalizeSystemRoles(roles);

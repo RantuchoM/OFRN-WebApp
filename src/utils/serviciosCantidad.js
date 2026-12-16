@@ -401,6 +401,135 @@ function classifyConciertoByDuration(evt) {
   return { kind: "concierto", value: 1, origin: "concierto" };
 }
 
+function emptyAgendaServicioAcc() {
+  return {
+    ensayos: 0,
+    ensayosGira: 0,
+    ensayosGiraFull: 0,
+    ensayosGiraHalf: 0,
+    ensayosEnsamble: 0,
+    ensayosEnsambleFull: 0,
+    ensayosEnsambleHalf: 0,
+    conciertos: 0,
+    didacticos: 0,
+    ensayoEventos: 0,
+    conciertoEventos: 0,
+    didacticoEventos: 0,
+  };
+}
+
+function addAgendaServicioHit(acc, hit) {
+  if (hit.kind === "didactico") {
+    acc.didacticos += hit.value;
+    acc.didacticoEventos += 1;
+  } else if (hit.kind === "concierto") {
+    acc.conciertos += hit.value;
+    acc.conciertoEventos += 1;
+  } else if (String(hit.kind).startsWith("ensayo_")) {
+    acc.ensayos += hit.value;
+    acc.ensayoEventos += 1;
+    const half = String(hit.kind).endsWith("_half");
+    if (hit.origin === "ensamble" || String(hit.kind).includes("ensamble")) {
+      acc.ensayosEnsamble += hit.value;
+      if (half) acc.ensayosEnsambleHalf += 1;
+      else acc.ensayosEnsambleFull += 1;
+    } else {
+      acc.ensayosGira += hit.value;
+      if (half) acc.ensayosGiraHalf += 1;
+      else acc.ensayosGiraFull += 1;
+    }
+  }
+}
+
+function finishAgendaServicioAcc(acc) {
+  return {
+    ensayos: acc.ensayos,
+    ensayosGira: acc.ensayosGira,
+    ensayosGiraFull: acc.ensayosGiraFull,
+    ensayosGiraHalf: acc.ensayosGiraHalf,
+    ensayosEnsamble: acc.ensayosEnsamble,
+    ensayosEnsambleFull: acc.ensayosEnsambleFull,
+    ensayosEnsambleHalf: acc.ensayosEnsambleHalf,
+    conciertos: acc.conciertos,
+    didacticos: acc.didacticos,
+    total: acc.ensayos + acc.conciertos + acc.didacticos,
+    ensayoEventos: acc.ensayoEventos,
+    conciertoEventos: acc.conciertoEventos,
+    didacticoEventos: acc.didacticoEventos,
+  };
+}
+
+/**
+ * Suma de prestaciones de los eventos de una agenda de gira.
+ * Misma clasificación que Gestión → Prestaciones (`classifyServicioEvent`),
+ * sin convocatoria personal: es la carga de la gira, no la de un integrante.
+ * Didácticos quedan aparte (½ cada uno) y no se pliegan en conciertos.
+ */
+export function summarizeAgendaServicios(items) {
+  const acc = emptyAgendaServicioAcc();
+  for (const item of items || []) {
+    const hit = classifyServicioEvent(item);
+    if (hit) addAgendaServicioHit(acc, hit);
+  }
+  return finishAgendaServicioAcc(acc);
+}
+
+/**
+ * Tutti = eventos de servicio sin `eventos_grupos`.
+ * Cada grupo suma los eventos etiquetados con ese id (un evento en varios grupos suma en cada uno).
+ */
+export function summarizeAgendaServiciosPorGrupo(items, grupos) {
+  const tutti = emptyAgendaServicioAcc();
+  const byId = new Map();
+  (grupos || []).forEach((grupo, index) => {
+    const id = Number(grupo?.id);
+    if (!Number.isFinite(id)) return;
+    byId.set(id, {
+      id,
+      nombre: grupo.nombre || `Grupo #${id}`,
+      color: grupo.color || null,
+      orden: index,
+      acc: emptyAgendaServicioAcc(),
+    });
+  });
+
+  for (const item of items || []) {
+    const hit = classifyServicioEvent(item);
+    if (!hit) continue;
+    const ids = [
+      ...new Set(
+        eventGrupoIdsFromEvent(item)
+          .map(Number)
+          .filter((id) => Number.isFinite(id)),
+      ),
+    ];
+    if (ids.length === 0) {
+      addAgendaServicioHit(tutti, hit);
+      continue;
+    }
+    for (const id of ids) {
+      let row = byId.get(id);
+      if (!row) {
+        row = {
+          id,
+          nombre: `Grupo #${id}`,
+          color: null,
+          orden: byId.size + 1000,
+          acc: emptyAgendaServicioAcc(),
+        };
+        byId.set(id, row);
+      }
+      addAgendaServicioHit(row.acc, hit);
+    }
+  }
+
+  const groupRows = [...byId.values()]
+    .sort((a, b) => a.orden - b.orden || a.nombre.localeCompare(b.nombre, "es"))
+    .map(({ acc, ...grupo }) => ({ ...grupo, ...finishAgendaServicioAcc(acc) }));
+
+  return { tutti: finishAgendaServicioAcc(tutti), grupos: groupRows };
+}
+
 /**
  * Clasifica un evento y su valor de servicio (sin resolver convocatoria).
  * @returns {{ kind: ServicioKind, value: number, durationSeconds?: number, durationBand?: string, origin: string } | null}
