@@ -22,6 +22,7 @@ import {
 } from "../../../utils/destaquesLugarComisionRecorridos";
 import { canonicalZona, ZONA_PRESETS, zonasMatch } from "../../../utils/giraZonas";
 import ZonaSelect from "../../../components/forms/ZonaSelect";
+import { useZonas } from "../../../hooks/useZonas";
 import {
   deleteRecorridosPlantilla,
   listRecorridosPlantillas,
@@ -333,25 +334,28 @@ export default function DestaquesRecorridosModal({
 
   namesRef.current = allNames;
 
-  const knownZonas = useMemo(() => plantillas.map((p) => p.zona), [plantillas]);
+  const { zonas: catalogoZonas } = useZonas();
 
+  const knownZonas = useMemo(
+    () => [...catalogoZonas.map((z) => z.nombre), ...plantillas.map((p) => p.zona)],
+    [catalogoZonas, plantillas],
+  );
+
+  /** Chips = catálogo `zonas` (con los presets de respaldo mientras carga). */
   const zonaChips = useMemo(() => {
-    const chips = [...ZONA_PRESETS];
-    const seen = new Set(ZONA_PRESETS.map((z) => z.toLowerCase()));
+    const chips = catalogoZonas.length
+      ? catalogoZonas.map((z) => z.nombre)
+      : [...ZONA_PRESETS];
     const extras = [];
     if (giraZona) extras.push(canonicalZona(giraZona, knownZonas));
-    knownZonas.forEach((z) => extras.push(z));
+    plantillas.forEach((p) => extras.push(p.zona));
     extras.forEach((z) => {
       const label = String(z || "").trim();
-      if (!label) return;
-      const key = label.toLowerCase();
-      if (seen.has(key)) return;
-      if (ZONA_PRESETS.some((preset) => zonasMatch(preset, label))) return;
-      seen.add(key);
+      if (!label || chips.some((c) => zonasMatch(c, label))) return;
       chips.push(label);
     });
     return chips;
-  }, [giraZona, knownZonas]);
+  }, [catalogoZonas, giraZona, knownZonas, plantillas]);
 
   const plantillasVisibles = useMemo(() => {
     const rows = zonaFiltro
@@ -671,7 +675,7 @@ export default function DestaquesRecorridosModal({
       return;
     }
     if (!zona) {
-      setPlantillasError("Elegí Atlántica, Andina, Valle, o escribí la zona en Otro...");
+      setPlantillasError("Elegí una zona (o creala con el botón +).");
       return;
     }
     if (recorridosIds.length === 0) {
@@ -999,7 +1003,7 @@ export default function DestaquesRecorridosModal({
                       value={editor.zona}
                       onChange={(zona) => patchEditor({ zona })}
                       className="mt-1 space-y-1"
-                      selectClassName="w-full text-xs font-medium text-slate-800 border border-slate-200 rounded px-2 py-1 bg-white"
+                      selectClassName="h-8 text-xs"
                     />
                   </label>
                 </div>

@@ -69,3 +69,5 @@ ALTER TABLE giras_viaticos_config
 ADD COLUMN IF NOT EXISTS lugar_comision_destaques_exportacion TEXT;
 ```
 
+
+- [x] **Catálogo de zonas (2026-12-16):** la zona ya no es texto libre ni «Otro...». Vive en la tabla `zonas` (`nombre` único, sin distinguir mayúsculas; semilla Atlántica, Andina, Valle). `programas.zona` y `viaticos_recorridos_plantillas.zona` siguen siendo texto pero con FK a `zonas.nombre` (`ON UPDATE CASCADE`, sin borrado si está en uso). `ZonaSelect` (formulario de gira y editor de plantillas) es un selector con búsqueda y botón **+** que crea la zona en el momento (como `LocalitySelectWithCreate`); si el nombre ya existe con otra grafía, selecciona la existente. Se puede limpiar (queda NULL). Los chips de zona del modal salen del catálogo. Los modelos de logística (`logistica_reglas_modelos`) siguen con las tres zonas base (CHECK).

@@ -13,6 +13,7 @@ import {
 } from "../../components/ui/Icons";
 import DateRangePicker from "../../components/ui/DateRangePicker";
 import AppNavLink from "../../components/ui/AppNavLink";
+import GirasUbicacionFilter from "../../components/giras/GirasUbicacionFilter";
 
 export default function GirasListControls({
   mode,
@@ -30,6 +31,12 @@ export default function GirasListControls({
   filterEnsambleId = null,
   setFilterEnsambleId,
   ensambleFilterOptions = [],
+  zonaFilterOptions = [],
+  localidadFilterOptions = [],
+  filterZonas = [],
+  setFilterZonas,
+  filterLocalidades = [],
+  setFilterLocalidades,
   listLayout = "cards",
   setListLayout,
   expandAllConcerts = false,
@@ -337,6 +344,26 @@ export default function GirasListControls({
               </div>
             </>
           )}
+
+          {setFilterZonas &&
+            setFilterLocalidades &&
+            (zonaFilterOptions.length > 0 ||
+              localidadFilterOptions.length > 0 ||
+              filterZonas.length > 0 ||
+              filterLocalidades.length > 0) && (
+              <>
+                <div className="h-6 w-px bg-slate-200 hidden lg:block"></div>
+                <GirasUbicacionFilter
+                  className="w-full md:w-auto md:max-w-[13rem] md:shrink-0"
+                  zonaOptions={zonaFilterOptions}
+                  localidadOptions={localidadFilterOptions}
+                  zonas={filterZonas}
+                  localidades={filterLocalidades}
+                  onZonasChange={setFilterZonas}
+                  onLocalidadesChange={setFilterLocalidades}
+                />
+              </>
+            )}
         </div>
       )}
     </div>

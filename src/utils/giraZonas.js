@@ -1,4 +1,9 @@
-/** Opciones fijas del desplegable de zona. Cualquier otra se escribe en «Otro...». */
+/**
+ * Zonas base (semilla de la tabla `zonas`). El catálogo real vive en la base y
+ * se administra con el «+» de `ZonaSelect`. Esta lista solo se usa donde la
+ * lógica depende de las tres zonas históricas (modelos de logística, respaldo
+ * mientras carga el catálogo).
+ */
 export const ZONA_PRESETS = ["Atlántica", "Andina", "Valle"];
 
 export function normalizeZonaKey(value) {

@@ -1006,7 +1006,8 @@ export default function GiraForm({
     try {
       const { error } = await supabase
         .from("programas")
-        .update({ [fieldName]: value })
+        // zona referencia al catálogo `zonas`: "sin zona" es NULL, no "".
+        .update({ [fieldName]: fieldName === "zona" && !value ? null : value })
         .eq("id", giraId);
       if (error) throw error;
       setLastSavedValues((prev) => ({ ...prev, [fieldName]: value ?? "" }));
@@ -1728,9 +1729,7 @@ export default function GiraForm({
             value={formData.zona || ""}
             onChange={(zona) => setFormData({ ...formData, zona })}
             onCommit={(zona) => handleAutoSave("zona", zona)}
-            className="space-y-1"
-            selectClassName={`w-full h-[42px] border border-slate-300 p-2 rounded bg-white ${getFieldStatusClass("zona", "bg-white")}`}
-            inputClassName={`w-full h-[42px] border border-slate-300 p-2 rounded ${getFieldStatusClass("zona", "bg-white")}`}
+            selectClassName={`h-[42px] ${getFieldStatusClass("zona", "bg-white")}`}
           />
         </div>
         {!isNew && enableAutoSave && (

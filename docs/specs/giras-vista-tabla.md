@@ -22,6 +22,17 @@ Si se elige un ensamble (p. ej. ECAS), el listado muestra programas donde ese en
 
 salvo que el programa lo marque con `EXCL_ENSAMBLE` de ese id. El select lista solo ensambles regionales (`filterEnsamblesForConvocatoriaView` modo `ensambles`): **sin CF ni Jazz Band**. El catálogo interno igual carga `id_familia` + links CF para el match. La preferencia se guarda en `localStorage` junto a tipos/estados (`ensambleId`).
 
+## Filtro por zona y localidad
+
+Un solo botón **Zona / Localidad** (`GirasUbicacionFilter`, junto al select de ensamble) con contador de selección (`2 zonas · 1 loc.`) y una X para limpiar. Al tocarlo abre un panel en portal (`z-[100]`, cierra con clic afuera o Esc) con dos listas multiselect con buscador y conteo de programas: **Zona** y **Localidad**. En móvil las listas se apilan. Se eligió panel y no un select por filtro porque el header no tiene lugar para dos multiselect.
+
+- **Zona:** `programas.zona`, que referencia el catálogo `zonas` (ver `viaticos_destaques_custom_location.md`). Se compara sin tildes ni mayúsculas.
+- **Localidad:** `giras_localidades.id_localidad` (las localías del programa, las del pin).
+- Lógica: OR dentro de cada lista, AND entre zona y localidad, y AND con tipo, estado, fechas y ensamble.
+- Las opciones salen de los programas ya cargados en el rango de fechas y visibles para el usuario (sin borradores ocultos ni canceladas ajenas).
+- **Código:** el estado y la lógica de todos los filtros del listado (fechas y presets, tipo, estado, ensamble, zona, localidad, persistencia) viven en `src/hooks/useGirasListFilters.js`: `useGirasListFilters` (estado y acciones) y `useFilteredGiras` (filtra, ordena y arma las opciones de zona/localidad). `GirasView` solo los conecta con `GirasListControls`.
+- La selección vive solo en memoria (no se guarda en `localStorage`, a diferencia del ensamble).
+
 ## Columnas (dos líneas)
 
 | Línea | Fecha | Tipo | Zona | Ensambles / Familia | Título | Directores | Orgánico | Menú |
@@ -66,6 +77,7 @@ Aparecen debajo de la fila solo cuando el botón de agenda está activo, en tipo
 - [x] **Dir / Sol móvil (2026-12-05):** en `< md`, nombres encadenados en una línea con separador ` | ` entre directores y solistas. Color de directores con `text-fixed-indigo-700` (el `indigo` de Tailwind está remapeado al tema del programa y se confundía con la fila); solistas en `text-fuchsia-700`. En `md+` siguen en bloques apilados bajo el encabezado Directores/Solistas.
 - [x] Tags de cobertura personal (`mi_cobertura`) alineados con tarjetas.
 - [x] Filtro por ensamble convocado (directo / familia / CF) en el listado.
+- [x] **Filtro por zona y localidad (2026-12-16):** botón con panel multiselect en la barra de filtros (ver sección arriba).
 - [x] Menú de tres puntos por encima del repertorio expandido (`z-40` en acciones abiertas; repertorio `z-0`).
 - [x] **Nacionalidad + nombre completo en directores/solistas (2026-12-05):** en tarjetas y tabla, `seatingApellidoNombre` + `withGiraGuestNationality` (solo si `condicion !== Estable`). En tabla: columna Directores/Solistas más ancha (`minmax(12rem,1.25fr)`), nombres en línea con ` · ` entre personas del mismo rol, `break-words` sin truncar. El select (`GIRAS_LIST_SELECT`) trae `condicion` y `nacionalidad`.
 - [x] **Separador ` · ` en Directores y Solistas (2026-12-11):** en `md+` varios confirmados del mismo rol ya no se pegan (`MartínVarela`). Mismo punto medio que la tarjeta y que la línea móvil.

@@ -30,13 +30,9 @@ import {
   stampRosterActor,
   isMusicianExcludedDraftProgram,
   MUSICIAN_EXCLUDED_DRAFT_PROGRAM_TYPES,
-  GIRA_ESTADOS,
-  GIRA_ESTADOS_DEFAULT_STAFF,
-  GIRA_ESTADOS_DEFAULT_PERSONAL,
   giraPuedeNotificarMasivo,
   giraMuestraOpcionNotificar,
   isGiraCancelada,
-  normalizeGiraEstado,
 } from "../../utils/giraUtils";
 import { bajaGirasIntegrantes } from "../../services/giraRosterAudit";
 import { useSearchParams } from "react-router-dom";
@@ -49,16 +45,14 @@ import { requestRosterMailLeave } from "../../utils/rosterMailLeaveGuard";
 import { fetchGiraRosterCached } from "../../hooks/useGiraRosterQuery";
 import { fetchProgramsByIds, useGirasList } from "../../hooks/useGirasList";
 import { useGirasYearSummary } from "../../hooks/useGirasYearSummary";
+import {
+  useFilteredGiras,
+  useGirasListFilters,
+} from "../../hooks/useGirasListFilters";
 import GirasYearSummaryBar from "../../components/giras/GirasYearSummaryBar";
 import {
-  compareProgramsForList,
-  endOfCurrentYearLocal,
-  endOfNextYearLocal,
   indexOfLastProgramInCalendarYear,
-  programOverlapsDateRange,
   shouldShowYearSummaryForYear,
-  shouldSuggestExtendToNextYear,
-  toLocalDateString,
 } from "../../utils/giraDateRange";
 import { useLogistics } from "../../hooks/useLogistics";
 import { useConfirmDialog } from "../../hooks/useConfirmDialog";
@@ -99,15 +93,8 @@ import {
   notifiableMailOf,
 } from "../../utils/integranteMail";
 import { touchOrganicoConvocado } from "../../services/organicoConvocadoService";
-import {
-  attachEnsambleCfIds,
-  classifyProgramaEnsambleConvocatoria,
-} from "../../utils/serviciosEnsambleReport";
-import {
-  filterEnsamblesForConvocatoriaView,
-  isEnsamblePruebaLabel,
-} from "../../utils/convocatoriaEnsambleViews";
-import { addDays, differenceInCalendarDays, format, parseISO, subMonths } from "date-fns";
+import { attachEnsambleCfIds } from "../../utils/serviciosEnsambleReport";
+import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 
 function readCachedGirasVista() {
@@ -130,68 +117,6 @@ function rememberCachedGirasVista(vista) {
     localStorage.setItem("app_user", JSON.stringify(parsed));
   } catch {
     /* la preferencia queda en la base aunque el caché local falle */
-  }
-}
-
-const GIRAS_PROGRAM_TYPES = [
-  "Sinfónico",
-  "Camerata Filarmónica",
-  "Ensamble",
-  "Jazz Band",
-  "Comisión",
-];
-const GIRAS_PROGRAM_STATUSES = GIRA_ESTADOS;
-
-function girasListFiltersKey(userId) {
-  if (userId == null || userId === "") return null;
-  return `ofrn-giras-list-filters:${userId}`;
-}
-
-function readGirasListFilters(userId) {
-  const key = girasListFiltersKey(userId);
-  if (!key) return null;
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed?.types) || !Array.isArray(parsed?.statuses)) {
-      return null;
-    }
-    const ensambleRaw = parsed.ensambleId;
-    const ensambleId =
-      ensambleRaw == null || ensambleRaw === ""
-        ? null
-        : Number(ensambleRaw);
-    return {
-      types: parsed.types.filter((type) => GIRAS_PROGRAM_TYPES.includes(type)),
-      statuses: parsed.statuses.filter((status) =>
-        GIRAS_PROGRAM_STATUSES.includes(status),
-      ),
-      ensambleId: Number.isFinite(ensambleId) ? ensambleId : null,
-    };
-  } catch {
-    return null;
-  }
-}
-
-function writeGirasListFilters(userId, types, statuses, ensambleId = null) {
-  const key = girasListFiltersKey(userId);
-  if (!key) return;
-  const eid =
-    ensambleId == null || ensambleId === ""
-      ? null
-      : Number(ensambleId);
-  try {
-    localStorage.setItem(
-      key,
-      JSON.stringify({
-        types: [...types],
-        statuses: [...statuses],
-        ensambleId: Number.isFinite(eid) ? eid : null,
-      }),
-    );
-  } catch {
-    /* el filtro sigue en memoria aunque el navegador rechace el guardado */
   }
 }
 
@@ -227,6 +152,8 @@ export default function GirasView({ supabase, trigger = 0 }) {
   const canSyncNomencladores = isAdmin || roles.includes("editor");
   const canSeeDraftOrchestral = isAdmin || roles.includes("editor");
   const [coordinatedEnsembles, setCoordinatedEnsembles] = useState(new Set());
+  /** Catálogo con familia/CF para filtro de convocatoria (mismo motor que servicios). */
+  const [ensemblesCatalog, setEnsemblesCatalog] = useState([]);
   const ORCHESTRAL_PROGRAM_TYPES = useMemo(
     () => new Set(["Sinfónico", "Camerata Filarmónica"]),
     [],
@@ -264,36 +191,40 @@ export default function GirasView({ supabase, trigger = 0 }) {
   const giraId = searchParams.get("giraId");
   const currentTab = searchParams.get("subTab");
 
-  const today = toLocalDateString();
-  const [filterDateStart, setFilterDateStart] = useState(today);
-  const [filterDateEnd, setFilterDateEnd] = useState(() =>
-    endOfCurrentYearLocal(),
-  );
-  const yearEnd = endOfCurrentYearLocal();
-  const nextYearEnd = endOfNextYearLocal();
-  const yearStart = `${today.slice(0, 4)}-01-01`;
-  const twoMonthsAgo = format(subMonths(parseISO(today), 2), "yyyy-MM-dd");
-  const isFullYearRange =
-    filterDateStart === yearStart && filterDateEnd === yearEnd;
-  const isTwoMonthsRange =
-    filterDateStart === twoMonthsAgo && filterDateEnd === yearEnd;
-  const showNextYearSuggestion = shouldSuggestExtendToNextYear(filterDateEnd);
-
-  const applyListDatePreset = (preset) => {
-    const active =
-      preset === "year" ? isFullYearRange : isTwoMonthsRange;
-    if (active) {
-      setFilterDateStart(today);
-      setFilterDateEnd(yearEnd);
-      return;
-    }
-    setFilterDateStart(preset === "year" ? yearStart : twoMonthsAgo);
-    setFilterDateEnd(yearEnd);
-  };
-
-  const extendRangeToNextYear = () => {
-    setFilterDateEnd(nextYearEnd);
-  };
+  const filters = useGirasListFilters({
+    userId: user?.id,
+    isEditor,
+    isManagement,
+    isPersonal,
+    coordinatedEnsemblesSize: coordinatedEnsembles.size,
+    ensemblesCatalog,
+  });
+  const {
+    today,
+    nextYearEnd,
+    programTypes: PROGRAM_TYPES,
+    filterDateStart,
+    setFilterDateStart,
+    filterDateEnd,
+    setFilterDateEnd,
+    isFullYearRange,
+    isTwoMonthsRange,
+    showNextYearSuggestion,
+    applyListDatePreset,
+    extendRangeToNextYear,
+    filterType,
+    toggleFilterType,
+    filterStatus,
+    toggleFilterStatus,
+    filterEnsambleId,
+    setFilterEnsambleId,
+    ensambleFilterOptions,
+    selectedFilterEnsamble,
+    filterZonas,
+    setFilterZonas,
+    filterLocalidades,
+    setFilterLocalidades,
+  } = filters;
 
   const coordinatedEnsembleIds = useMemo(
     () => [...coordinatedEnsembles],
@@ -628,31 +559,6 @@ export default function GirasView({ supabase, trigger = 0 }) {
   }, [realUser?.id, supabase]);
   const [showFiltersMobile, setShowFiltersMobile] = useState(false);
   const [activeMenuId, setActiveMenuId] = useState(null);
-  // Por defecto "Comisión" solo activo para editores y admins; el resto lo puede activar manualmente.
-  // Si el usuario ya eligió tipos o estados, se restauran desde localStorage (las fechas no).
-  const [filterType, setFilterType] = useState(() => {
-    const stored = readGirasListFilters(user?.id);
-    if (stored) return new Set(stored.types);
-    return new Set([
-      "Sinfónico",
-      "Camerata Filarmónica",
-      "Ensamble",
-      "Jazz Band",
-    ]);
-  });
-  const [filterStatus, setFilterStatus] = useState(() => {
-    const stored = readGirasListFilters(user?.id);
-    if (stored) {
-      // Cancelada nunca entra por defecto; solo si el usuario la tildó antes.
-      return new Set(stored.statuses);
-    }
-    return new Set(GIRA_ESTADOS_DEFAULT_STAFF);
-  });
-  const [filterEnsambleId, setFilterEnsambleId] = useState(() => {
-    const stored = readGirasListFilters(user?.id);
-    return stored?.ensambleId ?? null;
-  });
-  const PROGRAM_TYPES = GIRAS_PROGRAM_TYPES;
   const [editingId, setEditingId] = useState(null);
   const [isAdding, setIsAdding] = useState(false);
   const [formFocusSection, setFormFocusSection] = useState(null);
@@ -673,8 +579,6 @@ export default function GirasView({ supabase, trigger = 0 }) {
   const [selectedStaff, setSelectedStaff] = useState([]);
   const [locationsList, setLocationsList] = useState([]);
   const [ensemblesList, setEnsemblesList] = useState([]);
-  /** Catálogo con familia/CF para filtro de convocatoria (mismo motor que servicios). */
-  const [ensemblesCatalog, setEnsemblesCatalog] = useState([]);
   const [allIntegrantes, setAllIntegrantes] = useState([]);
 
   const [highlightedGiraId, setHighlightedGiraId] = useState(() => {
@@ -763,34 +667,6 @@ export default function GirasView({ supabase, trigger = 0 }) {
     };
     fetchCoordinations();
   }, [user, supabase]);
-
-  // Sin preferencia guardada, el rol define el primer filtro.
-  // Con preferencia, esa gana y no se vuelve a pisar al recargar.
-  useEffect(() => {
-    if (!user?.id) return;
-
-    const stored = readGirasListFilters(user.id);
-    if (stored) {
-      setFilterType(new Set(stored.types));
-      setFilterStatus(new Set(stored.statuses));
-      setFilterEnsambleId(stored.ensambleId ?? null);
-      return;
-    }
-
-    const isCoord = !isEditor && coordinatedEnsembles.size > 0;
-    if (isEditor || isManagement) {
-      setFilterStatus(new Set(GIRA_ESTADOS_DEFAULT_STAFF));
-    } else if (isCoord || isPersonal) {
-      setFilterStatus(new Set(GIRA_ESTADOS_DEFAULT_PERSONAL));
-    }
-
-    setFilterType((prev) => {
-      const next = new Set(prev);
-      if (isEditor) next.add("Comisión");
-      else next.delete("Comisión");
-      return next;
-    });
-  }, [user?.id, isEditor, isManagement, isPersonal, coordinatedEnsembles.size]);
 
   useEffect(() => {
     fetchLocationsList();
@@ -1443,106 +1319,15 @@ export default function GirasView({ supabase, trigger = 0 }) {
     () => (!enrichedRosterData ? [] : enrichedRosterData),
     [enrichedRosterData],
   );
-  const toggleFilterStatus = (status) =>
-    setFilterStatus((prev) => {
-      const newSet = new Set(prev);
-      if (newSet.has(status)) newSet.delete(status);
-      else newSet.add(status);
-      writeGirasListFilters(user?.id, filterType, newSet, filterEnsambleId);
-      return newSet;
-    });
-
-  const ensambleFilterOptions = useMemo(() => {
-    // Solo ensambles regionales: sin CF ni Jazz Band (siguen matcheando vía familia/CF).
-    return filterEnsamblesForConvocatoriaView(ensemblesCatalog, "ensambles")
-      .filter((e) => !isEnsamblePruebaLabel(e?.ensamble))
-      .sort((a, b) =>
-        String(a.ensamble || "").localeCompare(String(b.ensamble || ""), "es"),
-      )
-      .map((e) => ({
-        id: e.id,
-        label: e.ensamble,
-        subLabel: e.id_familia || undefined,
-      }));
-  }, [ensemblesCatalog]);
-
-  const selectedFilterEnsamble = useMemo(() => {
-    if (filterEnsambleId == null) return null;
-    return (
-      ensemblesCatalog.find((e) => Number(e.id) === Number(filterEnsambleId)) ||
-      null
-    );
-  }, [ensemblesCatalog, filterEnsambleId]);
-
-  useEffect(() => {
-    if (filterEnsambleId == null || ensambleFilterOptions.length === 0) return;
-    const allowed = ensambleFilterOptions.some(
-      (o) => Number(o.id) === Number(filterEnsambleId),
-    );
-    if (allowed) return;
-    setFilterEnsambleId(null);
-    writeGirasListFilters(user?.id, filterType, filterStatus, null);
-  }, [
-    filterEnsambleId,
-    ensambleFilterOptions,
-    user?.id,
-    filterType,
-    filterStatus,
-  ]);
-
-  const setFilterEnsambleAndPersist = (ensambleId) => {
-    const eid =
-      ensambleId == null || ensambleId === ""
-        ? null
-        : Number(ensambleId);
-    const next = Number.isFinite(eid) ? eid : null;
-    setFilterEnsambleId(next);
-    writeGirasListFilters(user?.id, filterType, filterStatus, next);
-  };
-
-  const listReferenceDate = toLocalDateString();
+  const listReferenceDate = today;
 
   const canSeeCanceladas = isEditor || isManagement;
 
-  const filteredGiras = useMemo(() => {
-    return giras
-      .filter((g) => {
-        if (filterType.size > 0 && !filterType.has(g.tipo)) return false;
-        if (
-          !programOverlapsDateRange(
-            g,
-            filterDateStart,
-            filterDateEnd,
-            listReferenceDate,
-          )
-        ) {
-          return false;
-        }
-        const estadoGira = normalizeGiraEstado(g.estado);
-        if (isGiraCancelada(estadoGira) && !canSeeCanceladas) return false;
-        if (filterStatus.size > 0 && !filterStatus.has(estadoGira)) return false;
-        if (isOrchestralDraftHidden(g)) return false;
-        if (selectedFilterEnsamble) {
-          const cls = classifyProgramaEnsambleConvocatoria(
-            g,
-            selectedFilterEnsamble,
-          );
-          if (cls.status !== "convocado") return false;
-        }
-        return true;
-      })
-      .sort((a, b) => compareProgramsForList(a, b, listReferenceDate));
-  }, [
-    giras,
-    filterType,
-    filterDateStart,
-    filterDateEnd,
-    filterStatus,
-    listReferenceDate,
-    isOrchestralDraftHidden,
-    selectedFilterEnsamble,
-    canSeeCanceladas,
-  ]);
+  const { filteredGiras, zonaFilterOptions, localidadFilterOptions } =
+    useFilteredGiras(giras, filters, {
+      isOrchestralDraftHidden,
+      canSeeCanceladas,
+    });
 
   const needsYearBoundarySlot =
     showNextYearSuggestion || currentYearSummaryAtBoundary;
@@ -1613,15 +1398,6 @@ export default function GirasView({ supabase, trigger = 0 }) {
     : showCurrentYearSummary && !currentYearSummaryAtBoundary
       ? currentYearSummaryBar
       : null;
-
-  const toggleFilterType = (type) =>
-    setFilterType((prev) => {
-      const newSet = new Set(prev);
-      if (newSet.has(type)) newSet.delete(type);
-      else newSet.add(type);
-      writeGirasListFilters(user?.id, newSet, filterStatus, filterEnsambleId);
-      return newSet;
-    });
 
   const allCalendarEvents = useMemo(() => {
     return giras
@@ -1988,8 +1764,14 @@ export default function GirasView({ supabase, trigger = 0 }) {
                 filterStatus={filterStatus}
                 toggleFilterStatus={toggleFilterStatus}
                 filterEnsambleId={filterEnsambleId}
-                setFilterEnsambleId={setFilterEnsambleAndPersist}
+                setFilterEnsambleId={setFilterEnsambleId}
                 ensambleFilterOptions={ensambleFilterOptions}
+                zonaFilterOptions={zonaFilterOptions}
+                localidadFilterOptions={localidadFilterOptions}
+                filterZonas={filterZonas}
+                setFilterZonas={setFilterZonas}
+                filterLocalidades={filterLocalidades}
+                setFilterLocalidades={setFilterLocalidades}
                 listLayout={listLayout}
                 setListLayout={updateListLayout}
                 expandAllConcerts={expandAllConcerts}
