@@ -26,3 +26,4 @@
 - [x] Modo Trasladar: `moveGira` (Edge `manage-gira`); checkbox notificar; mail vía `notifyGiraMoveByEmail` (ver `docs/specs/gira-move-clean-v2.md`). Prop opcional `onAfterMove`.
 - [x] Validación de orden también en `GirasView.handleSave` y `GiraFormEditPortal.handleSave`.
 - [x] Eliminado el stub “Trasladar Gira” / `alert("En desarrollo")` del header.
+- [x] **Fix refresco tras autosave (`GirasView.handleGiraUpdate`)**: el handler usaba `setGiras` (inexistente tras migrar el listado a react-query) y fallaba en silencio, dejando el listado con fechas viejas; al reabrir el programa se veía la fecha anterior y un «Guardar» general podía pisar la nueva. Ahora relee `programas` y parchea el cache `["giras-list"]` (o `deepLinkedGira`), sin recargar el formulario abierto (`skipNextFormReloadRef`).

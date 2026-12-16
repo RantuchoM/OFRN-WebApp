@@ -805,7 +805,13 @@ export default function GirasView({ supabase, trigger = 0 }) {
     setSelectedStaff(staff);
   };
 
+  const skipNextFormReloadRef = useRef(false);
+
   useEffect(() => {
+    if (skipNextFormReloadRef.current) {
+      skipNextFormReloadRef.current = false;
+      return;
+    }
     if (mode === "EDICION" && selectedGira && ensemblesList.length > 0) {
       loadGiraIntoForm(selectedGira);
     }
@@ -878,10 +884,18 @@ export default function GirasView({ supabase, trigger = 0 }) {
       .select("*")
       .eq("id", selectedGira.id)
       .single();
-    if (data) {
-      setGiras((prev) =>
-        prev.map((g) => (g.id === data.id ? { ...g, ...data } : g)),
+    if (!data) return;
+    const merge = (g) => (g?.id === data.id ? { ...g, ...data } : g);
+    // El formulario ya tiene estos valores (autosave); evita que el cambio de
+    // selectedGira lo recargue y pise ediciones locales aún sin guardar.
+    if (selectedGiraFromList) {
+      skipNextFormReloadRef.current = true;
+      queryClient.setQueriesData({ queryKey: ["giras-list"] }, (old) =>
+        Array.isArray(old) ? old.map(merge) : old,
       );
+    } else if (deepLinkedGira) {
+      skipNextFormReloadRef.current = true;
+      setDeepLinkedGira(merge(deepLinkedGira));
     }
   };
 
