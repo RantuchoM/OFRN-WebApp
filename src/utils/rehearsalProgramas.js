@@ -1,7 +1,7 @@
 import { format } from "date-fns";
 import { integranteKey, integranteIdForDb } from "./integranteIds";
 import { getProgramTypeColor, formatProgramSelectLabel } from "./giraUtils";
-import { fetchRosterForGira } from "../hooks/useGiraRoster";
+import { fetchMembersOnProgramRosters } from "./ensambleMembersOnPrograms";
 import { ENSAYO_CUSTOM_TIPO_ASISTE_IGUAL } from "./serviciosConflictoActions";
 
 /** Tipos excluidos del selector de repertorio/preparación en ensayos */
@@ -71,7 +71,8 @@ function addGiraId(target, id) {
  * - confirmados: ensamble fuente explícito (sin EXCL de ese ensamble) o integrante
  *   en giras_integrantes (no ausente). No hace falta resolver el roster entero.
  * - por roster: FAMILIA u otros ENSAMBLE de los miembros, si el ensamble coordinado
- *   no está excluido. Se confirma con fetchRosterForGira (mismo motor que el badge).
+ *   no está excluido. Se confirma en bloque con `fetchMembersOnProgramRosters`
+ *   (misma regla que el roster, solo para los miembros del ensamble).
  */
 async function collectCoordinatorProgramIds(supabase, { ensIds, memberKeys }) {
   const memberIdList = memberIdsForDbQuery(memberKeys);
@@ -185,14 +186,6 @@ async function collectCoordinatorProgramIds(supabase, { ensIds, memberKeys }) {
   return { confirmedIds, needsRosterCheck };
 }
 
-function programHasEnsembleMemberOnRoster(roster, memberKeys) {
-  return (roster || []).some(
-    (member) =>
-      memberKeys.has(integranteKey(member.id)) &&
-      member.estado_gira !== "ausente",
-  );
-}
-
 async function filterProgramsWithMemberParticipation(
   supabase,
   programs,
@@ -200,23 +193,13 @@ async function filterProgramsWithMemberParticipation(
 ) {
   if (!programs?.length || memberKeys.size === 0) return [];
 
-  const confirmed = [];
-  const chunkSize = 6;
-  for (let i = 0; i < programs.length; i += chunkSize) {
-    const chunk = programs.slice(i, i + chunkSize);
-    const part = await Promise.all(
-      chunk.map(async (program) => {
-        const { roster } = await fetchRosterForGira(supabase, program, {
-          lite: true,
-        });
-        return programHasEnsembleMemberOnRoster(roster, memberKeys)
-          ? program
-          : null;
-      }),
-    );
-    confirmed.push(...part.filter(Boolean));
-  }
-  return confirmed;
+  // En bloque (miembros + membresías + fuentes + giras_integrantes) en vez de
+  // armar el roster completo de cada programa candidato.
+  const counts = await fetchMembersOnProgramRosters(supabase, {
+    programs,
+    memberKeys,
+  });
+  return programs.filter((p) => (counts.get(Number(p.id)) || 0) > 0);
 }
 
 function sortProgramsByFecha(programs) {

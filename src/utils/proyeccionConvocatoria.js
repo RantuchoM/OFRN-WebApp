@@ -6,16 +6,15 @@
  *    → `classifyProgramaEnsambleConvocatoria` (mismo motor que conflicto/Agenda).
  *
  * 2) Tag «n integrantes convocados» (solo si NO hay convocatoria de grupo):
- *    integrantes del ensamble en el roster de seating (`fetchRosterForGira` lite).
- *    Hace falta el roster: muchas giras no tienen filas en `giras_integrantes`
- *    (entran solo por ENSAMBLE/FAMILIA de otro grupo).
+ *    integrantes del ensamble que están en el roster del programa. Se calcula en
+ *    bloque (`ensambleMembersOnPrograms.js`, misma regla que `fetchRosterForGira`
+ *    pero solo para esas personas): muchas giras no tienen filas en
+ *    `giras_integrantes` (entran por ENSAMBLE/FAMILIA de otro grupo).
  */
 
-import { fetchRosterForGira } from "../hooks/useGiraRoster";
+import { fetchMembersOnProgramRosters } from "./ensambleMembersOnPrograms";
 import { integranteKey } from "./integranteIds";
 import { classifyProgramaEnsambleConvocatoria } from "./serviciosEnsambleReport";
-
-const ROSTER_CHUNK = 6;
 
 /**
  * ¿El ensamble está convocado como grupo a este programa?
@@ -31,24 +30,6 @@ export function proyeccionGrupoConvocatoria(programWithFuentes, ensamble) {
     via: cls.via,
     status: cls.status,
   };
-}
-
-/**
- * Cuenta miembros del ensamble presentes en un roster de seating (≠ ausente).
- */
-export function countEnsambleMembersOnRoster(roster, memberKeys) {
-  const members =
-    memberKeys instanceof Set
-      ? memberKeys
-      : new Set((memberKeys || []).map(integranteKey).filter(Boolean));
-  if (!members.size) return 0;
-  let n = 0;
-  for (const row of roster || []) {
-    if (row?.estado_gira === "ausente") continue;
-    const mk = integranteKey(row.id);
-    if (mk && members.has(mk)) n += 1;
-  }
-  return n;
 }
 
 /**
@@ -91,23 +72,17 @@ export async function buildProyeccionConvocatoriaMap({
     return map;
   }
 
-  for (let i = 0; i < partialPrograms.length; i += ROSTER_CHUNK) {
-    const chunk = partialPrograms.slice(i, i + ROSTER_CHUNK);
-    await Promise.all(
-      chunk.map(async (program) => {
-        const fuentes = program.giras_fuentes || [];
-        const { roster } = await fetchRosterForGira(supabase, program, {
-          lite: true,
-          fuentesOverride: fuentes,
-        });
-        const entry = map.get(Number(program.id));
-        if (!entry) return;
-        map.set(Number(program.id), {
-          ...entry,
-          count: countEnsambleMembersOnRoster(roster, members),
-        });
-      }),
-    );
+  // 4 queries en bloque (miembros, membresías, giras_integrantes; fuentes ya
+  // las tenemos) en vez de un roster completo por programa.
+  const counts = await fetchMembersOnProgramRosters(supabase, {
+    programs: partialPrograms,
+    memberKeys: members,
+    fuentesByGira,
+  });
+  for (const program of partialPrograms) {
+    const pid = Number(program.id);
+    const entry = map.get(pid);
+    if (entry) map.set(pid, { ...entry, count: counts.get(pid) || 0 });
   }
 
   return map;

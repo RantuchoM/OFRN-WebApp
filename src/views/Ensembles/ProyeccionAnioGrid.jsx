@@ -365,6 +365,7 @@ export default function ProyeccionAnioGrid({
             return {
               id,
               fecha_desde: p?.fecha_desde ?? null,
+              fecha_hasta: p?.fecha_hasta ?? null,
             };
           }),
           ensamble: ensambleRich,
@@ -376,10 +377,22 @@ export default function ProyeccionAnioGrid({
 
   const convocatoriaMap = convocatoriaByProgramId || EMPTY_CONVOCATORIA_MAP;
 
+  /**
+   * Marca como vencidas las cachés que dependen de las asociaciones, SIN
+   * refetch inmediato: la grilla ya se actualizó de forma optimista y las
+   * demás vistas (Lista, combinada) se refrescan al abrirse. Antes se
+   * refetcheaban `rehearsals` y `coordinator-programs` (roster por programa)
+   * en cada tilde y la casilla parpadeaba hasta que terminaban.
+   */
   const invalidate = useCallback(() => {
-    queryClient.invalidateQueries({ queryKey: ["proyeccion-anio"] });
-    queryClient.invalidateQueries({ queryKey: ["rehearsals"] });
-    queryClient.invalidateQueries({ queryKey: ["coordinator-programs"] });
+    queryClient.invalidateQueries({
+      queryKey: ["proyeccion-anio"],
+      refetchType: "none",
+    });
+    queryClient.invalidateQueries({
+      queryKey: ["rehearsals"],
+      refetchType: "none",
+    });
   }, [queryClient]);
 
   const toggleMutation = useMutation({
@@ -416,14 +429,27 @@ export default function ProyeccionAnioGrid({
         if (error) throw error;
       }
     },
-    onMutate: ({ idEvento, idPrograma }) => {
+    onMutate: async ({ idEvento, idPrograma, checked }) => {
       const key = assocKey(idEvento, idPrograma);
       setPendingKeys((prev) => new Set(prev).add(key));
+      // Optimista: la casilla cambia al instante y no vuelve atrás.
+      await queryClient.cancelQueries({ queryKey });
+      const prevData = queryClient.getQueryData(queryKey);
+      queryClient.setQueryData(queryKey, (old) => {
+        if (!old) return old;
+        const next = new Set(old.associations || []);
+        if (checked) next.add(key);
+        else next.delete(key);
+        // `ensayos` conserva su identidad (no re-dispara conflicto/columnas).
+        return { ...old, associations: [...next] };
+      });
+      return { prevData };
     },
     onSuccess: () => {
       invalidate();
     },
-    onError: (err) => {
+    onError: (err, _vars, ctx) => {
+      if (ctx?.prevData) queryClient.setQueryData(queryKey, ctx.prevData);
       toast.error(err?.message || "No se pudo actualizar la asociación");
     },
     onSettled: (_d, _e, vars) => {
@@ -625,6 +651,11 @@ export default function ProyeccionAnioGrid({
                             onClick={() =>
                               onEditEnsayo?.({
                                 ...ev,
+                                // Programas actuales (incluye tildes optimistas).
+                                eventos_programas_asociados: [
+                                  ...(programsByEnsayo.get(Number(ev.id)) ||
+                                    []),
+                                ].map((id_programa) => ({ id_programa })),
                                 isMyRehearsal: true,
                               })
                             }
@@ -846,9 +877,25 @@ export default function ProyeccionAnioGrid({
                                 />
                               </span>
                             )}
+                            {busy && (
+                              <span
+                                role="status"
+                                aria-label="Guardando…"
+                                className={`inline-flex items-center justify-center text-indigo-600 ${
+                                  isMobile ? "h-5 w-5" : "h-3.5 w-3.5"
+                                }`}
+                              >
+                                <IconLoader
+                                  size={isMobile ? 18 : 13}
+                                  className="animate-spin"
+                                />
+                              </span>
+                            )}
                             <input
                               type="checkbox"
                               className={`cursor-pointer disabled:cursor-not-allowed disabled:opacity-30 ${
+                                busy ? "hidden" : ""
+                              } ${
                                 isMobile ? "h-5 w-5" : "h-3.5 w-3.5"
                               } ${
                                 isSharedHalf
@@ -856,9 +903,10 @@ export default function ProyeccionAnioGrid({
                                   : "accent-indigo-600"
                               }`}
                               checked={checked}
-                              disabled={!allowed || busy || atCap}
+                              disabled={!allowed || atCap}
                               onChange={(e) => {
-                                if (!allowed) return;
+                                // Sin `disabled` mientras guarda (evita el parpadeo).
+                                if (!allowed || busy) return;
                                 const next = e.target.checked;
                                 if (
                                   next &&

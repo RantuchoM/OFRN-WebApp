@@ -48,6 +48,7 @@ import EnsayosPorProgramaReportModal from "./EnsayosPorProgramaReportModal";
 import CicloCamaraNmaPanel from "./CicloCamaraNmaPanel";
 import InformeEnsambleCoordinacion from "./InformeEnsambleCoordinacion";
 import ProyeccionAnioGrid from "./ProyeccionAnioGrid";
+import ProyeccionCombinadaGrid from "./ProyeccionCombinadaGrid";
 import { isCicloCamaraIiProgramNombre } from "../../utils/cicloCamaraNma";
 import ManualTrigger from "../../components/manual/ManualTrigger";
 import GiraForm from "../Giras/GiraForm";
@@ -2092,6 +2093,8 @@ export default function EnsembleCoordinatorView({ supabase }) {
   const [adminFilterIds, setAdminFilterIds] = useState(
     () => persistedUiState?.adminFilterIds || [],
   );
+  /** Última selección multi-ensamble, para volver a «Combinada» en Proyección. */
+  const lastMultiEnsembleIdsRef = useRef([]);
   const [ensembleTooltipMap, setEnsembleTooltipMap] = useState({});
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
   const [feriados, setFeriados] = useState([]);
@@ -2744,6 +2747,16 @@ export default function EnsembleCoordinatorView({ supabase }) {
     [activeEnsembles],
   );
 
+  /**
+   * Proyección → vista combinada (admin): solo necesita programas Sinf/CF y
+   * ensayos por ensamble (sus propias queries). No debe disparar la lista de
+   * programas del coordinador, ensayos, conflicto ni rosters en cada clic.
+   */
+  const proyeccionCombinadaActive =
+    isSuperUser &&
+    activeTab === "proyeccion_anio" &&
+    activeEnsembles.length !== 1;
+
   const {
     programs: programsRaw,
     programasOptions: programasOptionsRaw,
@@ -2751,7 +2764,7 @@ export default function EnsembleCoordinatorView({ supabase }) {
   } = useCoordinatorPrograms(supabase, {
     ensembleIds: activeEnsembleIds,
     memberIds: activeMemberIdsArray,
-    enabled: activeEnsembles.length > 0,
+    enabled: activeEnsembles.length > 0 && !proyeccionCombinadaActive,
   });
 
   const programs = useMemo(() => {
@@ -2792,7 +2805,7 @@ export default function EnsembleCoordinatorView({ supabase }) {
       dateFilter.end,
       overlapCategories,
     ],
-    enabled: activeEnsembles.length > 0,
+    enabled: activeEnsembles.length > 0 && !proyeccionCombinadaActive,
     placeholderData: keepPreviousData,
     queryFn: async () => {
       const ensembleIds = activeEnsembles.map((e) => e.id);
@@ -2986,7 +2999,7 @@ export default function EnsembleCoordinatorView({ supabase }) {
         const { roster, sources } = await fetchRosterForGira(supabase, gira);
         return { roster, sources };
       },
-      enabled: Boolean(supabase && gira?.id),
+      enabled: Boolean(supabase && gira?.id) && !proyeccionCombinadaActive,
       staleTime: 5 * 60 * 1000,
     })),
   });
@@ -3014,7 +3027,10 @@ export default function EnsembleCoordinatorView({ supabase }) {
     events: rehearsals,
     fechaDesde: dateFilter.start,
     fechaHasta: dateFilter.end,
-    enabled: Boolean(supabase) && activeEnsembles.length > 0,
+    enabled:
+      Boolean(supabase) &&
+      activeEnsembles.length > 0 &&
+      !proyeccionCombinadaActive,
     includeTuttiN: activeTab === "ensayos",
   });
 
@@ -3630,6 +3646,29 @@ export default function EnsembleCoordinatorView({ supabase }) {
     ? adminOptions
     : manageableEnsembleOptions;
   const headerEnsembleAllIds = headerEnsembleOptions.map((o) => o.id);
+
+  // Admin · Proyección: vista combinada (Sinf/CF × ensambles) o un ensamble.
+  // La vista se deduce del filtro del encabezado: 1 ensamble → su grilla;
+  // 0 o 2+ → combinada.
+  const proyeccionVista =
+    isSuperUser && activeEnsembles.length !== 1 ? "combinada" : "ensamble";
+  const selectProyeccionEnsamble = (id) => {
+    if (activeEnsembles.length > 1) {
+      lastMultiEnsembleIdsRef.current = adminFilterIds;
+    }
+    setAdminFilterIds(normalizeEnsembleIdList([id]));
+  };
+  const selectProyeccionCombinada = () => {
+    if (activeEnsembles.length < 2) {
+      setAdminFilterIds(
+        normalizeEnsembleIdList(
+          lastMultiEnsembleIdsRef.current?.length > 1
+            ? lastMultiEnsembleIdsRef.current
+            : getDefaultSelectedEnsembleIds(myEnsembles),
+        ),
+      );
+    }
+  };
 
   const weekDays = [
     { val: "1", label: "Lu" },
@@ -4354,22 +4393,81 @@ export default function EnsembleCoordinatorView({ supabase }) {
               </div>
             )}
             {activeTab === "proyeccion_anio" && (
-              <ProyeccionAnioGrid
-                supabase={supabase}
-                ensemble={
-                  activeEnsembles.length === 1 ? activeEnsembles[0] : null
-                }
-                dateStart={proyeccionDateFilter.start}
-                dateEnd={
-                  proyeccionDateFilter.end ||
-                  `${new Date().getFullYear()}-12-31`
-                }
-                onDateRangeChange={setProyeccionDateFilter}
-                programs={programs}
-                programsLoading={programsLoading}
-                memberIds={activeMemberIdsArray}
-                onEditEnsayo={handleEditRehearsal}
-              />
+              <div className="flex h-full min-h-0 flex-col">
+                {isSuperUser && (
+                  <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-slate-100 px-2 pt-2 pb-1.5 md:px-3">
+                    <button
+                      type="button"
+                      onClick={selectProyeccionCombinada}
+                      aria-pressed={proyeccionVista === "combinada"}
+                      className={`rounded border px-2.5 py-1 text-[11px] font-bold ${
+                        proyeccionVista === "combinada"
+                          ? "border-indigo-600 bg-indigo-600 text-white"
+                          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                      }`}
+                    >
+                      Combinada
+                    </button>
+                    <span className="mx-1 h-4 w-px bg-slate-200" />
+                    {headerEnsembleOptions.map((o) => {
+                      const on =
+                        proyeccionVista === "ensamble" &&
+                        activeEnsembles.length === 1 &&
+                        Number(activeEnsembles[0].id) === Number(o.id);
+                      return (
+                        <button
+                          key={o.id}
+                          type="button"
+                          onClick={() => selectProyeccionEnsamble(o.id)}
+                          aria-pressed={on}
+                          title={o.tooltip || undefined}
+                          className={`rounded border px-2 py-1 text-[11px] font-bold ${
+                            on
+                              ? "border-indigo-600 bg-indigo-50 text-indigo-700"
+                              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                          }`}
+                        >
+                          {o.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                <div className="min-h-0 flex-1">
+                  {proyeccionVista === "combinada" ? (
+                    <ProyeccionCombinadaGrid
+                      supabase={supabase}
+                      ensembles={activeEnsembles}
+                      dateStart={proyeccionDateFilter.start}
+                      dateEnd={
+                        proyeccionDateFilter.end ||
+                        `${new Date().getFullYear()}-12-31`
+                      }
+                      onDateRangeChange={setProyeccionDateFilter}
+                      onSelectEnsemble={selectProyeccionEnsamble}
+                    />
+                  ) : (
+                    <ProyeccionAnioGrid
+                      supabase={supabase}
+                      ensemble={
+                        activeEnsembles.length === 1
+                          ? activeEnsembles[0]
+                          : null
+                      }
+                      dateStart={proyeccionDateFilter.start}
+                      dateEnd={
+                        proyeccionDateFilter.end ||
+                        `${new Date().getFullYear()}-12-31`
+                      }
+                      onDateRangeChange={setProyeccionDateFilter}
+                      programs={programs}
+                      programsLoading={programsLoading}
+                      memberIds={activeMemberIdsArray}
+                      onEditEnsayo={handleEditRehearsal}
+                    />
+                  )}
+                </div>
+              </div>
             )}
             {activeTab === "programas" && (
               <div className="flex flex-col gap-3">
