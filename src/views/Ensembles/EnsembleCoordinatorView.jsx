@@ -4395,12 +4395,12 @@ export default function EnsembleCoordinatorView({ supabase }) {
             {activeTab === "proyeccion_anio" && (
               <div className="flex h-full min-h-0 flex-col">
                 {isSuperUser && (
-                  <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-slate-100 px-2 pt-2 pb-1.5 md:px-3">
+                  <div className="no-scrollbar flex shrink-0 flex-nowrap items-center gap-1 overflow-x-auto border-b border-slate-100 px-2 pt-1.5 pb-1 md:flex-wrap md:overflow-visible md:px-3 md:pt-2 md:pb-1.5">
                     <button
                       type="button"
                       onClick={selectProyeccionCombinada}
                       aria-pressed={proyeccionVista === "combinada"}
-                      className={`rounded border px-2.5 py-1 text-[11px] font-bold ${
+                      className={`shrink-0 rounded border px-2 py-0.5 text-[10px] font-bold md:px-2.5 md:py-1 md:text-[11px] ${
                         proyeccionVista === "combinada"
                           ? "border-indigo-600 bg-indigo-600 text-white"
                           : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
@@ -4408,7 +4408,7 @@ export default function EnsembleCoordinatorView({ supabase }) {
                     >
                       Combinada
                     </button>
-                    <span className="mx-1 h-4 w-px bg-slate-200" />
+                    <span className="mx-0.5 h-4 w-px shrink-0 bg-slate-200 md:mx-1" />
                     {headerEnsembleOptions.map((o) => {
                       const on =
                         proyeccionVista === "ensamble" &&
@@ -4421,7 +4421,7 @@ export default function EnsembleCoordinatorView({ supabase }) {
                           onClick={() => selectProyeccionEnsamble(o.id)}
                           aria-pressed={on}
                           title={o.tooltip || undefined}
-                          className={`rounded border px-2 py-1 text-[11px] font-bold ${
+                          className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-bold md:px-2 md:py-1 md:text-[11px] ${
                             on
                               ? "border-indigo-600 bg-indigo-50 text-indigo-700"
                               : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"

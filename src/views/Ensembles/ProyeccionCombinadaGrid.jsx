@@ -18,6 +18,7 @@ import {
   buildPreparacionMatrix,
   buildProyeccionDatePresets,
   formatEnsayosTotal,
+  formatProgramaMesNomenclador,
   groupFuentesByGiraId,
   toIsoDate,
 } from "../../utils/proyeccionAnioGrid";
@@ -246,8 +247,8 @@ export default function ProyeccionCombinadaGrid({
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 p-2 md:p-3">
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <h3 className="text-sm font-bold text-slate-800">
+      <div className="no-scrollbar flex shrink-0 flex-nowrap items-center gap-1.5 overflow-x-auto md:flex-wrap md:gap-2 md:overflow-visible">
+        <h3 className="hidden shrink-0 text-sm font-bold text-slate-800 md:block">
           Proyección combinada · programas Sinfónico / Camerata
         </h3>
         <DateRangePicker
@@ -259,10 +260,10 @@ export default function ProyeccionCombinadaGrid({
           }
           className="shrink-0"
         />
-        <div className="flex overflow-hidden rounded border border-slate-300 text-[10px] font-black uppercase tracking-tight">
+        <div className="flex shrink-0 overflow-hidden rounded border border-slate-300 text-[10px] font-black uppercase tracking-tight">
           {[
-            { key: "programas", label: "Por programa" },
-            { key: "semanas", label: "Por semana" },
+            { key: "programas", label: "Por programa", short: "Prog." },
+            { key: "semanas", label: "Por semana", short: "Sem." },
           ].map((v) => (
             <button
               key={v.key}
@@ -271,11 +272,12 @@ export default function ProyeccionCombinadaGrid({
               onClick={() => setVista(v.key)}
               className={`px-2 py-0.5 ${vista === v.key ? "bg-indigo-600 text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
             >
-              {v.label}
+              <span className="md:hidden">{v.short}</span>
+              <span className="hidden md:inline">{v.label}</span>
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           {TIPO_FILTERS.map((t) => {
             const on = activeTipos.has(t.key);
             return (
@@ -292,11 +294,11 @@ export default function ProyeccionCombinadaGrid({
           })}
         </div>
         {isFetching && !isLoading && (
-          <IconLoader size={14} className="animate-spin text-slate-400" />
+          <IconLoader size={14} className="shrink-0 animate-spin text-slate-400" />
         )}
       </div>
 
-      <p className="shrink-0 text-[11px] text-slate-500">
+      <p className="hidden shrink-0 text-[11px] text-slate-500 md:block">
         {vista === "semanas" ? (
           <>
             Semanas lunes–domingo. Cada línea: <b>n * mes | nomenclador</b> del
@@ -344,14 +346,15 @@ export default function ProyeccionCombinadaGrid({
             <thead>
               <tr>
                 <th
-                  className={`${stickyHead} left-0 z-30 min-w-[14rem] max-w-[20rem] border-b border-r border-slate-200 px-2 py-2 text-left font-bold text-slate-700`}
+                  className={`${stickyHead} left-0 z-30 w-[4.5rem] min-w-[4.5rem] max-w-[4.5rem] border-b border-r border-slate-200 px-1.5 py-2 text-left font-bold text-slate-700 md:w-auto md:min-w-[14rem] md:max-w-[20rem] md:px-2`}
                 >
-                  Programa
+                  <span className="md:hidden">Prog.</span>
+                  <span className="hidden md:inline">Programa</span>
                 </th>
                 {columns.map((e) => (
                   <th
                     key={e.id}
-                    className={`${stickyHead} min-w-[3.5rem] border-b border-r border-slate-200 px-1 py-2 text-center font-bold text-slate-700`}
+                    className={`${stickyHead} min-w-[2.75rem] border-b border-r border-slate-200 px-0.5 py-2 text-center font-bold text-slate-700 md:min-w-[3.5rem] md:px-1`}
                   >
                     <button
                       type="button"
@@ -377,15 +380,21 @@ export default function ProyeccionCombinadaGrid({
                 return (
                   <tr key={program.id}>
                     <td
-                      className={`sticky left-0 z-10 max-w-[20rem] border-b border-r border-slate-200 px-2 py-1.5 ${getProgramTypeColor(program.tipo)}`}
+                      className={`sticky left-0 z-10 w-[4.5rem] min-w-[4.5rem] max-w-[4.5rem] border-b border-r border-slate-200 px-1.5 py-1 md:w-auto md:min-w-0 md:max-w-[20rem] md:px-2 md:py-1.5 ${getProgramTypeColor(program.tipo)}`}
                     >
                       <div
-                        className="truncate font-semibold"
+                        className="truncate text-[10px] font-bold md:hidden"
+                        title={formatProgramSelectLabel(program)}
+                      >
+                        {formatProgramaMesNomenclador(program)}
+                      </div>
+                      <div
+                        className="hidden truncate font-semibold md:block"
                         title={formatProgramSelectLabel(program)}
                       >
                         {formatProgramSelectLabel(program)}
                       </div>
-                      <div className="mt-0.5 text-[10px] opacity-70">
+                      <div className="mt-0.5 hidden text-[10px] opacity-70 md:block">
                         {toIsoDate(program.fecha_desde) || "?"}
                         {" → "}
                         {toIsoDate(program.fecha_hasta) ||
@@ -450,8 +459,9 @@ export default function ProyeccionCombinadaGrid({
             </tbody>
             <tfoot>
               <tr>
-                <td className="sticky bottom-6 left-0 z-20 border-r border-t-2 border-slate-300 bg-slate-100 px-2 py-1.5 text-left text-[11px] font-black uppercase tracking-wide text-slate-700">
-                  Total ensayos
+                <td className="sticky bottom-6 left-0 z-20 border-r border-t-2 border-slate-300 bg-slate-100 px-1.5 py-1.5 text-left text-[10px] font-black uppercase tracking-wide text-slate-700 md:px-2 md:text-[11px]">
+                  <span className="md:hidden">Total</span>
+                  <span className="hidden md:inline">Total ensayos</span>
                 </td>
                 {columns.map((e) => (
                   <td
@@ -473,8 +483,9 @@ export default function ProyeccionCombinadaGrid({
                 </td>
               </tr>
               <tr>
-                <td className="sticky bottom-0 left-0 z-20 border-r border-slate-200 bg-slate-50 px-2 py-1 text-left text-[10px] font-bold uppercase tracking-wide text-slate-500">
-                  Programas con ensayo
+                <td className="sticky bottom-0 left-0 z-20 border-r border-slate-200 bg-slate-50 px-1.5 py-1 text-left text-[9px] font-bold uppercase tracking-wide text-slate-500 md:px-2 md:text-[10px]">
+                  <span className="md:hidden">Con ens.</span>
+                  <span className="hidden md:inline">Programas con ensayo</span>
                 </td>
                 {columns.map((e) => (
                   <td

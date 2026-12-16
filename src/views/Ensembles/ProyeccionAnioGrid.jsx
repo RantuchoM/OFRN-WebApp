@@ -486,10 +486,10 @@ export default function ProyeccionAnioGrid({
   }
 
   const stickyProgClass = isMobile
-    ? "sticky left-0 z-10 w-[4.75rem] min-w-[4.75rem] max-w-[4.75rem]"
+    ? "sticky left-0 z-10 w-[6.5rem] min-w-[6.5rem] max-w-[6.5rem]"
     : "sticky left-0 z-10 max-w-[18rem]";
   const stickyProgHeadClass = isMobile
-    ? "sticky left-0 top-0 z-30 w-[4.75rem] min-w-[4.75rem] max-w-[4.75rem]"
+    ? "sticky left-0 top-0 z-30 w-[6.5rem] min-w-[6.5rem] max-w-[6.5rem]"
     : "sticky left-0 top-0 z-30 min-w-[14rem] max-w-[18rem]";
   const colSpanEmpty = Math.max(
     1,
