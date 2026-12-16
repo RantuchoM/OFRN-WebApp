@@ -23,6 +23,8 @@ import {
   toIsoDate,
 } from "../../utils/proyeccionAnioGrid";
 
+const TIPO_ENSAMBLE = "Ensamble";
+
 const TIPO_FILTERS = [
   { key: "Sinfónico", abbr: "Sinf" },
   { key: "Camerata Filarmónica", abbr: "CF" },
@@ -62,6 +64,7 @@ export default function ProyeccionCombinadaGrid({
   const dateEnd = toIsoDate(dateEndProp) || `${today.slice(0, 4)}-12-31`;
   const datePresets = useMemo(() => buildProyeccionDatePresets(new Date()), []);
   const [vista, setVista] = useState("programas"); // "programas" | "semanas"
+  const [incluirEnsambles, setIncluirEnsambles] = useState(false);
   const [activeTipos, setActiveTipos] = useState(
     () => new Set(PROGRAMAS_GENERALES_TIPOS),
   );
@@ -75,6 +78,14 @@ export default function ProyeccionCombinadaGrid({
         ),
     [ensembles],
   );
+  const withEnsambles = vista === "semanas" && incluirEnsambles;
+  const tiposQuery = useMemo(
+    () =>
+      withEnsambles
+        ? [...PROGRAMAS_GENERALES_TIPOS, TIPO_ENSAMBLE]
+        : PROGRAMAS_GENERALES_TIPOS,
+    [withEnsambles],
+  );
   const evStart = `${dateStart.slice(0, 4)}-01-01`;
   const evEnd = `${dateEnd.slice(0, 4)}-12-31`;
 
@@ -85,7 +96,13 @@ export default function ProyeccionCombinadaGrid({
     isFetching: programsFetching,
   } = useQuery({
     // Prefijo "proyeccion-anio": se invalida al tildar/destildar en la grilla.
-    queryKey: ["proyeccion-anio", "combinada-programas", dateStart, dateEnd],
+    queryKey: [
+      "proyeccion-anio",
+      "combinada-programas",
+      dateStart,
+      dateEnd,
+      withEnsambles ? "ens" : "gen",
+    ],
     enabled: Boolean(supabase),
     staleTime: 5 * 60 * 1000,
     placeholderData: keepPreviousData,
@@ -95,7 +112,7 @@ export default function ProyeccionCombinadaGrid({
         .select(
           "id, nombre_gira, mes_letra, nomenclador, tipo, estado, fecha_desde, fecha_hasta",
         )
-        .in("tipo", PROGRAMAS_GENERALES_TIPOS)
+        .in("tipo", tiposQuery)
         .lte("fecha_desde", dateEnd)
         .order("fecha_desde", { ascending: true });
       if (error) throw error;
@@ -222,8 +239,13 @@ export default function ProyeccionCombinadaGrid({
   );
 
   const programs = useMemo(
-    () => (allPrograms || []).filter((p) => activeTipos.has(p.tipo)),
-    [allPrograms, activeTipos],
+    () =>
+      (allPrograms || []).filter(
+        (p) =>
+          activeTipos.has(p.tipo) ||
+          (withEnsambles && p.tipo === TIPO_ENSAMBLE),
+      ),
+    [allPrograms, activeTipos, withEnsambles],
   );
 
   const matrix = useMemo(
@@ -293,6 +315,17 @@ export default function ProyeccionCombinadaGrid({
             );
           })}
         </div>
+        {vista === "semanas" && (
+          <button
+            type="button"
+            aria-pressed={incluirEnsambles}
+            onClick={() => setIncluirEnsambles((v) => !v)}
+            title="Incluir también los programas de ensamble con ensayos"
+            className={`shrink-0 rounded border px-2 py-0.5 text-[10px] font-black uppercase tracking-tight ${getProgramTypeColor(TIPO_ENSAMBLE)} ${incluirEnsambles ? "ring-2 ring-slate-400/40 ring-offset-1" : "opacity-40 hover:opacity-70"}`}
+          >
+            Ens.
+          </button>
+        )}
         {isFetching && !isLoading && (
           <IconLoader size={14} className="shrink-0 animate-spin text-slate-400" />
         )}
