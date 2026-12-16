@@ -346,7 +346,7 @@ export default function ProyeccionCombinadaGrid({
             <thead>
               <tr>
                 <th
-                  className={`${stickyHead} left-0 z-30 w-[4.5rem] min-w-[4.5rem] max-w-[4.5rem] border-b border-r border-slate-200 px-1.5 py-2 text-left font-bold text-slate-700 md:w-auto md:min-w-[14rem] md:max-w-[20rem] md:px-2`}
+                  className={`${stickyHead} left-0 z-30 w-[6.5rem] min-w-[6.5rem] max-w-[6.5rem] border-b border-r border-slate-200 px-1.5 py-2 text-left font-bold text-slate-700 md:w-auto md:min-w-[14rem] md:max-w-[20rem] md:px-2`}
                 >
                   <span className="md:hidden">Prog.</span>
                   <span className="hidden md:inline">Programa</span>
@@ -380,7 +380,7 @@ export default function ProyeccionCombinadaGrid({
                 return (
                   <tr key={program.id}>
                     <td
-                      className={`sticky left-0 z-10 w-[4.5rem] min-w-[4.5rem] max-w-[4.5rem] border-b border-r border-slate-200 px-1.5 py-1 md:w-auto md:min-w-0 md:max-w-[20rem] md:px-2 md:py-1.5 ${getProgramTypeColor(program.tipo)}`}
+                      className={`sticky left-0 z-10 w-[6.5rem] min-w-[6.5rem] max-w-[6.5rem] border-b border-r border-slate-200 px-1.5 py-1 md:w-auto md:min-w-0 md:max-w-[20rem] md:px-2 md:py-1.5 ${getProgramTypeColor(program.tipo)}`}
                     >
                       <div
                         className="truncate text-[10px] font-bold md:hidden"
@@ -388,6 +388,13 @@ export default function ProyeccionCombinadaGrid({
                       >
                         {formatProgramaMesNomenclador(program)}
                       </div>
+                      {program.nombre_gira &&
+                      formatProgramaMesNomenclador(program) !==
+                        String(program.nombre_gira).trim() ? (
+                        <div className="truncate text-[9px] leading-tight opacity-70 md:hidden">
+                          {String(program.nombre_gira).trim()}
+                        </div>
+                      ) : null}
                       <div
                         className="hidden truncate font-semibold md:block"
                         title={formatProgramSelectLabel(program)}
