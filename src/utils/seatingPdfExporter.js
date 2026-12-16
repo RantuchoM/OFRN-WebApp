@@ -50,7 +50,12 @@ const appendDispositionTable = (doc, containers, validItems, startY, title, rost
     0,
   );
   const maxRows = seatingStringsGridEvenRowCount(rawMaxRows);
-  const containerHeaders = containers.map((c) => c.nombre.toUpperCase());
+  const containerHeaders = containers.map((c) => {
+    const count = validItems.filter(
+      (i) => i.id_contenedor === c.id && i.integrantes,
+    ).length;
+    return `${c.nombre.toUpperCase()} (${count})`;
+  });
   const containerBody = [];
   for (let i = 0; i < maxRows; i++) {
     containerBody.push(

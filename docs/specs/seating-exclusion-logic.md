@@ -28,7 +28,7 @@ Refactorizar el selector de músicos en la vista de Seating para validar contra 
 - Sin UI de chips «Asociar»: al crear/duplicar / «Config para este bloque» se reclama el bloque activo en exclusiva (`claimCuerdasBloqueOneToOne`).
 - Unicidad de músico: **una vez por config** (no por programa). El mismo integrante puede estar en atriles distintos en configs distintas.
 - Helper: `src/utils/seatingCuerdasConfig.js`. UI: pills en la fila de Bloques + Duplicar; oferta «Config para este bloque» si la disposición es compartida.
-- PDF: una sección de disposición por config. Mis Partes resuelve contenedor según el bloque de la obra.
+- PDF: una sección de disposición por config. El encabezado de cada contenedor muestra la cantidad de músicos confirmados entre paréntesis, ej. `VIOLINES I (12)` (`seatingPdfExporter.js`). Mis Partes resuelve contenedor según el bloque de la obra.
 
 ## Deduplicación de Cuerdas en Contenedores
 - **Regla:** dentro de **una** config de cuerdas, cada `id_musico` debe aparecer como máximo una vez en `seating_contenedores_items` para los contenedores de esa config.
