@@ -65,6 +65,13 @@ function useIsMobileProyeccion(breakpointPx = 768) {
   return isMobile;
 }
 
+function formatProgramMobileCode(program) {
+  const mes = String(program?.mes_letra ?? "").trim();
+  const nom = String(program?.nomenclador ?? "").trim();
+  const code = [mes, nom].filter(Boolean).join(" | ");
+  return code || String(program?.nombre_gira ?? "").trim() || "—";
+}
+
 function sliceTime(t) {
   return t ? String(t).slice(0, 5) : "";
 }
@@ -479,10 +486,10 @@ export default function ProyeccionAnioGrid({
   }
 
   const stickyProgClass = isMobile
-    ? "sticky left-0 z-10 min-w-[7.5rem] max-w-[8.5rem]"
+    ? "sticky left-0 z-10 w-[4.75rem] min-w-[4.75rem] max-w-[4.75rem]"
     : "sticky left-0 z-10 max-w-[18rem]";
   const stickyProgHeadClass = isMobile
-    ? "sticky left-0 top-0 z-30 min-w-[7.5rem] max-w-[8.5rem]"
+    ? "sticky left-0 top-0 z-30 w-[4.75rem] min-w-[4.75rem] max-w-[4.75rem]"
     : "sticky left-0 top-0 z-30 min-w-[14rem] max-w-[18rem]";
   const colSpanEmpty = Math.max(
     1,
@@ -491,10 +498,14 @@ export default function ProyeccionAnioGrid({
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 p-2 md:p-3">
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h3 className="text-sm font-bold text-slate-800">
-            Proyección · {ensemble.ensamble}
+      <div className="flex shrink-0 items-center justify-between gap-2">
+        <div
+          className={`flex min-w-0 items-center gap-2 ${isMobile ? "flex-nowrap" : "flex-wrap"}`}
+        >
+          <h3
+            className={`min-w-0 truncate font-bold text-slate-800 ${isMobile ? "text-xs" : "text-sm"}`}
+          >
+            {isMobile ? ensemble.ensamble : `Proyección · ${ensemble.ensamble}`}
           </h3>
           {!isMobile && (
             <DateRangePicker
@@ -511,19 +522,13 @@ export default function ProyeccionAnioGrid({
             />
           )}
           {(programsLoading || (isFetching && !isLoading)) && (
-            <IconLoader size={14} className="animate-spin text-slate-400" />
+            <IconLoader
+              size={14}
+              className="shrink-0 animate-spin text-slate-400"
+            />
           )}
         </div>
       </div>
-
-      {isMobile && (
-        <p className="shrink-0 text-[11px] font-semibold text-slate-500">
-          Próximos {MOBILE_PROYECCION_ENSAYOS} ensayos desde hoy
-          {ensayos.length > 0
-            ? ` · mostrando ${ensayos.length}`
-            : ""}
-        </p>
-      )}
 
       {programsLoading || isLoading ? (
         <div className="flex flex-1 items-center justify-center gap-2 text-sm text-slate-500">
@@ -548,7 +553,7 @@ export default function ProyeccionAnioGrid({
                   rowSpan={2}
                   className={`${stickyProgHeadClass} border-b border-r border-slate-200 bg-slate-50 ${isMobile ? "px-1.5 py-1.5 text-[10px]" : "px-2 py-2"} text-left font-bold text-slate-600`}
                 >
-                  Programa
+                  Prog.
                 </th>
                 {!isMobile && (
                   <th
@@ -713,12 +718,30 @@ export default function ProyeccionAnioGrid({
                       >
                         <div className="flex items-start gap-1">
                           <div className="min-w-0 flex-1">
-                            <div
-                              className={`font-semibold leading-snug ${isMobile ? "line-clamp-2 text-[10px]" : "truncate"}`}
-                              title={formatProgramSelectLabel(program)}
-                            >
-                              {formatProgramSelectLabel(program)}
-                            </div>
+                            {isMobile ? (
+                              <>
+                                <div
+                                  className="truncate text-[10px] font-bold leading-tight"
+                                  title={formatProgramSelectLabel(program)}
+                                >
+                                  {formatProgramMobileCode(program)}
+                                </div>
+                                {program.nombre_gira &&
+                                formatProgramMobileCode(program) !==
+                                  String(program.nombre_gira).trim() ? (
+                                  <div className="truncate text-[9px] leading-tight opacity-70">
+                                    {String(program.nombre_gira).trim()}
+                                  </div>
+                                ) : null}
+                              </>
+                            ) : (
+                              <div
+                                className="truncate font-semibold leading-snug"
+                                title={formatProgramSelectLabel(program)}
+                              >
+                                {formatProgramSelectLabel(program)}
+                              </div>
+                            )}
                             {!isMobile && (
                               <div className="mt-0.5 text-[10px] opacity-70">
                                 {toIsoDate(program.fecha_desde) || "?"}
@@ -730,7 +753,7 @@ export default function ProyeccionAnioGrid({
                             )}
                             {conv.isPartial ? (
                               <span
-                                className={`mt-1 inline-flex max-w-full truncate rounded border border-amber-300/80 bg-amber-50 font-bold uppercase tracking-wide text-amber-800 ${isMobile ? "px-1 py-0 text-[8px]" : "px-1.5 py-0.5 text-[9px]"}`}
+                                className={`mt-0.5 inline-flex max-w-full truncate rounded border border-amber-300/80 bg-amber-50 font-bold uppercase tracking-wide text-amber-800 ${isMobile ? "px-1 py-0 text-[8px]" : "px-1.5 py-0.5 text-[9px]"}`}
                                 title="El ensamble no está convocado como grupo (ENSAMBLE / familia / camerata); solo integrantes sueltos"
                               >
                                 {isMobile
@@ -738,14 +761,6 @@ export default function ProyeccionAnioGrid({
                                   : integrantesTag}
                               </span>
                             ) : null}
-                            {isMobile && (
-                              <div
-                                className="mt-0.5 text-[9px] font-bold tabular-nums opacity-80"
-                                title={`Exclusivos: ${rowStats.exclusive} · Compartidos: ${rowStats.shared} · Total: ${rowStats.total}`}
-                              >
-                                {rowStats.label}
-                              </div>
-                            )}
                           </div>
                           {!isMobile && (
                             <div className="flex shrink-0 flex-col gap-0.5">
