@@ -270,9 +270,6 @@ export function groupFuentesByGiraId(fuentesRows) {
 /** Corte de mitades de proyección (igual que presets del DateRangePicker). */
 export const PROYECCION_HALF_CUT_MD = "07-09"; // hasta el 9/7 inclusive = 1ª mitad
 
-/** Cuántos ensayos futuros muestra la grilla en móvil. */
-export const MOBILE_PROYECCION_ENSAYOS = 10;
-
 /**
  * Presets del DateRangePicker en Proyección: año objetivo (`getAnioProyeccion`).
  */
@@ -330,23 +327,6 @@ export function defaultProyeccionDateRange(today = new Date()) {
   }
   return { start: `${y}-07-10`, end: `${y}-12-31` };
 }
-
-/**
- * Primeros `limit` ensayos con fecha ≥ fromIso (ya ordenados).
- */
-export function sliceUpcomingEnsayos(ensayos, fromIso, limit = MOBILE_PROYECCION_ENSAYOS) {
-  const from = toIsoDate(fromIso) || fromIso;
-  const n = Number(limit) || MOBILE_PROYECCION_ENSAYOS;
-  const out = [];
-  for (const ev of ensayos || []) {
-    const day = toIsoDate(ev?.fecha);
-    if (!day || day < from) continue;
-    out.push(ev);
-    if (out.length >= n) break;
-  }
-  return out;
-}
-
 
 /* ───────────── Vista semanal (Admin): ensambles × semanas lun–dom ───────────── */
 

@@ -32,7 +32,6 @@ import {
 import { buildProyeccionConvocatoriaMap } from "../../utils/proyeccionConvocatoria";
 import {
   MAX_PROGRAMAS_POR_ENSAYO,
-  MOBILE_PROYECCION_ENSAYOS,
   assocKey,
   bracketAfterColumnIndex,
   buildProyeccionDatePresets,
@@ -44,7 +43,6 @@ import {
   inProgramWindow,
   programEnsayoShareStats,
   programsByEnsayoFromAssoc,
-  sliceUpcomingEnsayos,
   toIsoDate,
 } from "../../utils/proyeccionAnioGrid";
 
@@ -117,13 +115,8 @@ export default function ProyeccionAnioGrid({
 
   const ensambleId = ensemble?.id != null ? Number(ensemble.id) : null;
 
-  /** En móvil pedimos desde hoy hasta fin de año para armar «próximos N». */
-  const ensayosFetchStart = isMobile ? today : dateStart;
-  const ensayosFetchEnd = isMobile
-    ? dateEnd > today
-      ? dateEnd
-      : defaultEnd
-    : dateEnd;
+  const ensayosFetchStart = dateStart;
+  const ensayosFetchEnd = dateEnd;
 
   const activeMembersSet = useMemo(() => {
     const set = new Set();
@@ -150,9 +143,8 @@ export default function ProyeccionAnioGrid({
       ensambleId,
       ensayosFetchStart,
       ensayosFetchEnd,
-      isMobile ? "m" : "d",
     ],
-    [ensambleId, ensayosFetchStart, ensayosFetchEnd, isMobile],
+    [ensambleId, ensayosFetchStart, ensayosFetchEnd],
   );
 
   const { data, isLoading, isFetching } = useQuery({
@@ -232,17 +224,7 @@ export default function ProyeccionAnioGrid({
   });
 
   const ensayosAll = data?.ensayos || [];
-  const ensayos = useMemo(
-    () =>
-      isMobile
-        ? sliceUpcomingEnsayos(
-            ensayosAll,
-            today,
-            MOBILE_PROYECCION_ENSAYOS,
-          )
-        : ensayosAll,
-    [ensayosAll, isMobile, today],
-  );
+  const ensayos = ensayosAll;
 
   const { impactByEventId, pendingIds: pendingConflictoIds } =
     useEnsayosConflictoImpact({
@@ -254,14 +236,7 @@ export default function ProyeccionAnioGrid({
       enabled: ensambleId != null && ensayos.length > 0,
     });
 
-  /** En móvil solo filas que pueden tildarse en los ensayos visibles. */
-  const visiblePrograms = useMemo(() => {
-    if (!isMobile) return programsInRange;
-    if (ensayos.length === 0) return [];
-    return programsInRange.filter((p) =>
-      ensayos.some((ev) => inProgramWindow(p, ev.fecha, tildeFrom)),
-    );
-  }, [isMobile, programsInRange, ensayos, tildeFrom]);
+  const visiblePrograms = programsInRange;
 
   const programIdsKey = useMemo(
     () =>
@@ -491,10 +466,7 @@ export default function ProyeccionAnioGrid({
   const stickyProgHeadClass = isMobile
     ? "sticky left-0 top-0 z-30 w-[6.5rem] min-w-[6.5rem] max-w-[6.5rem]"
     : "sticky left-0 top-0 z-30 min-w-[14rem] max-w-[18rem]";
-  const colSpanEmpty = Math.max(
-    1,
-    ensayos.length + (isMobile ? 1 : 2),
-  );
+  const colSpanEmpty = Math.max(1, ensayos.length + 2);
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 p-2 md:p-3">
@@ -507,20 +479,18 @@ export default function ProyeccionAnioGrid({
           >
             {isMobile ? ensemble.ensamble : `Proyección · ${ensemble.ensamble}`}
           </h3>
-          {!isMobile && (
-            <DateRangePicker
-              start={dateStart}
-              end={dateEnd}
-              presets={datePresets}
-              onChange={({ start, end }) => {
-                onDateRangeChange?.({
-                  start: start || today,
-                  end: end || "",
-                });
-              }}
-              className="shrink-0"
-            />
-          )}
+          <DateRangePicker
+            start={dateStart}
+            end={dateEnd}
+            presets={datePresets}
+            onChange={({ start, end }) => {
+              onDateRangeChange?.({
+                start: start || today,
+                end: end || "",
+              });
+            }}
+            className="shrink-0"
+          />
           {(programsLoading || (isFetching && !isLoading)) && (
             <IconLoader
               size={14}
@@ -541,8 +511,7 @@ export default function ProyeccionAnioGrid({
         </div>
       ) : visiblePrograms.length === 0 && ensayos.length === 0 ? (
         <div className="flex flex-1 items-center justify-center text-sm text-slate-500">
-          No hay programas ni ensayos para {ensemble.ensamble}
-          {isMobile ? " desde hoy." : " en el rango."}
+          No hay programas ni ensayos para {ensemble.ensamble} en el rango.
         </div>
       ) : (
         <div className="min-h-0 flex-1 overflow-auto rounded-lg border border-slate-200 bg-white shadow-sm">
@@ -555,15 +524,17 @@ export default function ProyeccionAnioGrid({
                 >
                   Prog.
                 </th>
-                {!isMobile && (
-                  <th
-                    rowSpan={2}
-                    className="sticky left-[14rem] top-0 z-30 min-w-[4.5rem] border-b border-r border-slate-200 bg-slate-50 px-1.5 py-2 text-center font-bold text-slate-600"
-                    title="Exclusivos ×1 + compartidos ×0.5"
-                  >
-                    Ensayos
-                  </th>
-                )}
+                <th
+                  rowSpan={2}
+                  className={`sticky top-0 z-30 border-b border-r border-slate-200 bg-slate-50 text-center font-bold text-slate-600 ${
+                    isMobile
+                      ? "left-[6.5rem] w-[2.5rem] min-w-[2.5rem] max-w-[2.5rem] px-0.5 py-1.5 text-[10px]"
+                      : "left-[14rem] min-w-[4.5rem] px-1.5 py-2"
+                  }`}
+                  title="Exclusivos ×1 + compartidos ×0.5"
+                >
+                  {isMobile ? "Ens." : "Ensayos"}
+                </th>
                 {monthGroups.map((g) => (
                   <th
                     key={g.key}
@@ -682,9 +653,7 @@ export default function ProyeccionAnioGrid({
                     colSpan={colSpanEmpty}
                     className="px-3 py-6 text-center text-slate-500"
                   >
-                    {isMobile
-                      ? "Ningún programa solapa los próximos ensayos."
-                      : "Ningún programa de este ensamble solapa el rango de fechas."}
+                    Ningún programa de este ensamble solapa el rango de fechas.
                   </td>
                 </tr>
               ) : (
@@ -786,21 +755,25 @@ export default function ProyeccionAnioGrid({
                           )}
                         </div>
                       </td>
-                      {!isMobile && (
-                        <td
-                          className={`sticky left-[14rem] z-10 border-b border-r border-slate-200 px-1.5 py-1.5 text-center align-middle ${rowColor}`}
-                          title={`Exclusivos: ${rowStats.exclusive} (×1) · Compartidos: ${rowStats.shared} (×0.5) · Total: ${rowStats.total}`}
+                      <td
+                        className={`sticky z-10 border-b border-r border-slate-200 text-center align-middle ${rowColor} ${
+                          isMobile
+                            ? "left-[6.5rem] w-[2.5rem] min-w-[2.5rem] max-w-[2.5rem] px-0.5 py-1"
+                            : "left-[14rem] px-1.5 py-1.5"
+                        }`}
+                        title={`Exclusivos: ${rowStats.exclusive} (×1) · Compartidos: ${rowStats.shared} (×0.5) · Total: ${rowStats.total}`}
+                      >
+                        <span
+                          className={`font-bold tabular-nums leading-tight ${isMobile ? "text-[10px]" : "text-[11px]"}`}
                         >
-                          <span className="text-[11px] font-bold tabular-nums leading-tight">
-                            {rowStats.label}
-                          </span>
-                          {rowStats.shared > 0 ? (
-                            <div className="mt-0.5 text-[9px] font-semibold tabular-nums opacity-70">
-                              = {rowStats.total}
-                            </div>
-                          ) : null}
-                        </td>
-                      )}
+                          {rowStats.label}
+                        </span>
+                        {rowStats.shared > 0 ? (
+                          <div className="mt-0.5 text-[9px] font-semibold tabular-nums opacity-70">
+                            = {rowStats.total}
+                          </div>
+                        ) : null}
+                      </td>
                       {ensayos.map((ev, colIdx) => {
                         const allowed = inProgramWindow(
                           program,
