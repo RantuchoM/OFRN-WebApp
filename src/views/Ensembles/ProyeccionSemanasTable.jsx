@@ -1,4 +1,4 @@
-﻿import React, { useMemo } from "react";
+﻿import React, { useMemo, useState } from "react";
 import { getProgramTypeColor } from "../../utils/giraUtils";
 import {
   buildSemanasMatrix,
@@ -43,6 +43,11 @@ export default function ProyeccionSemanasTable({
     [programs, ensayoRows, weeks],
   );
   const currentWeek = mondayOfIso(today);
+  const [endingExpanded, setEndingExpanded] = useState(
+    () =>
+      typeof window === "undefined" ||
+      !window.matchMedia("(max-width: 767px)").matches,
+  );
 
   // Programas cuya fecha_hasta cae en cada semana (lun–dom).
   const endingByWeek = useMemo(() => {
@@ -86,9 +91,18 @@ export default function ProyeccionSemanasTable({
           <tr>
             <th
               rowSpan={3}
-              className={`${stickyHead} left-0 top-0 z-30 min-w-[9rem] border-b border-r border-slate-200 px-2 py-2 text-left font-bold text-slate-700`}
+              className={`${stickyHead} left-0 top-0 z-30 min-w-[5.5rem] border-b border-r border-slate-200 px-1.5 py-2 text-left font-bold text-slate-700 md:min-w-[9rem] md:px-2`}
             >
               Ensamble
+              <button
+                type="button"
+                onClick={() => setEndingExpanded((v) => !v)}
+                aria-pressed={endingExpanded}
+                title="Mostrar u ocultar los programas que terminan cada semana"
+                className="mt-1 block rounded border border-slate-300 bg-white px-1.5 py-px text-[10px] font-bold text-slate-600"
+              >
+                Fines {endingExpanded ? "▴" : "▾"}
+              </button>
             </th>
             {monthGroups.map((g) => (
               <th
@@ -127,6 +141,20 @@ export default function ProyeccionSemanasTable({
                 >
                   {ending.length === 0 ? (
                     <span className="text-slate-300">·</span>
+                  ) : !endingExpanded ? (
+                    <button
+                      type="button"
+                      onClick={() => setEndingExpanded(true)}
+                      title={`Terminan: ${ending
+                        .map(
+                          (p) =>
+                            `${formatProgramaMesNomenclador(p)} (${dayMonth(p.fecha_hasta)})`,
+                        )
+                        .join(", ")}`}
+                      className="rounded border border-slate-300 bg-white px-1.5 py-px text-[10px] font-bold text-slate-600"
+                    >
+                      {ending.length} fin{ending.length === 1 ? "" : "es"}
+                    </button>
                   ) : (
                     <div className="flex flex-col gap-0.5">
                       {ending.map((p) => (
