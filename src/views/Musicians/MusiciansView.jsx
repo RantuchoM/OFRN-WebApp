@@ -38,10 +38,8 @@ import {
 import { isProtectedIntegrante } from "../../utils/protectedIntegrantes";
 import { notifiableMailOf } from "../../utils/integranteMail";
 import { canonicalizeMealDiet, DIET_OPTIONS } from "../../utils/dietOptions";
-import {
-  membershipActiveOnProgramDate,
-  toIsoDateString,
-} from "../../utils/ensembleMembership";
+import { membershipActiveOnProgramDate } from "../../utils/ensembleMembership";
+import EnsembleMembershipModal from "../../components/musicians/EnsembleMembershipModal";
 import UniversalExporter from "../../components/ui/UniversalExporter";
 import { getSearchHighlightRanges, matchesMultiTokenSearch, scoreMultiTokenSearch } from "../../utils/sanitize";
 import { useConfirmDialog } from "../../hooks/useConfirmDialog";
@@ -161,6 +159,7 @@ const HighlightText = ({ text, highlight }) => {
 
 const EnsembleManagerCell = ({
   musicianId,
+  musicianName,
   musicianFechaAlta,
   membershipRowsRaw,
   assignedEnsembles,
@@ -169,62 +168,12 @@ const EnsembleManagerCell = ({
   onRefresh,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
-  const containerRef = useRef(null);
-  const [dropdownStyle, setDropdownStyle] = useState({});
-
-  useEffect(() => {
-    if (isOpen && containerRef.current) {
-      const rect = containerRef.current.getBoundingClientRect();
-      setDropdownStyle({
-        top: rect.bottom + window.scrollY + 5,
-        left: rect.left + window.scrollX,
-        width: "220px",
-        zIndex: 99999,
-      });
-    }
-  }, [isOpen]);
-
-  const hoyRef = () => new Date().toISOString().slice(0, 10);
-
-  const toggleEnsemble = async (ensembleId) => {
-    const hoy = hoyRef();
-    const isAssigned = (membershipRowsRaw || []).some(
-      (r) =>
-        Number(r.id_ensamble) === Number(ensembleId) &&
-        membershipActiveOnProgramDate(r, hoy),
-    );
-    if (isAssigned) {
-      const openRows = (membershipRowsRaw || []).filter(
-        (r) =>
-          Number(r.id_ensamble) === Number(ensembleId) &&
-          membershipActiveOnProgramDate(r, hoy) &&
-          (r.fecha_hasta == null || r.fecha_hasta === ""),
-      );
-      for (const row of openRows) {
-        await supabase
-          .from("integrantes_ensambles")
-          .update({ fecha_hasta: hoy })
-          .eq("id", row.id)
-          .eq("id_integrante", musicianId);
-      }
-    } else {
-      const fd =
-        toIsoDateString(musicianFechaAlta) ||
-        hoy;
-      await supabase.from("integrantes_ensambles").insert({
-        id_integrante: musicianId,
-        id_ensamble: ensembleId,
-        fecha_desde: fd,
-        fecha_hasta: null,
-      });
-    }
-    onRefresh();
-  };
 
   return (
-    <div className="w-full h-full relative" ref={containerRef}>
+    <div className="w-full h-full">
       <div
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={() => setIsOpen(true)}
+        title="Editar ensambles"
         className="w-full h-full px-2 py-1 flex items-center flex-wrap gap-1 cursor-pointer hover:bg-slate-50 min-h-[30px]"
       >
         {assignedEnsembles.length > 0 ? (
@@ -240,43 +189,18 @@ const EnsembleManagerCell = ({
           <span className="text-slate-300 text-[10px] italic">Sin asignar</span>
         )}
       </div>
-      {isOpen &&
-        createPortal(
-          <div
-            className="fixed bg-white border border-slate-300 shadow-xl rounded-lg p-1 z-[99999]"
-            style={dropdownStyle}
-          >
-            <div className="text-[10px] font-bold text-slate-400 uppercase px-2 py-1 border-b border-slate-100">
-              Vincular Ensamble
-            </div>
-            <div className="max-h-48 overflow-y-auto">
-              {allEnsembles.map((ens) => {
-                const isAssigned = (membershipRowsRaw || []).some(
-                  (r) =>
-                    Number(r.id_ensamble) === Number(ens.id) &&
-                    membershipActiveOnProgramDate(r, hoyRef()),
-                );
-                return (
-                  <div
-                    key={ens.id}
-                    onClick={() => toggleEnsemble(ens.id)}
-                    className={`flex items-center gap-2 px-2 py-1.5 hover:bg-slate-50 rounded cursor-pointer text-xs ${isAssigned ? "text-indigo-700 bg-indigo-50/50" : "text-slate-700"}`}
-                  >
-                    <div
-                      className={`w-3 h-3 border rounded flex items-center justify-center ${isAssigned ? "bg-indigo-600 border-indigo-600" : "border-slate-300"}`}
-                    >
-                      {isAssigned && (
-                        <IconCheck size={8} className="text-white" />
-                      )}
-                    </div>
-                    {ens.ensamble}
-                  </div>
-                );
-              })}
-            </div>
-          </div>,
-          document.body,
-        )}
+      {isOpen && (
+        <EnsembleMembershipModal
+          musicianId={musicianId}
+          musicianName={musicianName}
+          musicianFechaAlta={musicianFechaAlta}
+          initialRows={membershipRowsRaw}
+          allEnsembles={allEnsembles}
+          supabase={supabase}
+          onClose={() => setIsOpen(false)}
+          onChanged={onRefresh}
+        />
+      )}
     </div>
   );
 };
@@ -413,6 +337,7 @@ const AVAILABLE_COLUMNS = [
     render: (item, { ensemblesList, supabase, refreshData }) => (
       <EnsembleManagerCell
         musicianId={item.id}
+        musicianName={seatingApellidoNombre(item)}
         musicianFechaAlta={item.fecha_alta}
         membershipRowsRaw={item.integrantes_ensambles_ie || []}
         assignedEnsembles={item.integrantes_ensambles || []}

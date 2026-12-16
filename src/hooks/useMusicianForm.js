@@ -18,6 +18,14 @@ import {
 import { useDebouncedCallback } from "./useDebouncedCallback";
 import { toast } from "sonner";
 import { canonicalizeMealDiet } from "../utils/dietOptions";
+import { defaultEnsembleFechaDesde } from "../utils/ensembleMembership";
+import {
+  closeOpenEnsembleMemberships,
+  deleteEnsembleMembership,
+  fetchEnsembleMembershipRows,
+  insertEnsembleMembership,
+  updateEnsembleMembership,
+} from "../services/ensembleMembershipService";
 
 function getDefaultValues(musician = {}) {
   return {
@@ -187,29 +195,19 @@ export function useMusicianForm(musician, supabase, onSave) {
   const reloadEnsembleMembershipRows = useCallback(async () => {
     const id = getValues("id");
     if (!id || !supabase) return;
-    const { data, error } = await supabase
-      .from("integrantes_ensambles")
-      .select("id, id_ensamble, fecha_desde, fecha_hasta")
-      .eq("id_integrante", id)
-      .order("id_ensamble", { ascending: true })
-      .order("id", { ascending: true });
-    if (error) {
-      console.warn("[useMusicianForm] ensemble rows:", error);
+    const result = await fetchEnsembleMembershipRows(supabase, id);
+    if (!result.ok) {
+      console.warn("[useMusicianForm] ensemble rows:", result.error);
       return;
     }
-    setEnsembleMembershipRows(data || []);
+    setEnsembleMembershipRows(result.data);
   }, [getValues, supabase]);
 
   useEffect(() => {
     const fetchAssignedEnsembles = async () => {
       if (musician?.id && supabase) {
-        const { data } = await supabase
-          .from("integrantes_ensambles")
-          .select("id, id_ensamble, fecha_desde, fecha_hasta")
-          .eq("id_integrante", musician.id)
-          .order("id_ensamble", { ascending: true })
-          .order("id", { ascending: true });
-        setEnsembleMembershipRows(data || []);
+        const result = await fetchEnsembleMembershipRows(supabase, musician.id);
+        setEnsembleMembershipRows(result.ok ? result.data : []);
       } else {
         setEnsembleMembershipRows([]);
       }
@@ -428,11 +426,10 @@ export function useMusicianForm(musician, supabase, onSave) {
     [setValue, getValues, debouncedSave],
   );
 
-  const defaultMembershipFechaDesde = useCallback(() => {
-    const fa = (getValues("fecha_alta") || "").toString().trim();
-    const iso = fa.length >= 10 ? fa.slice(0, 10) : "";
-    return iso || new Date().toISOString().slice(0, 10);
-  }, [getValues]);
+  const defaultMembershipFechaDesde = useCallback(
+    () => defaultEnsembleFechaDesde(getValues("fecha_alta")),
+    [getValues],
+  );
 
   const handleAddEnsembleMembership = useCallback(
     async (idEnsamble) => {
@@ -441,16 +438,12 @@ export function useMusicianForm(musician, supabase, onSave) {
         toast.error("Guardá la ficha antes de asignar ensambles.");
         return;
       }
-      const { error } = await supabase.from("integrantes_ensambles").insert({
-        id_integrante: idIntegrante,
-        id_ensamble: Number(idEnsamble),
-        fecha_desde: defaultMembershipFechaDesde(),
-        fecha_hasta: null,
+      const result = await insertEnsembleMembership(supabase, {
+        idIntegrante,
+        idEnsamble,
+        fechaDesde: defaultMembershipFechaDesde(),
       });
-      if (error) {
-        toast.error(error.message);
-        return;
-      }
+      if (!result.ok) return;
       await reloadEnsembleMembershipRows();
     },
     [
@@ -465,20 +458,13 @@ export function useMusicianForm(musician, supabase, onSave) {
     async (rowId, patch) => {
       const idIntegrante = getValues("id");
       if (!idIntegrante || !supabase) return false;
-      const payload = {};
-      if (patch.fecha_desde !== undefined)
-        payload.fecha_desde = patch.fecha_desde || defaultMembershipFechaDesde();
-      if (patch.fecha_hasta !== undefined)
-        payload.fecha_hasta = patch.fecha_hasta;
-      const { error } = await supabase
-        .from("integrantes_ensambles")
-        .update(payload)
-        .eq("id", rowId)
-        .eq("id_integrante", idIntegrante);
-      if (error) {
-        toast.error(error.message);
-        return false;
-      }
+      const result = await updateEnsembleMembership(supabase, {
+        idIntegrante,
+        rowId,
+        patch,
+        fallbackFechaDesde: defaultMembershipFechaDesde(),
+      });
+      if (!result.ok) return false;
       await reloadEnsembleMembershipRows();
       return true;
     },
@@ -494,44 +480,17 @@ export function useMusicianForm(musician, supabase, onSave) {
     async (fechaHasta) => {
       const idIntegrante = getValues("id");
       if (!idIntegrante || !supabase || !fechaHasta) return false;
-
-      const openRows = ensembleMembershipRows.filter(
-        (row) => row.fecha_hasta == null || row.fecha_hasta === "",
-      );
-      if (openRows.length === 0) return true;
-
-      const invalidRow = openRows.find((row) => {
-        const desde = String(row.fecha_desde || "").slice(0, 10);
-        return desde && fechaHasta < desde;
-      });
-      if (invalidRow) {
-        const ensembleLabel =
+      const result = await closeOpenEnsembleMemberships(supabase, {
+        idIntegrante,
+        fechaHasta,
+        rows: ensembleMembershipRows,
+        labelForEnsemble: (idEnsamble) =>
           ensemblesOptions.find(
-            (option) =>
-              Number(option.value) === Number(invalidRow.id_ensamble),
-          )?.label || `Ensamble #${invalidRow.id_ensamble}`;
-        toast.error(
-          `La baja no puede ser anterior al alta en «${ensembleLabel}».`,
-        );
-        return false;
-      }
-
-      const { error } = await supabase
-        .from("integrantes_ensambles")
-        .update({ fecha_hasta: fechaHasta })
-        .eq("id_integrante", idIntegrante)
-        .in(
-          "id",
-          openRows.map((row) => row.id),
-        );
-      if (error) {
-        toast.error(
-          error.message || "No se pudieron cerrar las membresías de ensamble.",
-        );
-        return false;
-      }
-
-      await reloadEnsembleMembershipRows();
+            (option) => Number(option.value) === Number(idEnsamble),
+          )?.label,
+      });
+      if (!result.ok) return false;
+      if (result.closed > 0) await reloadEnsembleMembershipRows();
       return true;
     },
     [
@@ -547,15 +506,11 @@ export function useMusicianForm(musician, supabase, onSave) {
     async (row) => {
       const idIntegrante = getValues("id");
       if (!idIntegrante || !supabase) return false;
-      const { error } = await supabase
-        .from("integrantes_ensambles")
-        .delete()
-        .eq("id", row.id)
-        .eq("id_integrante", idIntegrante);
-      if (error) {
-        toast.error(error.message);
-        return false;
-      }
+      const result = await deleteEnsembleMembership(supabase, {
+        idIntegrante,
+        rowId: row.id,
+      });
+      if (!result.ok) return false;
       await reloadEnsembleMembershipRows();
       return true;
     },

@@ -16,6 +16,8 @@ export default function EnsembleMembershipEditor({
   onAddEnsemble,
   onUpdateRow,
   onCloseRow,
+  showHeading = true,
+  showAdd = true,
 }) {
   const [pendingEnsId, setPendingEnsId] = useState(null);
   const [bajaModal, setBajaModal] = useState(null);
@@ -78,9 +80,11 @@ export default function EnsembleMembershipEditor({
         onConfirm={confirmBaja}
       />
 
-      <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1 block ml-1">
-        Ensambles (desde / hasta)
-      </label>
+      {showHeading && (
+        <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1 block ml-1">
+          Ensambles (desde / hasta)
+        </label>
+      )}
 
       <div className="rounded-xl border border-slate-200 bg-slate-50/60 divide-y divide-slate-100 overflow-hidden">
         {sortedRows.length === 0 ? (
@@ -161,30 +165,32 @@ export default function EnsembleMembershipEditor({
         )}
       </div>
 
-      <div className="relative z-20">
-        <label className="text-[10px] uppercase font-bold text-slate-400 mb-1 block">
-          Agregar ensamble (nuevo tramo)
-        </label>
-        <SearchableSelect
-          options={optionsForSearch}
-          value={pendingEnsId}
-          onChange={(val) => {
-            setPendingEnsId(val);
-            if (val != null && val !== "") {
-              onAddEnsemble(val);
-              setPendingEnsId(null);
-            }
-          }}
-          placeholder="Buscar ensamble..."
-        />
-        <p className="text-[10px] text-slate-400 mt-1">
-          Alta por defecto:{" "}
-          <span className="font-medium text-slate-600">
-            {defaultFechaDesde || "fecha de alta / hoy"}
-          </span>
-          .
-        </p>
-      </div>
+      {showAdd && (
+        <div className="relative z-20">
+          <label className="text-[10px] uppercase font-bold text-slate-400 mb-1 block">
+            Agregar ensamble (nuevo tramo)
+          </label>
+          <SearchableSelect
+            options={optionsForSearch}
+            value={pendingEnsId}
+            onChange={(val) => {
+              setPendingEnsId(val);
+              if (val != null && val !== "") {
+                onAddEnsemble(val);
+                setPendingEnsId(null);
+              }
+            }}
+            placeholder="Buscar ensamble..."
+          />
+          <p className="text-[10px] text-slate-400 mt-1">
+            Alta por defecto:{" "}
+            <span className="font-medium text-slate-600">
+              {defaultFechaDesde || "fecha de alta / hoy"}
+            </span>
+            .
+          </p>
+        </div>
+      )}
     </div>
   );
 }

@@ -10,7 +10,7 @@ import WhatsAppLink from "../../components/ui/WhatsAppLink";
 import EnsembleMembershipEditor from "../../components/musicians/EnsembleMembershipEditor";
 import LocalitySelectWithCreate from "../../components/forms/LocalitySelectWithCreate";
 import { useMusicianFormContext } from "./MusicianFormContext";
-import { toIsoDateString } from "../../utils/ensembleMembership";
+import { partitionEnsembleMembershipRows } from "../../utils/ensembleMembership";
 import { DIET_OPTIONS, dietSelectValue } from "../../utils/dietOptions";
 
 export default function MusicianPersonalSection() {
@@ -37,21 +37,11 @@ export default function MusicianPersonalSection() {
 
   const [showHistoricEnsembles, setShowHistoricEnsembles] = useState(false);
 
-  const { ensembleRowsActive, ensembleRowsHistoric } = useMemo(() => {
-    const hoy = new Date().toISOString().slice(0, 10);
-    const active = [];
-    const historic = [];
-    for (const r of ensembleMembershipRows || []) {
-      const hasta =
-        r.fecha_hasta != null ? toIsoDateString(r.fecha_hasta) : null;
-      if (hasta != null && hasta < hoy) historic.push(r);
-      else active.push(r);
-    }
-    historic.sort((a, b) =>
-      String(b.fecha_desde || "").localeCompare(String(a.fecha_desde || "")),
+  const { active: ensembleRowsActive, historic: ensembleRowsHistoric } =
+    useMemo(
+      () => partitionEnsembleMembershipRows(ensembleMembershipRows),
+      [ensembleMembershipRows],
     );
-    return { ensembleRowsActive: active, ensembleRowsHistoric: historic };
-  }, [ensembleMembershipRows]);
 
   return (
     <div className="animate-in fade-in slide-in-from-bottom-2 duration-500">
@@ -458,8 +448,8 @@ export default function MusicianPersonalSection() {
                 <EnsembleMembershipEditor
                   rows={ensembleRowsHistoric}
                   ensemblesOptions={ensemblesOptions}
-                  defaultFechaDesde={defaultMembershipFechaDesde()}
-                  onAddEnsemble={handleAddEnsembleMembership}
+                  showHeading={false}
+                  showAdd={false}
                   onUpdateRow={handleUpdateMembershipRow}
                   onCloseRow={requestMembershipTrash}
                 />

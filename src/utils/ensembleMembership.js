@@ -81,3 +81,27 @@ export function integranteActiveOnProgramRange(person, fechaDesde, fechaHasta) {
 export function integrantePreAltaOnProgram(person, fechaDesde, fechaHasta) {
   return !integranteActiveOnProgramRange(person, fechaDesde, fechaHasta);
 }
+
+/** Alta de un tramo nuevo: fecha de alta del legajo, o hoy. */
+export function defaultEnsembleFechaDesde(fechaAlta, hoy = getTodayDateStringLocal()) {
+  return toIsoDateString(fechaAlta) || hoy;
+}
+
+/**
+ * Separa tramos vigentes (sin baja, o baja hoy/futura) de los cerrados antes de hoy.
+ * Los históricos quedan del más reciente al más viejo.
+ */
+export function partitionEnsembleMembershipRows(rows, hoy = getTodayDateStringLocal()) {
+  const active = [];
+  const historic = [];
+  for (const row of rows || []) {
+    const hasta =
+      row?.fecha_hasta != null ? toIsoDateString(row.fecha_hasta) : null;
+    if (hasta != null && hasta < hoy) historic.push(row);
+    else active.push(row);
+  }
+  historic.sort((a, b) =>
+    String(b.fecha_desde || "").localeCompare(String(a.fecha_desde || "")),
+  );
+  return { active, historic };
+}
