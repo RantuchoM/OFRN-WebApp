@@ -1985,9 +1985,20 @@ export default function UnifiedAgenda({
         return false;
       }
 
+      // Agenda de una gira concreta en Borrador: mostrar todos sus eventos
+      // (comidas, check-in/out, etc.); «Mostrar borradores» aplica a la agenda general.
+      const isOwnDraftGiraItem =
+        Boolean(giraId) &&
+        estadoPrograma === "Borrador" &&
+        String(item.id_gira ?? item.programas?.id) === String(giraId);
+
       if (isMusicianDraftAudience && item.programas) {
         const estadoGira = estadoPrograma;
-        if (estadoGira === "Borrador" && !showNonActiveForFilter) {
+        if (
+          estadoGira === "Borrador" &&
+          !showNonActiveForFilter &&
+          !isOwnDraftGiraItem
+        ) {
           return false;
         }
         if (
@@ -1997,7 +2008,7 @@ export default function UnifiedAgenda({
         ) {
           return false;
         }
-      } else if (!showNonActiveForFilter) {
+      } else if (!showNonActiveForFilter && !isOwnDraftGiraItem) {
         const estadoGira = estadoPrograma;
         const isDraftConcert =
           !item.isProgramMarker &&
@@ -2093,6 +2104,7 @@ export default function UnifiedAgenda({
     filterDateTo,
     selectedCategoryIds,
     showNonActiveForFilter,
+    giraId,
     showOnlyMyTransport,
     showOnlyMyMeals,
     showOnlyMyStay,
