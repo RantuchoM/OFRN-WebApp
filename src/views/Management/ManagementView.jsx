@@ -40,12 +40,15 @@ import ConstanciasHub from "./ConstanciasHub";
 import MailPlantillasHub from "./MailPlantillasHub";
 import LogisticaReglasModelosHub from "./LogisticaReglasModelosHub";
 import ManagementSectionCard from "./ManagementSectionCard";
+import ConvocatoriasGruposGrid from "./ConvocatoriasGruposGrid";
+import { requestConvocatoriasGruposLeave } from "../../utils/convocatoriasGruposLeaveGuard";
 
 const DEFAULT_SECTIONS = [
   "venues",
   "seating",
   "instrumentation",
   "convocatorias",
+  "convocatorias_grupos",
   "servicios",
   "ensayos",
   "asistencia_ensayos",
@@ -96,6 +99,7 @@ const SECTION_ORDER = [
   "seating",
   "instrumentation",
   "convocatorias",
+  "convocatorias_grupos",
   "servicios",
   "ensayos",
   "asistencia_ensayos",
@@ -149,8 +153,8 @@ const SECTION_CONFIG = {
     titleClasses: "text-violet-900 group-hover:text-violet-700",
   },
   convocatorias: {
-    title: "Convocatorias",
-    tabLabel: "Convocatorias",
+    title: "Convocatorias: Informe",
+    tabLabel: "Convocatorias: Informe",
     subtitle: "Matriz de asistencia por programa",
     description:
       "Visualiza y exporta el estado de convocatorias con foco en seguimiento de asistencia.",
@@ -160,6 +164,19 @@ const SECTION_CONFIG = {
     iconClasses:
       "bg-amber-50 text-amber-600 group-hover:bg-amber-600 group-hover:text-white",
     titleClasses: "text-amber-900 group-hover:text-amber-700",
+  },
+  convocatorias_grupos: {
+    title: "Convocatorias: Grupos",
+    tabLabel: "Convocatorias: Grupos",
+    subtitle: "Familias, cameratas y ensambles por programa",
+    description:
+      "Grilla de convocatoria grupal. Cada celda convoca, descarta o excluye y abre el aviso de alta o baja.",
+    icon: IconUsers,
+    cardClasses:
+      "border-indigo-100 hover:border-indigo-300 hover:shadow-md focus-visible:ring-indigo-300",
+    iconClasses:
+      "bg-indigo-50 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white",
+    titleClasses: "text-indigo-900 group-hover:text-indigo-700",
   },
   servicios: {
     title: "Prestaciones",
@@ -449,12 +466,16 @@ export default function ManagementView({
 
   const setActiveTab = useCallback(
     (tab) => {
-      const href = SECTION_CONFIG[tab]?.href;
-      if (href) {
-        navigate(menuDestination(tab));
-        return;
-      }
-      navigate(managementSectionPath(tab));
+      const go = () => {
+        const href = SECTION_CONFIG[tab]?.href;
+        if (href) {
+          navigate(menuDestination(tab));
+          return;
+        }
+        navigate(managementSectionPath(tab));
+      };
+      if (!requestConvocatoriasGruposLeave(go)) return;
+      go();
     },
     [navigate],
   );
@@ -471,6 +492,7 @@ export default function ManagementView({
 
   const isFullscreenSection =
     activeTab === "convocatorias" ||
+    activeTab === "convocatorias_grupos" ||
     activeTab === "servicios" ||
     activeTab === "ensayos" ||
     activeTab === "asistencia_ensayos" ||
@@ -588,6 +610,12 @@ export default function ManagementView({
           enabledSections.has("convocatorias") && (
             <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950">
               <AsistenciaMatrixReport supabase={supabase} />
+            </div>
+          )}
+        {activeTab === "convocatorias_grupos" &&
+          enabledSections.has("convocatorias_grupos") && (
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-slate-200 bg-white">
+              <ConvocatoriasGruposGrid supabase={supabase} />
             </div>
           )}
         {activeTab === "servicios" && enabledSections.has("servicios") && (

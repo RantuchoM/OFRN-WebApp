@@ -11,6 +11,7 @@ import {
   requestRosterMailLeave,
 } from "../../utils/rosterMailLeaveGuard";
 import { requestUnsavedLeave } from "../../utils/unsavedWork";
+import { requestConvocatoriasGruposLeave } from "../../utils/convocatoriasGruposLeaveGuard";
 
 /**
  * Link de navegación interna OFRN con href real (rueda / Ctrl+clic → nueva pestaña).
@@ -51,6 +52,10 @@ export default function AppNavLink({
       onClick={(e) => {
         onClick?.(e);
         if (e.defaultPrevented || isModifiedClick(e)) return;
+        if (!requestConvocatoriasGruposLeave(() => navigate(resolvedTo))) {
+          e.preventDefault();
+          return;
+        }
         if (!requestUnsavedLeave(() => navigate(resolvedTo))) {
           e.preventDefault();
           return;

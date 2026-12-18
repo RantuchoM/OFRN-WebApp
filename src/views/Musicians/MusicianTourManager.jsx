@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { membershipActiveOnProgramDate } from "../../utils/ensembleMembership";
 import {
   IconCheck,
@@ -10,6 +11,8 @@ import {
   IconRefresh,
   IconChevronDown,
   IconSearch,
+  IconAlertTriangle,
+  IconSend,
 } from "../../components/ui/Icons";
 import {
   getProgramStyle,
@@ -141,7 +144,12 @@ const MultiFilterDropdown = ({ label, options, selected, onChange }) => {
   );
 };
 
-export default function MusicianTourManager({ supabase, musician }) {
+export default function MusicianTourManager({
+  supabase,
+  musician,
+  listHidden = false,
+  registerLeaveGuard,
+}) {
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [giras, setGiras] = useState([]);
@@ -153,6 +161,11 @@ export default function MusicianTourManager({ supabase, musician }) {
   const [processingId, setProcessingId] = useState(null);
   const [savingRol, setSavingRol] = useState(false);
   const [pendingNotifications, setPendingNotifications] = useState([]);
+  const [showExitConfirmModal, setShowExitConfirmModal] = useState(false);
+  const notificationQueueRef = useRef(null);
+  const pendingLeaveProceedRef = useRef(null);
+  const pendingNotificationsRef = useRef(pendingNotifications);
+  pendingNotificationsRef.current = pendingNotifications;
   const [rolModal, setRolModal] = useState(null);
   const [ausentes, setAusentes] = useState([]);
   const [programQuery, setProgramQuery] = useState("");
@@ -194,6 +207,19 @@ export default function MusicianTourManager({ supabase, musician }) {
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [pendingNotifications.length]);
+
+  useEffect(() => {
+    if (typeof registerLeaveGuard !== "function") return undefined;
+    registerLeaveGuard((proceed) => {
+      if ((pendingNotificationsRef.current || []).length === 0) {
+        proceed?.();
+        return;
+      }
+      pendingLeaveProceedRef.current = proceed;
+      setShowExitConfirmModal(true);
+    });
+    return () => registerLeaveGuard(null);
+  }, [registerLeaveGuard]);
 
   const notifGiraContext = useCallback((program) => {
     const origin =
@@ -730,7 +756,8 @@ export default function MusicianTourManager({ supabase, musician }) {
   const btnSolidClass = `${btnBaseClass} shadow-sm hover:shadow-md`;
 
   return (
-    <div className="space-y-4 animate-in fade-in h-full flex flex-col">
+    <>
+    <div className={listHidden ? "hidden" : "space-y-4 animate-in fade-in h-full flex flex-col"}>
         {/* BARRA DE CONTROL */}
         <div className="flex flex-col gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200 shrink-0">
             <div className="relative">
@@ -1019,9 +1046,13 @@ export default function MusicianTourManager({ supabase, musician }) {
         onSave={saveRolModal}
       />
 
+    </div>
+
       {pendingNotifications.length > 0 && (
         <NotificationQueuePanel
+          ref={notificationQueueRef}
           pendingTasks={pendingNotifications}
+          paused={showExitConfirmModal}
           onFlush={() => setPendingNotifications([])}
           onCancelAll={() => setPendingNotifications([])}
           onRemoveTask={(id) =>
@@ -1038,6 +1069,68 @@ export default function MusicianTourManager({ supabase, musician }) {
           linkRepertorio=""
         />
       )}
-    </div>
+
+      {showExitConfirmModal &&
+        createPortal(
+          <div className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
+            <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-6 transform transition-all border border-slate-100 mx-4">
+              <div className="flex items-start gap-4">
+                <div className="p-3 bg-amber-100 text-amber-600 rounded-full shrink-0">
+                  <IconAlertTriangle size={24} />
+                </div>
+                <div className="flex-1">
+                  <h3 className="text-lg font-bold text-slate-800">
+                    Notificaciones pendientes
+                  </h3>
+                  <p className="text-sm text-slate-500 mt-2 leading-relaxed">
+                    Hay correos sin enviar. No se puede cerrar la ficha hasta enviarlos o cancelarlos.
+                  </p>
+                </div>
+              </div>
+              <div className="mt-6 flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const proceed = pendingLeaveProceedRef.current;
+                    pendingLeaveProceedRef.current = null;
+                    await notificationQueueRef.current?.sendAllNow?.();
+                    setShowExitConfirmModal(false);
+                    proceed?.();
+                  }}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-3 text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm transition-colors"
+                >
+                  <IconSend size={18} />
+                  Enviar todo ahora
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const proceed = pendingLeaveProceedRef.current;
+                    pendingLeaveProceedRef.current = null;
+                    notificationQueueRef.current?.cancelAll?.();
+                    setShowExitConfirmModal(false);
+                    proceed?.();
+                  }}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-3 text-sm font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
+                >
+                  <IconTrash size={16} />
+                  Cancelar todos y salir
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    pendingLeaveProceedRef.current = null;
+                    setShowExitConfirmModal(false);
+                  }}
+                  className="w-full px-4 py-3 text-sm font-bold text-slate-600 hover:bg-slate-50 rounded-lg transition-colors"
+                >
+                  Permanecer aquí
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+    </>
   );
 }

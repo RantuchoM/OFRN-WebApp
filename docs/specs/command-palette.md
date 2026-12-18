@@ -79,7 +79,8 @@ Cada informe tiene **su propia entrada** en Ctrl+K. Salvo **Horas**, cada uno ti
 | Gestión: Espacios | `/management/venues` |
 | Gestión: Informes Seating | `/management/seating` |
 | Gestión: Instrumentación | `/management/instrumentation` |
-| Gestión: Convocatorias | `/management/convocatorias` |
+| Gestión: Convocatorias: Informe | `/management/convocatorias` |
+| Gestión: Convocatorias: Grupos | `/management/convocatorias_grupos` |
 | Gestión: Ensayos por programa | `/management/ensayos` |
 | Gestión: Asistencia a ensayos | `/management/asistencia_ensayos` |
 | Gestión: Servicios | `/management/servicios` |

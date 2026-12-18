@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import ReactCrop from "react-image-crop";
 import "react-image-crop/dist/ReactCrop.css";
 import MusicianTourManager from "./MusicianTourManager";
@@ -64,6 +64,26 @@ export default function MusicianForm({
     (formData.nombre?.trim() || "").length >= 2 &&
     (formData.apellido?.trim() || "").length >= 2;
 
+  const tourLeaveGuardRef = useRef(null);
+  const [girasTabMounted, setGirasTabMounted] = useState(false);
+  const registerTourLeaveGuard = useCallback((fn) => {
+    tourLeaveGuardRef.current = fn;
+  }, []);
+
+  useEffect(() => {
+    if (activeTab === "giras" && formData.id) setGirasTabMounted(true);
+  }, [activeTab, formData.id]);
+
+  const requestClose = () => {
+    const close = () => onCancel(formData);
+    const guard = tourLeaveGuardRef.current;
+    if (typeof guard === "function") {
+      guard(close);
+      return;
+    }
+    close();
+  };
+
   const condicionClass =
     condicionColors[formData.condicion] || "bg-slate-100 text-slate-800";
 
@@ -119,7 +139,7 @@ export default function MusicianForm({
                 </div>
               )}
               <button
-                onClick={() => onCancel(formData)}
+                onClick={requestClose}
                 className="bg-white/90 p-2 rounded-full text-slate-500 hover:text-red-500 shadow-sm transition-all focus:outline-none"
                 aria-label="Cerrar"
               >
@@ -161,11 +181,19 @@ export default function MusicianForm({
             {activeTab === "docs" && <MusicianDocsSection />}
 
             {activeTab === "acceso" && <MusicianAccesoSection />}
-            {activeTab === "giras" && formData.id && (
-              <div className="h-full overflow-hidden flex flex-col">
+            {girasTabMounted && formData.id && (
+              <div
+                className={
+                  activeTab === "giras"
+                    ? "h-full overflow-hidden flex flex-col"
+                    : undefined
+                }
+              >
                 <MusicianTourManager
                   supabase={supabase}
                   musician={musicianForGiras}
+                  listHidden={activeTab !== "giras"}
+                  registerLeaveGuard={registerTourLeaveGuard}
                 />
               </div>
             )}

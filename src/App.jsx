@@ -30,6 +30,7 @@ import {
   requestRosterMailLeave,
 } from "./utils/rosterMailLeaveGuard";
 import { requestUnsavedLeave } from "./utils/unsavedWork";
+import { requestConvocatoriasGruposLeave } from "./utils/convocatoriasGruposLeaveGuard";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { getRolesDisplay } from "./utils/authRolesDisplay";
 import { seatingApellidoNombre } from "./utils/integranteDisplayName";
@@ -908,8 +909,12 @@ const ProtectedApp = ({ initialTab }) => {
       afterRoster();
     };
 
-    if (!requestUnsavedLeave(afterUnsaved)) return;
-    afterUnsaved();
+    const afterGrupos = () => {
+      if (!requestUnsavedLeave(afterUnsaved)) return;
+      afterUnsaved();
+    };
+    if (!requestConvocatoriasGruposLeave(afterGrupos)) return;
+    afterGrupos();
   };
 
   const allMenuItems = [
@@ -1113,6 +1118,7 @@ const ProtectedApp = ({ initialTab }) => {
               "seating",
               "instrumentation",
               "convocatorias",
+              "convocatorias_grupos",
               "servicios",
               "ensayos",
               "asistencia_ensayos",

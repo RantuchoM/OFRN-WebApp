@@ -44,6 +44,13 @@ import {
 } from "../../utils/giraUtils";
 import { bajaGirasIntegrantes } from "../../services/giraRosterAudit";
 import {
+  toEnsembleIdSet,
+  toFamilySet,
+  previewGroupSourceChange,
+  replaceGiraGroupFuentes,
+  commitGroupSourceChange,
+} from "../../services/giraFuentesGrupos";
+import {
   buildCoberturaAusenteFields,
   coberturaLabelFromMusician,
   emptyCoberturaFields,
@@ -219,421 +226,6 @@ function deleteRosterSelection(selectedIds, id) {
   selectedIds.delete(id);
   const n = Number(key);
   if (Number.isSafeInteger(n)) selectedIds.delete(n);
-}
-
-function toEnsembleIdSet(iterable) {
-  const s = new Set();
-  for (const id of iterable) {
-    const key = normalizeEnsembleId(id);
-    if (key != null) s.add(key);
-  }
-  return s;
-}
-
-function memberEnsembleIds(member) {
-  const ids = new Set();
-  for (const ie of member.integrantes_ensambles ?? []) {
-    const id = normalizeEnsembleId(ie.ensambles?.id ?? ie.id_ensamble);
-    if (id != null) ids.add(id);
-  }
-  return [...ids];
-}
-
-function toFamilySet(iterable) {
-  const s = new Set();
-  for (const fam of iterable) {
-    const key = String(fam ?? "").trim();
-    if (key) s.add(key);
-  }
-  return s;
-}
-
-function memberWouldStayInRoster(member, nextIncl, nextExcl, nextFam) {
-  const memberEnsIds = memberEnsembleIds(member);
-  // EXCL_ENSAMBLE manda sobre familia e inclusión (misma regla que useGiraRoster / giraService).
-  if (memberEnsIds.some((id) => nextExcl.has(id))) return false;
-  const wouldStayViaEnsemble = memberEnsIds.some((id) => nextIncl.has(id));
-  const memberFamily = member.instrumentos?.familia?.trim();
-  const wouldStayViaFamily = memberFamily && nextFam.has(memberFamily);
-  return wouldStayViaEnsemble || wouldStayViaFamily;
-}
-
-/** Integrantes afectados por destildar o excluir ensambles (incluye convocados manuales del ensamble). */
-function getEnsembleExclusionAffected(
-  roster,
-  prevIncludedEnsembles,
-  prevExclEnsembles,
-  nextIncludedEnsembles,
-  nextExclEnsembles,
-  nextFamilies,
-  ensemblesList,
-) {
-  const prevIncl = toEnsembleIdSet(prevIncludedEnsembles);
-  const prevExcl = toEnsembleIdSet(prevExclEnsembles);
-  const nextIncl = toEnsembleIdSet(nextIncludedEnsembles);
-  const nextExcl = toEnsembleIdSet(nextExclEnsembles);
-  const nextFam = toFamilySet(nextFamilies);
-
-  const uncheckedEnsembleIds = [...prevIncl].filter((id) => !nextIncl.has(id));
-  const newlyExcludedIds = [...nextExcl].filter((id) => !prevExcl.has(id));
-  const causeEnsembleIds = new Set([
-    ...uncheckedEnsembleIds,
-    ...newlyExcludedIds,
-  ]);
-  if (causeEnsembleIds.size === 0) return [];
-
-  const affected = [];
-  for (const member of roster) {
-    if (member.es_simulacion) continue;
-
-    const memberEnsIds = memberEnsembleIds(member);
-    const excludedEnsembleId = memberEnsIds.find((id) =>
-      causeEnsembleIds.has(id),
-    );
-    if (excludedEnsembleId == null) continue;
-
-    const wouldLeave = !memberWouldStayInRoster(
-      member,
-      nextIncl,
-      nextExcl,
-      nextFam,
-    );
-    const isAlreadyManual = Boolean(member.en_giras_integrantes);
-
-    if (!wouldLeave && !isAlreadyManual) continue;
-
-    const causeLabel =
-      ensemblesList.find(
-        (e) => normalizeEnsembleId(e.value) === excludedEnsembleId,
-      )?.label || "Ensamble";
-    affected.push({
-      member,
-      causeLabel,
-      causeKind: "ensamble",
-      isAlreadyManual,
-      defaultSelected: wouldLeave && !isAlreadyManual,
-    });
-  }
-  return affected;
-}
-
-/** Integrantes afectados por quitar familias de la convocatoria. */
-function getFamilyExclusionAffected(
-  roster,
-  prevFamilies,
-  nextFamilies,
-  nextIncludedEnsembles,
-  nextExclEnsembles,
-) {
-  const prevFam = toFamilySet(prevFamilies);
-  const nextFam = toFamilySet(nextFamilies);
-  const removedFamilies = [...prevFam].filter((f) => !nextFam.has(f));
-  if (removedFamilies.length === 0) return [];
-
-  const nextIncl = toEnsembleIdSet(nextIncludedEnsembles);
-  const nextExcl = toEnsembleIdSet(nextExclEnsembles);
-
-  const affected = [];
-  for (const member of roster) {
-    if (member.es_simulacion) continue;
-    const memberFamily = member.instrumentos?.familia?.trim();
-    if (!memberFamily || !removedFamilies.includes(memberFamily)) continue;
-
-    const wouldLeave = !memberWouldStayInRoster(
-      member,
-      nextIncl,
-      nextExcl,
-      nextFam,
-    );
-    const isAlreadyManual = Boolean(member.en_giras_integrantes);
-
-    if (!wouldLeave && !isAlreadyManual) continue;
-
-    affected.push({
-      member,
-      causeLabel: memberFamily,
-      causeKind: "familia",
-      isAlreadyManual,
-      defaultSelected: wouldLeave && !isAlreadyManual,
-    });
-  }
-  return affected;
-}
-
-function mergeGroupAffected(...lists) {
-  const byId = new Map();
-  for (const item of lists.flat()) {
-    const id = item.member?.id;
-    if (id == null) continue;
-    const existing = byId.get(id);
-    if (!existing) {
-      byId.set(id, { ...item });
-      continue;
-    }
-    if (
-      item.causeLabel &&
-      !String(existing.causeLabel).includes(item.causeLabel)
-    ) {
-      existing.causeLabel = `${existing.causeLabel}, ${item.causeLabel}`;
-    }
-    existing.defaultSelected =
-      existing.defaultSelected || item.defaultSelected;
-    existing.isAlreadyManual =
-      existing.isAlreadyManual || item.isAlreadyManual;
-  }
-  return [...byId.values()];
-}
-
-function getGroupBajaAffected(
-  roster,
-  prevEnsembles,
-  prevExclEnsembles,
-  prevFamilies,
-  nextEnsembles,
-  nextExclEnsembles,
-  nextFamilies,
-  ensemblesList,
-) {
-  return mergeGroupAffected(
-    getEnsembleExclusionAffected(
-      roster,
-      prevEnsembles,
-      prevExclEnsembles,
-      nextEnsembles,
-      nextExclEnsembles,
-      nextFamilies,
-      ensemblesList,
-    ),
-    getFamilyExclusionAffected(
-      roster,
-      prevFamilies,
-      nextFamilies,
-      nextEnsembles,
-      nextExclEnsembles,
-    ),
-  );
-}
-
-async function fetchFamilyInclusionAffected(
-  supabase,
-  addedFamilies,
-  currentRoster,
-  gira,
-) {
-  const families = [...toFamilySet(addedFamilies)];
-  if (families.length === 0) return [];
-
-  const currentById = new Map(currentRoster.map((m) => [m.id, m]));
-
-  const { data, error } = await supabase
-    .from("integrantes")
-    .select(
-      `id, nombre, apellido, nombre_preferencia, apellido_preferencia, mail, condicion, es_simulacion, fecha_alta, fecha_baja,
-       instrumentos!inner(instrumento, familia),
-       integrantes_ensambles(id, id_ensamble, fecha_desde, fecha_hasta, ensambles(id, ensamble))`,
-    )
-    .eq("condicion", "Estable")
-    .in("instrumentos.familia", families);
-  if (error) throw error;
-
-  const affected = [];
-  for (const row of data || []) {
-    if (row.es_simulacion) continue;
-    const familia = row.instrumentos?.familia?.trim();
-    if (!familia || !families.includes(familia)) continue;
-
-    const member = {
-      ...row,
-      nombre_completo: seatingApellidoNombre(row),
-    };
-    const existing = currentById.get(row.id);
-    if (existing) {
-      if (!existing.en_giras_integrantes) continue;
-      affected.push({
-        member: existing,
-        causeLabel: familia,
-        causeKind: "familia",
-        isAlreadyManual: true,
-        defaultSelected: false,
-      });
-      continue;
-    }
-
-    if (
-      !integranteActiveOnProgramRange(
-        row,
-        gira?.fecha_desde,
-        gira?.fecha_hasta,
-      )
-    ) {
-      continue;
-    }
-
-    affected.push({
-      member,
-      causeLabel: familia,
-      causeKind: "familia",
-      isAlreadyManual: false,
-      defaultSelected: true,
-    });
-  }
-  return affected;
-}
-
-function mergeAltaAffected(...lists) {
-  const byId = new Map();
-  for (const item of lists.flat()) {
-    const id = item.member?.id;
-    if (id == null) continue;
-    const existing = byId.get(id);
-    if (!existing) {
-      byId.set(id, {
-        ...item,
-        ensambleLabel: item.causeKind === "ensamble" ? item.causeLabel : "",
-        familiaLabel: item.causeKind === "familia" ? item.causeLabel : "",
-      });
-      continue;
-    }
-    if (
-      item.causeKind === "ensamble" &&
-      item.causeLabel &&
-      !String(existing.ensambleLabel || "").includes(item.causeLabel)
-    ) {
-      existing.ensambleLabel = existing.ensambleLabel
-        ? `${existing.ensambleLabel}, ${item.causeLabel}`
-        : item.causeLabel;
-    }
-    if (
-      item.causeKind === "familia" &&
-      item.causeLabel &&
-      !String(existing.familiaLabel || "").includes(item.causeLabel)
-    ) {
-      existing.familiaLabel = existing.familiaLabel
-        ? `${existing.familiaLabel}, ${item.causeLabel}`
-        : item.causeLabel;
-    }
-    if (existing.ensambleLabel && existing.familiaLabel) {
-      existing.causeKind = "mixto";
-    }
-    existing.causeLabel = [existing.ensambleLabel, existing.familiaLabel]
-      .filter(Boolean)
-      .join(", ");
-    existing.defaultSelected =
-      existing.defaultSelected || item.defaultSelected;
-    existing.isAlreadyManual =
-      existing.isAlreadyManual || item.isAlreadyManual;
-  }
-  return [...byId.values()];
-}
-
-/** Quienes entran al roster al sumar un ensamble o al sacar su exclusión. */
-async function fetchEnsembleInclusionAffected(
-  supabase,
-  ensembleIds,
-  nextIncludedEnsembles,
-  nextExclEnsembles,
-  nextFamilies,
-  currentRoster,
-  gira,
-  ensemblesList,
-) {
-  const ids = [...toEnsembleIdSet(ensembleIds)];
-  if (ids.length === 0) return [];
-
-  const currentById = new Map(currentRoster.map((m) => [m.id, m]));
-  const { data: links, error: linksError } = await supabase
-    .from("integrantes_ensambles")
-    .select("id_integrante, id_ensamble, fecha_desde, fecha_hasta")
-    .in("id_ensamble", ids);
-  if (linksError) throw linksError;
-
-  const activeLinks = (links || []).filter((link) =>
-    membershipActiveOnProgramDate(link, gira?.fecha_desde),
-  );
-  const personIds = [
-    ...new Set(activeLinks.map((link) => link.id_integrante).filter((id) => id != null)),
-  ];
-  if (personIds.length === 0) return [];
-
-  const { data: people, error: peopleError } = await supabase
-    .from("integrantes")
-    .select(
-      `id, nombre, apellido, nombre_preferencia, apellido_preferencia, mail, condicion, es_simulacion, fecha_alta, fecha_baja,
-       instrumentos(instrumento, familia),
-       integrantes_ensambles(id, id_ensamble, fecha_desde, fecha_hasta, ensambles(id, ensamble))`,
-    )
-    .in("id", personIds);
-  if (peopleError) throw peopleError;
-
-  const linkByPerson = new Map();
-  for (const link of activeLinks) {
-    if (!linkByPerson.has(link.id_integrante)) {
-      linkByPerson.set(link.id_integrante, link);
-    }
-  }
-
-  const nextIncl = toEnsembleIdSet(nextIncludedEnsembles);
-  const nextExcl = toEnsembleIdSet(nextExclEnsembles);
-  const nextFam = toFamilySet(nextFamilies);
-  const causeIds = toEnsembleIdSet(ids);
-  const affected = [];
-  const seen = new Set();
-
-  for (const row of people || []) {
-    const link = linkByPerson.get(row.id);
-    if (!link || row.es_simulacion || seen.has(row.id)) continue;
-
-    const member = {
-      ...row,
-      nombre_completo: seatingApellidoNombre(row),
-      integrantes_ensambles: filterMembershipRowsForProgramDate(
-        row.integrantes_ensambles || [],
-        gira?.fecha_desde,
-      ),
-    };
-    if (!memberWouldStayInRoster(member, nextIncl, nextExcl, nextFam)) continue;
-    if (
-      !integranteActiveOnProgramRange(
-        row,
-        gira?.fecha_desde,
-        gira?.fecha_hasta,
-      )
-    ) {
-      continue;
-    }
-
-    const causeId =
-      memberEnsembleIds(member).find((id) => causeIds.has(id)) ??
-      normalizeEnsembleId(link.id_ensamble);
-    const causeLabel =
-      ensemblesList.find((e) => normalizeEnsembleId(e.value) === causeId)
-        ?.label || "Ensamble";
-
-    const existing = currentById.get(row.id);
-    if (existing) {
-      if (existing.estado_gira === "ausente") continue;
-      if (!existing.en_giras_integrantes) continue;
-      seen.add(row.id);
-      affected.push({
-        member: existing,
-        causeLabel,
-        causeKind: "ensamble",
-        isAlreadyManual: true,
-        defaultSelected: false,
-      });
-      continue;
-    }
-
-    seen.add(row.id);
-    affected.push({
-      member,
-      causeLabel,
-      causeKind: "ensamble",
-      isAlreadyManual: false,
-      defaultSelected: true,
-    });
-  }
-  return affected;
 }
 
 /** Menú de toolbar en portal: el overflow-x de la fila móvil recorta los absolute. */
@@ -1916,19 +1508,13 @@ export default function GiraRoster({
     setSelectedExclEnsembles(toEnsembleIdSet(exclEnsembles));
     const prevRoster = [...localRoster];
     const prevIds = new Set(prevRoster.map((m) => m.id));
-    await supabase.from("giras_fuentes").delete().eq("id_gira", gira.id);
-    const inserts = [];
-    ensembles.forEach((id) =>
-      inserts.push({ id_gira: gira.id, tipo: "ENSAMBLE", valor_id: id }),
+    await replaceGiraGroupFuentes(
+      supabase,
+      gira.id,
+      ensembles,
+      families,
+      exclEnsembles,
     );
-    families.forEach((fam) =>
-      inserts.push({ id_gira: gira.id, tipo: "FAMILIA", valor_texto: fam }),
-    );
-    exclEnsembles.forEach((id) =>
-      inserts.push({ id_gira: gira.id, tipo: "EXCL_ENSAMBLE", valor_id: id }),
-    );
-    if (inserts.length > 0)
-      await supabase.from("giras_fuentes").insert(inserts);
     const newRoster = await refreshRoster();
     if (
       !skipNotifications &&
@@ -2006,70 +1592,29 @@ export default function GiraRoster({
     const { selectedEnsembles, selectedFamilies, selectedExclEnsembles } =
       groupUpdate;
 
-    const bajaAffected = getGroupBajaAffected(
-      rawRoster,
-      prevEnsembles,
-      prevExclEnsembles,
-      prevFamilies,
-      selectedEnsembles,
-      selectedExclEnsembles,
-      selectedFamilies,
-      ensemblesList,
-    );
-
-    const addedFamilies = [...selectedFamilies].filter(
-      (f) => !prevFamilies.has(f),
-    );
-    const nextExcl = toEnsembleIdSet(selectedExclEnsembles);
-    const addedEnsembleIds = [...toEnsembleIdSet(selectedEnsembles)].filter(
-      (id) => !prevEnsembles.has(id),
-    );
-    const returnedFromExcl = [...prevExclEnsembles].filter(
-      (id) => !nextExcl.has(id),
-    );
-    const ensembleIdsForAlta = [
-      ...new Set([...addedEnsembleIds, ...returnedFromExcl]),
-    ];
-
-    let familyAlta = [];
-    if (addedFamilies.length > 0) {
-      try {
-        familyAlta = await fetchFamilyInclusionAffected(
-          supabase,
-          addedFamilies,
-          rawRoster,
-          gira,
-        );
-      } catch (err) {
-        toast.error(
-          "No se pudo cargar integrantes de la familia: " + err.message,
-        );
-        return true;
-      }
+    let bajaAffected = [];
+    let altaAffected = [];
+    try {
+      const preview = await previewGroupSourceChange({
+        supabase,
+        gira,
+        roster: rawRoster,
+        ensemblesList,
+        prevEnsembles,
+        prevExclEnsembles,
+        prevFamilies,
+        nextEnsembles: selectedEnsembles,
+        nextExclEnsembles: selectedExclEnsembles,
+        nextFamilies: selectedFamilies,
+      });
+      bajaAffected = preview.bajaAffected;
+      altaAffected = preview.altaAffected;
+    } catch (err) {
+      toast.error(
+        "No se pudo cargar integrantes del cambio: " + (err?.message || err),
+      );
+      return true;
     }
-
-    let ensembleAlta = [];
-    if (ensembleIdsForAlta.length > 0) {
-      try {
-        ensembleAlta = await fetchEnsembleInclusionAffected(
-          supabase,
-          ensembleIdsForAlta,
-          selectedEnsembles,
-          selectedExclEnsembles,
-          selectedFamilies,
-          rawRoster,
-          gira,
-          ensemblesList,
-        );
-      } catch (err) {
-        toast.error(
-          "No se pudo cargar integrantes del ensamble: " + err.message,
-        );
-        return true;
-      }
-    }
-
-    const altaAffected = mergeAltaAffected(familyAlta, ensembleAlta);
 
     if (bajaAffected.length > 0) {
       if (pendingBaja) return true;
@@ -2108,125 +1653,40 @@ export default function GiraRoster({
       notifyAlta = false,
     },
   ) => {
-    const toKeepAsManual = bajaMembers.filter(
-      (a) => !a.isAlreadyManual && !bajaSelectionById[a.member.id],
-    );
-    const toDesconvocate = bajaMembers.filter(
-      (a) => bajaSelectionById[a.member.id],
-    );
-
-    for (const { member } of toKeepAsManual) {
-      await supabase.from("giras_integrantes").upsert(
-        buildGiraIntegranteUpsert(
-          gira.id,
-          member,
-          { estado: "confirmado" },
-          actorId,
-        ),
-        { onConflict: "id_gira, id_integrante" },
-      );
-    }
-
-    await applyGroupUpdate(
-      groupUpdate.selectedEnsembles,
-      groupUpdate.selectedFamilies,
-      groupUpdate.selectedExclEnsembles,
-      { skipNotifications: true },
-    );
-
-    for (const { member } of toDesconvocate.filter((a) => a.isAlreadyManual)) {
-      await bajaGirasIntegrantes(supabase, {
-        idGira: gira.id,
+    setLoadingAction(true);
+    try {
+      const { tasks } = await commitGroupSourceChange(supabase, {
+        giraId: gira.id,
         actorId,
-        integranteIds: [member.id],
-        motivo: bajaMotivoText,
+        ensembles: groupUpdate.selectedEnsembles,
+        families: groupUpdate.selectedFamilies,
+        exclEnsembles: groupUpdate.selectedExclEnsembles,
+        bajaMembers,
+        bajaSelectionById,
+        bajaMotivoText,
+        bajaMotivoId,
+        notifyBaja,
+        altaMembers,
+        altaSelectionById,
+        notifyAlta,
+        canNotify:
+          localNotificacionInicialEnviada && notificacionesHabilitadas,
       });
+      setSelectedEnsembles(toEnsembleIdSet(groupUpdate.selectedEnsembles));
+      setSelectedFamilies(toFamilySet(groupUpdate.selectedFamilies));
+      setSelectedExclEnsembles(
+        toEnsembleIdSet(groupUpdate.selectedExclEnsembles),
+      );
+      await refreshRoster();
+      if (tasks.length > 0) {
+        setPendingNotifications((prev) => [...prev, ...tasks]);
+      }
+      setConvocarOpen(false);
+    } finally {
+      setLoadingAction(false);
     }
-
-    const shouldNotifyBaja =
-      notifyBaja &&
-      localNotificacionInicialEnviada &&
-      notificacionesHabilitadas;
-    const bajaNotificationTasks = [];
-    if (shouldNotifyBaja && toDesconvocate.length) {
-      toDesconvocate.forEach(({ member, causeLabel, causeKind }) => {
-        if (!member?.mail) return;
-        const nombreCompleto =
-          member.nombre_completo ||
-          seatingApellidoNombre(member);
-        bajaNotificationTasks.push({
-          id: `baja-excl-${member.id}-${Date.now()}`,
-          variant: "BAJA",
-          plantillaVariant:
-            causeKind === "familia"
-              ? "BAJA:exclusion_familia"
-              : "BAJA:exclusion_ensamble",
-          emails: [member.mail],
-          nombres: [nombreCompleto],
-          motivoText: bajaMotivoText,
-          motivoBajaId: bajaMotivoId || undefined,
-          exclusionKind: causeKind === "familia" ? "familia" : "ensamble",
-          ensambleLabel: causeKind === "ensamble" ? causeLabel : undefined,
-          familiaLabel: causeKind === "familia" ? causeLabel : undefined,
-          vars: {
-            motivo: bajaMotivoText,
-            ensamble: causeKind === "ensamble" ? causeLabel : "",
-            familia: causeKind === "familia" ? causeLabel : "",
-          },
-        });
-      });
-    }
-
-    const shouldNotifyAlta =
-      notifyAlta &&
-      localNotificacionInicialEnviada &&
-      notificacionesHabilitadas;
-    const toNotifyAlta = altaMembers.filter(
-      (a) => altaSelectionById[a.member.id],
-    );
-    const altaNotificationTasks = [];
-    if (shouldNotifyAlta && toNotifyAlta.length) {
-      toNotifyAlta.forEach((person) => {
-        const { member } = person;
-        if (!member?.mail) return;
-        const nombreCompleto =
-          member.nombre_completo ||
-          seatingApellidoNombre(member);
-        const inclusionKind =
-          person?.causeKind === "mixto"
-            ? "mixto"
-            : person?.causeKind === "ensamble"
-              ? "ensamble"
-              : "familia";
-        altaNotificationTasks.push({
-          id: `alta-groups-${member.id}-${Date.now()}`,
-          variant: "ALTA",
-          plantillaVariant:
-            inclusionKind === "mixto"
-              ? "ALTA:inclusion_mixta"
-              : inclusionKind === "ensamble"
-                ? "ALTA:inclusion_ensamble"
-                : "ALTA:inclusion_familia",
-          emails: [member.mail],
-          nombres: [nombreCompleto],
-          inclusionKind,
-          ensambleLabel: person?.ensambleLabel || "",
-          familiaLabel: person?.familiaLabel || "",
-          vars: {
-            ensamble: person?.ensambleLabel || person?.causeLabel || "",
-            familia: person?.familiaLabel || person?.causeLabel || "",
-          },
-        });
-      });
-    }
-
-    await refreshRoster();
-    const queued = [...bajaNotificationTasks, ...altaNotificationTasks];
-    if (queued.length > 0) {
-      setPendingNotifications((prev) => [...prev, ...queued]);
-    }
-    setConvocarOpen(false);
   };
+
 
   const handleConvocarGroups = async (ensSet, famSet, exclSet) => {
     setLoadingAction(true);

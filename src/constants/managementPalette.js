@@ -34,7 +34,13 @@ export const MANAGEMENT_PALETTE_ENTRIES = [
   {
     slug: "convocatorias",
     id: "mgmt-convocatorias",
-    label: "Gestión: Convocatorias",
+    label: "Gestión: Convocatorias: Informe",
+    section: "Informes de Gestión",
+  },
+  {
+    slug: "convocatorias_grupos",
+    id: "mgmt-convocatorias-grupos",
+    label: "Gestión: Convocatorias: Grupos",
     section: "Informes de Gestión",
   },
   {

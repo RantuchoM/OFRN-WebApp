@@ -35,11 +35,10 @@ import {
   getProgramStyle,
 } from "../../utils/giraUtils";
 import { integranteKey } from "../../utils/integranteIds";
-import DateInput from "../../components/ui/DateInput";
+import DateRangePicker from "../../components/ui/DateRangePicker";
 import {
   IconChevronDown,
   IconDownload,
-  IconHistory,
   IconMapPin,
 } from "../../components/ui/Icons";
 import {
@@ -558,20 +557,6 @@ export default function AsistenciaMatrixReport({ supabase }) {
       integrantes.filter((it) => ids.has(integranteKey(it.id))),
     );
   }, [integrantes, memberships]);
-
-  const yearBounds = useMemo(() => convocatoriaYearDateBounds(), []);
-  const todoElAno = fechaDesde === yearBounds.yearStart;
-
-  const handleTodoElAnoChange = useCallback(
-    (checked) => {
-      setFechaDesde(checked ? yearBounds.yearStart : yearBounds.today);
-    },
-    [yearBounds.today, yearBounds.yearStart],
-  );
-
-  const handleFechaDesdeChange = useCallback((value) => {
-    setFechaDesde(value || "");
-  }, []);
 
   const filteredProgramas = useMemo(
     () =>
@@ -1355,36 +1340,15 @@ export default function AsistenciaMatrixReport({ supabase }) {
                 </button>
               </div>
             </div>
-            <div className="flex flex-wrap items-end gap-x-3 gap-y-2 border-t border-slate-100 bg-slate-50/80 px-3 py-2 dark:border-slate-800 dark:bg-slate-950/50">
-              <div className="w-[8.75rem] max-w-[calc(50%-0.4rem)] flex-1 sm:max-w-none sm:flex-none">
-                <DateInput
-                  label="Desde"
-                  value={fechaDesde}
-                  onChange={handleFechaDesdeChange}
-                  showDayName={false}
-                />
-              </div>
-              <div className="w-[8.75rem] max-w-[calc(50%-0.4rem)] flex-1 sm:max-w-none sm:flex-none">
-                <DateInput
-                  label="Hasta"
-                  value={fechaHasta}
-                  onChange={(value) => setFechaHasta(value || "")}
-                  showDayName={false}
-                />
-              </div>
-              <label
-                className="mb-1 flex min-h-9 cursor-pointer items-center gap-1.5 pb-1 text-[11px] font-medium text-slate-600 dark:text-slate-300"
-                title={`Mostrar programas desde el 01/01/${yearBounds.year}`}
-              >
-                <input
-                  type="checkbox"
-                  checked={todoElAno}
-                  onChange={(e) => handleTodoElAnoChange(e.target.checked)}
-                  className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                />
-                <IconHistory size={14} className="shrink-0 text-slate-500 dark:text-slate-400" />
-                Todo el año
-              </label>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-slate-100 bg-slate-50/80 px-3 py-2 dark:border-slate-800 dark:bg-slate-950/50">
+              <DateRangePicker
+                start={fechaDesde}
+                end={fechaHasta}
+                onChange={({ start, end }) => {
+                  setFechaDesde(start || "");
+                  setFechaHasta(end || "");
+                }}
+              />
             </div>
           </div>
           <div

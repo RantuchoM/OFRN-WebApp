@@ -8,6 +8,7 @@ import {
   destinationLeavesRoster,
   requestRosterMailLeave,
 } from '../utils/rosterMailLeaveGuard';
+import { requestConvocatoriasGruposLeave } from '../utils/convocatoriasGruposLeaveGuard';
 import { useAuth } from './AuthContext'; 
 import { supabase } from '../services/supabase'; 
 import { canAccessMusicTranslation } from '../constants/musicTranslationAccess';
@@ -108,13 +109,17 @@ export const CommandPaletteProvider = ({ children }) => {
         }
         if (requestSeatingLeave(go)) go();
       };
-      if (
-        destinationLeavesRoster(location, to) &&
-        !requestRosterMailLeave(afterRoster)
-      ) {
-        return;
-      }
-      afterRoster();
+      const afterGrupos = () => {
+        if (
+          destinationLeavesRoster(location, to) &&
+          !requestRosterMailLeave(afterRoster)
+        ) {
+          return;
+        }
+        afterRoster();
+      };
+      if (!requestConvocatoriasGruposLeave(afterGrupos)) return;
+      afterGrupos();
     },
     [rawNavigate, location],
   );
