@@ -2886,7 +2886,10 @@ export default function UnifiedAgenda({
                             })}
                           </div>
                         </div>
-                        {!giraId && (canEdit || isMusicianDraftAudience) && (
+                        {/* Agenda general: siempre. Agenda de gira: solo Ensamble
+                            (ensayos asociados de otros programas pueden estar en Borrador). */}
+                        {(!giraId || includeAssociatedEnsembleRehearsals) &&
+                          (canEdit || isMusicianDraftAudience) && (
                           <div className="p-2 border-t border-slate-100 bg-amber-50/50">
                             <label
                               className={`flex items-center gap-2 p-2 ${isGiraFinishedTour ? "cursor-default opacity-90" : "cursor-pointer"}`}
