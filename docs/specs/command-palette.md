@@ -22,6 +22,8 @@ En celular (`< md`) el panel arranca más arriba (`pt-[4vh]`) y la lista usa has
 4. **Informes de Gestión** — un comando por informe (`/management/{slug}`)
 5. **Historial de Giras** — acceso directo a programas desde DB. A igual relevancia de texto, la más próxima a hoy va primero (0 si la fecha de hoy cae en el rango; si no, días al extremo más cercano). El desempate de longitud del rótulo no la adelanta. Cada fila se tiñe según `programas.tipo` (índigo Sinfónico, fucsia Camerata, esmeralda Ensamble, ámbar Jazz Band, celeste Comisión) con borde y acento izquierdo. El resto de Comandos es menú interno (slate, mismo borde). La fila activa no se pinta de índigo sólido: oscurece su tono y suma un anillo índigo.
 
+   Con el rol efectivo `personal` o `consulta_personal` (el primero de los roles activos, igual que el listado de Giras; no aplica si el rol es difusión), el historial solo trae los ids de `list_programa_ids_visibles` (`fetchVisibleProgramIds`, sin recorte de fechas, ausente excluido). Eso incluye la fila en `giras_integrantes` que no está ausente y, si no hay fila, la convocatoria por ensamble o familia. También entran los ensambles que esa persona coordina. El resto de los roles sigue viendo todos los programas.
+
 Personas y repertorio no son comandos de la lista. Se entra con el selector de arriba (Tab). Al abrir Ctrl+K no hay fetch de `obras` ni `integrantes`.
 
 ## Contexto de gira (`?tab=giras` + `giraId`)
@@ -111,6 +113,7 @@ No hace falta duplicar la URL en más sitios: `buildManagementPaletteCommands()`
 - [x] Corrección ruta Usuarios (`/?tab=usuarios`, antes `configuracion`)
 - [x] Coordinación con detección de coordinador de ensamble
 - [x] Historial de giras: deep-link por `giraId` carga programa fuera del filtro de fechas y abre Roster (management) o Agenda (personal)
+- [x] Historial de giras para `personal` / `consulta_personal`: solo programas visibles (`list_programa_ids_visibles`), sin recorte de fechas
 - [x] Búsqueda del paleta: tokens AND, sin tildes/mayúsculas (`matchesMultiTokenSearch`; spec `docs/specs/busqueda-texto.md`). Con `giraId` en la URL, los comandos de esa gira que coinciden van antes que General e Historial.
 - [x] Pestaña Comandos: historial y comandos de la gira abierta coinciden por `mes_letra` y `nomenclador` (`09b`, `Sinf 12/26`, `09b | Sinf 12/26`). El rótulo del historial es `mes_letra | nomenclador. nombre`.
 - [x] **Personas / repertorio por Tab** (sin prefetch del catálogo al abrir Ctrl+K), abriendo `MusicianForm` / `WorkForm`. No hay ítems «Buscar personas» ni «Buscar repertorio» en la lista. Tokens cruzan campos (`Tchai Ele` → Elegy + Tchaikovsky) y no distinguen tildes (`Garcia` → García). En personas, WhatsApp y mail se abren desde la fila.

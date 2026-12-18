@@ -20,6 +20,7 @@ import {
 import CommandPalette from '../components/ui/CommandPalette';
 import CommandPaletteEntityOverlays from '../components/ui/CommandPaletteEntityOverlays';
 import { useDebouncedCallback } from '../hooks/useDebouncedCallback';
+import { fetchVisibleProgramIds } from '../hooks/useGirasList';
 import {
   PALETTE_ENTITY_MIN_QUERY,
   formatObraComposerLabel,
@@ -136,6 +137,7 @@ export const CommandPaletteProvider = ({ children }) => {
     isArreglador,
     isArchivista,
     isCurador,
+    role,
     roles,
   } = useAuth();
 
@@ -190,13 +192,64 @@ export const CommandPaletteProvider = ({ children }) => {
   // ===========================================================================
   useEffect(() => {
     if (!user) return;
+    let cancelled = false;
 
     const fetchGiras = async () => {
         try {
-            const { data } = await supabase
-                .from('programas')
-                .select('id, nombre_gira, nomenclador, mes_letra, fecha_desde, fecha_hasta, tipo')
-                .order('fecha_desde', { ascending: false });
+            const restrictToVisible =
+              (role === "personal" || role === "consulta_personal") &&
+              user.id !== "guest-general" &&
+              !isDifusion;
+
+            const selectCols =
+              "id, nombre_gira, nomenclador, mes_letra, fecha_desde, fecha_hasta, tipo";
+
+            let data = [];
+            if (restrictToVisible) {
+              const { data: coordRows } = await supabase
+                .from("ensambles_coordinadores")
+                .select("id_ensamble")
+                .eq("id_integrante", user.id);
+              const coordinatedEnsembleIds = (coordRows || [])
+                .map((row) => Number(row.id_ensamble))
+                .filter(Number.isFinite);
+              const ids = await fetchVisibleProgramIds(supabase, {
+                integranteId: user.id,
+                filterDateStart: null,
+                filterDateEnd: null,
+                coordinatedEnsembleIds,
+                incluirAusenteConAbono: false,
+              });
+              if (cancelled) return;
+              if (!ids.length) {
+                setProgramasCatalog([]);
+                setGirasCommands([]);
+                return;
+              }
+              const CHUNK = 200;
+              const rows = [];
+              for (let i = 0; i < ids.length; i += CHUNK) {
+                const { data: chunk, error } = await supabase
+                  .from("programas")
+                  .select(selectCols)
+                  .in("id", ids.slice(i, i + CHUNK));
+                if (error) throw error;
+                rows.push(...(chunk || []));
+              }
+              rows.sort((a, b) =>
+                String(b.fecha_desde || "").localeCompare(String(a.fecha_desde || "")),
+              );
+              data = rows;
+            } else {
+              const { data: all, error } = await supabase
+                .from("programas")
+                .select(selectCols)
+                .order("fecha_desde", { ascending: false });
+              if (error) throw error;
+              data = all || [];
+            }
+
+            if (cancelled) return;
 
             if (data) {
                 setProgramasCatalog(data);
@@ -241,7 +294,10 @@ export const CommandPaletteProvider = ({ children }) => {
     };
 
     fetchGiras();
-  }, [user, navigate, isManagement]);
+    return () => {
+      cancelled = true;
+    };
+  }, [user, navigate, isManagement, role, isDifusion]);
 
   // ===========================================================================
   // 3. COMANDOS CONTEXTUALES (Dinámicos según Tab/View y ROL)
