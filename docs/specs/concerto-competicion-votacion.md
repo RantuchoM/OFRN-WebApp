@@ -11,6 +11,7 @@
 - [x] Participantes en columnas, con obra de catálogo vinculada al bloque «Concerto Competition» de la gira
 - [x] Audición con orquesta y audición sin orquesta en el participante. La nota de repertorio ya no se proyecta desde la competencia.
 - [x] Votantes invitados por instancia: no estables, agregados a mano por admin o editor, votan solo esa fase.
+- [x] Inscripción por edición (2027/2028): la propuesta es un `concerto_participantes` de la edición sin instancia; el editor vincula obra y la asigna a una instancia (ver «Inscripción»).
 
 ## Contrato de datos
 
@@ -18,10 +19,10 @@ Cliente: `src/services/supabase.js`. No hay `select` / `insert` / `update` / `de
 
 Tablas:
 
-- `concerto_ediciones` (`id`, `nombre`, `visible_desde`, `visible_hasta`)
+- `concerto_ediciones` (`id`, `nombre`, `visible_desde`, `visible_hasta`, `inscripcion_hasta` nullable)
 - `concerto_instancias` (`id`, `id_edicion`, `id_gira`, `titulo`, `abre_en`, `cierra_en`, `orden`). `id_gira` → `programas.id`
-- `concerto_participantes` (`id`, `id_instancia`, `observaciones` legacy, `fragmento_solista`, `fragmento_orquesta`, `orden`, `id_repertorio_obra`)
-- `concerto_participante_integrantes` (`id_participante`, `id_integrante`)
+- `concerto_participantes` (`id`, `id_edicion` NOT NULL, `id_instancia` **nullable**, `observaciones` legacy, `fragmento_solista`, `fragmento_orquesta`, `orden`, `id_repertorio_obra`, `propuesta_compositor`, `propuesta_obra`, `propuesta_duracion` int segundos 1–14400, `propuesta_enlace_audio`, `propuesta_enlace_partitura`, `id_inscriptor` → `integrantes` SET NULL, `inscripto_en`, `id_obra` → `obras` SET NULL). Trigger `concerto_participantes_edicion`: con instancia, completa o valida `id_edicion` contra la de la instancia. Obra efectiva: la de `id_repertorio_obra` si existe, si no `id_obra`.
+- `concerto_participante_integrantes` (`id_participante`, `id_integrante`): sigue siendo quién toca (1–2), también para inscriptos.
 - `concerto_instancia_votantes` (`id_instancia`, `id_integrante`, `created_at`). Una fila por persona y fase. No admite estable ni vacante (`es_simulacion`). Si la persona pasa a estable o a vacante, la fila se borra.
 - `repertorio_obras.id_concerto_participante` (nullable FK → `concerto_participantes.id`, `ON DELETE SET NULL`): vincula la **ejecución** de concierto (fila del programa de gira) con el participante ganador. Distinto de `concerto_participantes.id_repertorio_obra`, que apunta a la fila del bloque «Concerto Competition» de la gira de audición. Unique parcial: un ganador → a lo sumo una ejecución.
 
@@ -31,6 +32,8 @@ RPCs:
 - `concerto_mi_boleta({ p_id_votante, p_id_instancia })` → `{ id_participante, puntaje }`.
 - `concerto_promedios({ p_id_viewer, p_id_instancia })` → `{ id_participante, promedio, cantidad }`. Promedio y cantidad de todos los puntajes de `concerto_votos` de ese participante, aunque la boleta esté incompleta. No devuelve al votante. Solo si el viewer es editor o admin.
 - `concerto_borrar_puntaje({ p_id_votante, p_id_instancia, p_id_participante })` → `{ ok, error }`. Borra solo ese puntaje de ese votante, y solo si `abre_en <= now <= cierra_en` y el votante sigue habilitado (estable no vacante, o invitado de esa instancia).
+
+**Filtro «sin instancia»:** un participante con `id_instancia` null (inscripto todavía no asignado) no entra en boleta, puntajes, promedios, ranking, tabla de la instancia, cola de orden, bloque/carpetas de la gira ni tarjeta Concerto del repertorio / Mis Partes. En SQL, `concerto_guardar_boleta`, `concerto_mi_boleta`, `concerto_promedios` y `concerto_borrar_puntaje` filtran por `id_instancia = p_id_instancia` (NULL nunca iguala). En el cliente, `selectParticipantesAsignados` (`.not("id_instancia","is",null)` + `.in(...)`) en `fetchEditionBundle`, `fetchConcertoPorRepertorio` y `reconcileConcertoBlock`, y el mismo `.not` en los dueños de filas de `deleteUnlinkedBlockRows`. Los votos siguen apuntando al id del participante; quitar la instancia se rechaza si ya tiene votos.
 
 `user.id` del `AuthContext` es `integrantes.id` (numérico).
 
@@ -56,7 +59,7 @@ Solo un admin o editor agrega o quita esas filas, desde «Votantes invitados» e
 Ítem label **Concerto Competition**, ícono `IconTrophy` (copa de competencia en `src/components/ui/Icons.jsx`), tab `?tab=competition` (`CONCERTO`). Queda en la lista desplazable de `allMenuItems`, inmediatamente encima de Feedback, y en Ctrl+K como **Ir a Concerto Competition** (misma visibilidad). El encabezado de la vista (`ConcertoCompetitionView`) usa el mismo `IconTrophy` junto al título.
 
 - **Admin o editor** (`roles` efectivos de `rol_sistema`; `curador` solo no alcanza, y no se usa `isEditor` porque incluye curador): el ítem se muestra siempre, también fuera de la vigencia, para reabrir fechas y sumar giras.
-- **Músico:** el ítem se muestra solo si ahora está entre `visible_desde` y `visible_hasta` de alguna edición y, en esa edición, `fetchRosterForGira` lo deja como electorado de al menos una instancia o tiene una fila en `concerto_instancia_votantes` de al menos una instancia.
+- **Músico:** el ítem se muestra solo si ahora está entre `visible_desde` y `visible_hasta` de alguna edición y, en esa edición, `fetchRosterForGira` lo deja como electorado de al menos una instancia o tiene una fila en `concerto_instancia_votantes` de al menos una instancia. También se muestra a cualquier integrante no vacante mientras alguna edición tenga la inscripción abierta, o si tiene propuesta en una edición vigente (`concerto_inscripcion_ediciones`, usado por `musicianCanSeeConcerto`).
 
 Al entrar, si hay ediciones, se muestra la vigente o, si ninguna lo está, la de `visible_hasta` más reciente.
 
@@ -100,7 +103,7 @@ La boleta previa se carga con `concerto_mi_boleta`. El error de `concerto_guarda
 
 ## Músico
 
-No ve pestañas ni resultados. Una tarjeta por instancia en la que es electorado: la convocatoria estable de la gira, o la invitación manual de esa fase. Un invitado no ve las otras instancias de la edición.
+No ve resultados. Pestañas solo si tiene más de una: «Instancias» (si vota en alguna) e «Inscripción» (si la edición tiene la inscripción abierta o ya tiene propuesta ahí). Una tarjeta por instancia en la que es electorado: la convocatoria estable de la gira, o la invitación manual de esa fase. Un invitado no ve las otras instancias de la edición.
 
 Si hay al menos una instancia abierta, esas tarjetas van arriba y el resto abajo. Dentro de cada grupo se conserva el orden de la edición. Si ninguna está abierta, el orden no cambia. La grilla de gestión del admin o editor sigue el orden de la edición.
 
@@ -114,14 +117,14 @@ La boleta no colapsa: con la ventana abierta cada fila muestra de una el nombre,
 
 El rol (`admin` o `editor`, no curador) decide pestañas, edición y resultados. La boleta no depende del rol: si el usuario está en el electorado de esa instancia, la ve igual que un músico. Con «Ver como…» activo, un admin que no es `ofrn.archivo@gmail.com` no pide `concerto_mi_boleta` ni muestra puntajes ni tachito de la persona impersonada; el ranking de promedios sigue. Esa cuenta, por la sesión real y no por el id que pinta «Ver como», es la única que sí ve esa boleta. Sin «Ver como», cada uno ve solo la suya.
 
-Dos pestañas, estilo interruptor (fondo `slate-100`, pestaña activa blanca): «Instancias» y «Resultados».
+Tres pestañas, estilo interruptor (fondo `slate-100`, pestaña activa blanca): «Instancias», «Inscripción» y «Resultados». Al elegir edición, la pestaña inicial es Inscripción si la edición tiene `inscripcion_hasta` y todavía no tiene instancias; si no, Instancias. «Actualizar» no cambia la pestaña elegida.
 
 - Instancias: la gestión (edición, instancias, participantes, ventanas, votantes invitados) y, en cada instancia donde es electorado, la sección «Tu votación» con la misma boleta. Un editor que no está en esa gira ni fue invitado a esa instancia no vota ahí.
 - Resultados: el ranking único de la edición elegida, sin la grilla de gestión.
 
 Aunque también sea músico, ve el panel de gestión.
 
-- Nombre y vigencia (`visible_desde`, `visible_hasta`) de la edición se ven como texto. Editar los habilita; «Guardar cambios» vuelve a lectura.
+- Nombre, vigencia (`visible_desde`, `visible_hasta`) e «Inscripción hasta» (`inscripcion_hasta`, vacío = sin inscripción) de la edición se ven como texto. Editar los habilita; «Guardar cambios» vuelve a lectura. Los tres entran en el aviso de cambios sin guardar.
 - Crear otra edición (nombre + vigencia).
 - Alta de instancia: gira (`programas`, hasta 500 recientes) y título. Baja de instancia. Junto al nomenclador y el nombre de la gira, la cabecera muestra `fecha_desde` / `fecha_hasta` como `dd/mm - dd/mm`; no reemplaza Abre/Cierra.
 - Por instancia: título, `abre_en`, `cierra_en` y los fragmentos se ven como texto. Editar habilita esos campos de esa instancia. «Guardar cambios» los persiste y vuelve a lectura. Guardar no depende de los votos. Si la edición o una instancia tiene cambios sin guardar, salir (otra pestaña, otra vista o cancelar) pide el diálogo de confirmación de la app: «Hay cambios sin guardar.» Cancelar sin cambios no pregunta.
@@ -159,6 +162,32 @@ Cada instancia usa `concerto_instancias.id_gira` → `programas.id`. Al vincular
 
 Migración: `supabase/migrations/20260924220000_concerto_participantes_observaciones_repertorio.sql` (después de `20260924210000`, que todavía lee `obra`). `supabase/migrations/20260929142915_concerto_participantes_fragmentos.sql` agrega los dos fragmentos y copia `observaciones` con texto a `fragmento_orquesta` si ese campo estaba vacío. Aplicadas al proyecto linked.
 
+## Inscripción (2026-12-18)
+
+Modelo único: cada propuesta es una fila de `concerto_participantes` de la edición con `id_instancia` null. Asociarla a un concierto es asignarle `id_instancia`; desde ahí es un participante más (tabla de la instancia, boleta, bloque de la gira). No hay tabla aparte: `concerto_inscripciones` (migraciones `20261218203300` y `20261218203900`) se borró vacía en `20261218204500`.
+
+Edición sembrada: **Concerto Competition 2027/2028** (id 2), visible desde 18/12/2026 00:00 hasta 29/03/2027 23:59 (-03), `inscripcion_hasta` 29/03/2027 23:59 (-03), sin instancias. La inscripción está abierta mientras `now < date_trunc('minute', inscripcion_hasta) + 1 minuto` (el minuto final cuenta); el cliente replica la regla en `inscripcionAbierta`.
+
+**Una propuesta por persona y edición:** índice único parcial `concerto_participantes_una_propuesta_por_edicion (id_edicion, id_inscriptor) WHERE id_inscriptor IS NOT NULL`, y la RPC de alta lo chequea antes con mensaje claro. Después de eliminarla se puede volver a inscribir mientras siga abierta.
+
+RPCs (`security definer`, auth propia con anon key):
+
+- Músico (integrante no `es_simulacion`): `concerto_inscripcion_ediciones(p_id_integrante)` → ediciones con inscripción abierta o con propuesta propia en edición vigente; `concerto_mi_inscripcion(p_id_integrante, p_id_edicion)`; `concerto_inscripcion_alta(…, p_compositor, p_obra, p_duracion, p_enlace_audio, p_enlace_partitura)` crea el participante (sin instancia, `orden` 0) y la fila en `concerto_participante_integrantes`; `concerto_inscripcion_editar` y `concerto_inscripcion_eliminar` solo sobre la propia, con la inscripción abierta y sin `id_instancia`. Respuesta `{ ok, error, participante }`.
+- Editor o admin (`rol_sistema` con admin o editor): `concerto_inscripciones_listado(p_id_viewer, p_id_edicion)` (inscriptos de la edición, asignados o no); `concerto_participante_vincular_obra(p_id_viewer, p_id_participante, p_id_obra|null)` sin plazo; `concerto_participante_asignar_instancia(p_id_viewer, p_id_participante, p_id_instancia|null)`. Asignar exige misma edición y que no tenga instancia; `orden` al final. Quitar se rechaza si hay votos; copia la obra de la fila de repertorio a `id_obra`, limpia `id_repertorio_obra` y devuelve `id_gira_anterior`.
+- `merge_integrantes` mueve `id_inscriptor` a la ficha que queda (si las dos tenían propuesta en la misma edición, la de origen queda sin inscriptor).
+
+UI (`ConcertoInscripcionTab`):
+
+- **Tu propuesta** (cualquiera que pueda inscribirse, sin «Ver como»): formulario Compositor, Obra, Duración (`inputToSeconds`; un entero solo son minutos; se muestra con `formatSecondsToTime`), Enlace de audio y Enlace de Drive o IMSLP (http/https). Con propuesta: detalle con Editar / Eliminar. Alta, Guardar cambios y Eliminar piden confirmación; el botón dice «Guardando…». «Podés editar hasta el 29/03/2027 a las 23:59». Solo lectura si ya tiene instancia («ya está asignada a …») o si cerró. Cambios sin guardar → aviso de la app (`registerUnsavedLeaveGuard`).
+- **Inscriptos** (editor o admin): tabla en escritorio y tarjetas en móvil con nombre de preferencia, instrumento, propuesta (enlaces en pestaña nueva), obra de repertorio, instancia y fecha. Obra: `RepertoireWorkPickerModal` + el mismo render que 2026 (compositor, `RichTextPreview`, Drive, orgánico); una vez asignada se gestiona en la instancia. «Asignar a instancia…» (instancias de esa edición) con confirmación: la fila pasa a la tabla de la instancia y, si la instancia tiene gira y hay obra, `linkParticipanteObra` entra en la cola por gira. «Quitar de la instancia» (X) con confirmación: vuelve al listado y se encola la reconciliación de la gira anterior, que borra la fila huérfana del bloque y sus atajos de Drive.
+- Edición sin `inscripcion_hasta`: los músicos no ven la pestaña; el editor la ve con un aviso para cargar la fecha en Editar.
+
+**Mails:** alta y baja a `filarmonica.scrn+concerto@gmail.com` y `ofrn.archivo+concerto@gmail.com` por la edge function existente `mails_produccion` (`action: enviar_mail`, plantilla `html_libre`, `detalle.asunto` / `detalle.html`), con nombre, instrumento, compositor, obra, duración, enlaces y fecha. Si el mail falla, la propuesta queda guardada y aparece un toast de aviso (`enviarMailInscripcion` nunca lanza).
+
+Migraciones: `20261218203300_concerto_inscripciones.sql` (columna `inscripcion_hasta`, edición 2027/2028, helpers), `20261218203900_concerto_inscripciones_obra.sql`, `20261218204500_concerto_inscripcion_participantes.sql` (modelo unificado). Aplicadas al linked.
+
+Verificación (18/12/2026, super-admin, viewport móvil): alta con validación, edición (20 → 21:30), aviso de cambios sin guardar, baja; mails de alta y baja con 200 de `mails_produccion`; listado; vincular obra; asignar a una instancia de prueba sin gira de 2027/2028 y quitarla (la tarjeta propia pasa a solo lectura y vuelve). 2026 sin cambios (15 participantes con instancia, ranking igual). Datos de prueba borrados; queda solo la edición. No verificado de punta a punta: asignar a una instancia con gira (cola del bloque y Drive) y la vista de un músico sin rol.
+
 ## Ganadores → ejecución 2027 (2026-12-05)
 
 - [x] Columna `repertorio_obras.id_concerto_participante` + índice único parcial.
@@ -184,6 +213,8 @@ Migración: `supabase/migrations/20260924220000_concerto_participantes_observaci
 - `src/views/Concerto/ConcertoParticipantesTable.jsx`
 - `src/views/Concerto/ConcertoBallot.jsx`
 - `src/views/Concerto/ConcertoModals.jsx`
+- `src/views/Concerto/ConcertoInscripcionTab.jsx`: pestaña Inscripción (propuesta propia y listado del editor).
+- `src/utils/concertoInscripcion.js`: RPCs de inscripción, validación de la propuesta y mails.
 - `supabase/migrations/20260924220000_concerto_participantes_observaciones_repertorio.sql`
 - `supabase/migrations/20260924232306_concerto_boleta_guardado_parcial.sql`: `concerto_guardar_boleta` acepta un puntaje (o varios) por upsert y no reemplaza el resto de la boleta.
 - `supabase/migrations/20260925005109_concerto_promedios_puntajes_parciales.sql`: `concerto_promedios` promedia todos los puntajes guardados del participante.

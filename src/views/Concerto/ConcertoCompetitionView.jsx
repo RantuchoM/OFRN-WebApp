@@ -60,6 +60,7 @@ import {
 import { RichTextPreview } from "../../components/repertoire/RepertoireWorkPickerModal";
 import ConcertoBallot from "./ConcertoBallot";
 import ConcertoParticipantesTable from "./ConcertoParticipantesTable";
+import ConcertoInscripcionTab from "./ConcertoInscripcionTab";
 import {
   EdicionModal,
   InstanciaModal,
@@ -822,7 +823,8 @@ export default function ConcertoCompetitionView({ supabase }) {
   const verBoletaAjena = isImpersonating && isProtectedIntegrante(realUser);
   const ocultarBoletaAjena = isImpersonating && !verBoletaAjena;
   const [boletaAjenaInstancias, setBoletaAjenaInstancias] = useState(null);
-  const [staffTab, setStaffTab] = useState("instancias");
+  const [tabElegida, setTabElegida] = useState(null);
+  const [inscripcionIds, setInscripcionIds] = useState(() => new Set());
   const [now, setNow] = useState(() => new Date());
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -839,6 +841,7 @@ export default function ConcertoCompetitionView({ supabase }) {
   const [nombre, setNombre] = useState("");
   const [visibleDesde, setVisibleDesde] = useState("");
   const [visibleHasta, setVisibleHasta] = useState("");
+  const [inscripcionHasta, setInscripcionHasta] = useState("");
   const [editionError, setEditionError] = useState("");
   const [savingEdition, setSavingEdition] = useState(false);
   const [discardNonce, setDiscardNonce] = useState(0);
@@ -867,6 +870,7 @@ export default function ConcertoCompetitionView({ supabase }) {
     setNombre(edicion.nombre || "");
     setVisibleDesde(toDatetimeLocalAR(edicion.visible_desde));
     setVisibleHasta(toDatetimeLocalAR(edicion.visible_hasta));
+    setInscripcionHasta(toDatetimeLocalAR(edicion.inscripcion_hasta));
     setEditionError("");
   }, [edicion, editingEdition]);
 
@@ -875,7 +879,8 @@ export default function ConcertoCompetitionView({ supabase }) {
     !!edicion &&
     (nombre !== (edicion.nombre || "") ||
       visibleDesde !== toDatetimeLocalAR(edicion.visible_desde) ||
-      visibleHasta !== toDatetimeLocalAR(edicion.visible_hasta));
+      visibleHasta !== toDatetimeLocalAR(edicion.visible_hasta) ||
+      inscripcionHasta !== toDatetimeLocalAR(edicion.inscripcion_hasta));
 
   const reportDirty = useCallback((key, value) => {
     dirtyMapRef.current[key] = value;
@@ -954,6 +959,7 @@ export default function ConcertoCompetitionView({ supabase }) {
       return;
     }
     const list = choices.ediciones || [];
+    setInscripcionIds(choices.inscripcionIds || new Set());
     const previous = selectedRef.current;
     const chosen =
       previous && list.some((item) => String(item.id) === String(previous))
@@ -1065,6 +1071,7 @@ export default function ConcertoCompetitionView({ supabase }) {
     await leaveThen(async () => {
       selectedRef.current = id;
       setSelectedId(id);
+      setTabElegida(null);
       const requestId = ++requestRef.current;
       setLoading(true);
       await loadBundle(id, requestId);
@@ -1113,12 +1120,18 @@ export default function ConcertoCompetitionView({ supabase }) {
       setEditionError("El inicio de la vigencia tiene que ser anterior o igual al fin.");
       return;
     }
+    const inscripcion = inscripcionHasta.trim() ? fromDatetimeLocalAR(inscripcionHasta) : null;
+    if (inscripcionHasta.trim() && !inscripcion) {
+      setEditionError("La fecha de inscripción no es válida.");
+      return;
+    }
     setSavingEdition(true);
     setEditionError("");
     const { error } = await updateEdicion(supabase, edicion.id, {
       nombre: nombre.trim(),
       visibleDesde: desde,
       visibleHasta: hasta,
+      inscripcionHasta: inscripcion,
     });
     setSavingEdition(false);
     if (error) {
@@ -1176,6 +1189,22 @@ export default function ConcertoCompetitionView({ supabase }) {
         now,
       );
 
+  const conInscripcion =
+    !!edicion && (isStaff || inscripcionIds.has(String(edicion.id)));
+  const tabs = isStaff
+    ? ["instancias", "inscripcion", "resultados"]
+    : [visibles.length > 0 ? "instancias" : null, conInscripcion ? "inscripcion" : null].filter(Boolean);
+  const tabAuto =
+    edicion?.inscripcion_hasta && conInscripcion && instancias.length === 0
+      ? "inscripcion"
+      : tabs[0] || "instancias";
+  const tab = tabElegida && tabs.includes(tabElegida) ? tabElegida : tabAuto;
+  const tabListo = !!edicion && !loading;
+  useEffect(() => {
+    if (tabListo && tabElegida == null) setTabElegida(tabAuto);
+  }, [tabListo, tabElegida, tabAuto]);
+  const TAB_LABELS = { instancias: "Instancias", inscripcion: "Inscripción", resultados: "Resultados" };
+
   return (
     <div className="flex h-full min-w-0 flex-col overflow-x-hidden overflow-y-auto bg-slate-50 p-4 md:p-6">
       {leaveDialog}
@@ -1208,7 +1237,7 @@ export default function ConcertoCompetitionView({ supabase }) {
               <IconRefresh size={16} />
               Actualizar
             </button>
-            {isStaff && staffTab === "instancias" ? (
+            {isStaff && tab === "instancias" ? (
               <button
                 type="button"
                 onClick={() => setShowNuevaEdicion(true)}
@@ -1221,38 +1250,28 @@ export default function ConcertoCompetitionView({ supabase }) {
           </div>
         </div>
 
-        {isStaff && edicion && !loading ? (
+        {edicion && !loading && tabs.length > 1 ? (
           <div
-            className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5"
+            className="inline-flex max-w-full self-start overflow-x-auto rounded-lg border border-slate-200 bg-slate-100 p-0.5"
             role="tablist"
             aria-label="Concerto Competition"
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={staffTab === "instancias"}
-              onClick={() => setStaffTab("instancias")}
-              className={`rounded-md px-3 py-1.5 text-sm font-bold transition-colors ${
-                staffTab === "instancias"
-                  ? "bg-white text-indigo-700 shadow-sm"
-                  : "text-slate-600 hover:text-slate-800"
-              }`}
-            >
-              Instancias
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={staffTab === "resultados"}
-              onClick={() => setStaffTab("resultados")}
-              className={`rounded-md px-3 py-1.5 text-sm font-bold transition-colors ${
-                staffTab === "resultados"
-                  ? "bg-white text-indigo-700 shadow-sm"
-                  : "text-slate-600 hover:text-slate-800"
-              }`}
-            >
-              Resultados
-            </button>
+            {tabs.map((key) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={tab === key}
+                onClick={() => setTabElegida(key)}
+                className={`rounded-md px-3 py-1.5 text-sm font-bold transition-colors ${
+                  tab === key
+                    ? "bg-white text-indigo-700 shadow-sm"
+                    : "text-slate-600 hover:text-slate-800"
+                }`}
+              >
+                {TAB_LABELS[key]}
+              </button>
+            ))}
           </div>
         ) : null}
 
@@ -1275,7 +1294,7 @@ export default function ConcertoCompetitionView({ supabase }) {
           </div>
         ) : (
           <>
-            <div className={isStaff && staffTab !== "instancias" ? "hidden" : "contents"}>
+            <div className={tab !== "instancias" ? "hidden" : "contents"}>
             {isStaff ? (
               <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                 <h2 className="text-sm font-bold text-slate-800">Edición</h2>
@@ -1308,9 +1327,20 @@ export default function ConcertoCompetitionView({ supabase }) {
                           onChange={(event) => setVisibleHasta(event.target.value)}
                         />
                       </label>
+                      <label className="block text-xs font-bold uppercase text-slate-500">
+                        Inscripción hasta
+                        <input
+                          type="datetime-local"
+                          className={`${fieldClass} mt-1`}
+                          value={inscripcionHasta}
+                          onChange={(event) => setInscripcionHasta(event.target.value)}
+                        />
+                      </label>
                     </div>
                     <p className="text-xs text-slate-500">
-                      El menú de los músicos usa esta vigencia. Horario de Argentina (UTC−3).
+                      El menú de los músicos usa esta vigencia, y también se abre mientras dure la
+                      inscripción. Sin fecha de inscripción, los músicos no ven la pestaña
+                      Inscripción. Horario de Argentina (UTC−3).
                     </p>
                     {editionError ? <p className="text-sm text-rose-600">{editionError}</p> : null}
                     <div className="flex flex-wrap gap-2">
@@ -1353,6 +1383,12 @@ export default function ConcertoCompetitionView({ supabase }) {
                         <p className="text-xs font-bold uppercase text-slate-500">Visible hasta</p>
                         <p className="mt-1 text-sm text-slate-800">{fechaTexto(edicion.visible_hasta)}</p>
                       </div>
+                      <div>
+                        <p className="text-xs font-bold uppercase text-slate-500">Inscripción hasta</p>
+                        <p className="mt-1 text-sm text-slate-800">
+                          {edicion.inscripcion_hasta ? fechaTexto(edicion.inscripcion_hasta) : "Sin inscripción"}
+                        </p>
+                      </div>
                     </div>
                     <p className="text-xs text-slate-500">
                       El menú de los músicos usa esta vigencia. Horario de Argentina (UTC−3).
@@ -1363,6 +1399,7 @@ export default function ConcertoCompetitionView({ supabase }) {
                         setNombre(edicion.nombre || "");
                         setVisibleDesde(toDatetimeLocalAR(edicion.visible_desde));
                         setVisibleHasta(toDatetimeLocalAR(edicion.visible_hasta));
+                        setInscripcionHasta(toDatetimeLocalAR(edicion.inscripcion_hasta));
                         setEditionError("");
                         setEditingEdition(true);
                       }}
@@ -1450,8 +1487,31 @@ export default function ConcertoCompetitionView({ supabase }) {
             )}
             </div>
 
+            {conInscripcion ? (
+              <div className={tab === "inscripcion" ? "contents" : "hidden"}>
+                {!isStaff ? (
+                  <p className="text-sm font-semibold text-slate-700">
+                    {edicion.nombre || "Concerto"}
+                  </p>
+                ) : null}
+                <ConcertoInscripcionTab
+                  key={edicion.id}
+                  supabase={supabase}
+                  userId={userId}
+                  isStaff={isStaff}
+                  puedeInscribirse={!isImpersonating}
+                  edicion={edicion}
+                  instancias={instancias}
+                  now={now}
+                  onDirtyChange={reportDirty}
+                  discardNonce={discardNonce}
+                  onChanged={reload}
+                />
+              </div>
+            ) : null}
+
             {isStaff ? (
-              <div className={staffTab === "resultados" ? "contents" : "hidden"}>
+              <div className={tab === "resultados" ? "contents" : "hidden"}>
                 {visibles.length > 0 ? (
                   <Resultados
                     instancias={visibles}

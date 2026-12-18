@@ -14,8 +14,11 @@ export const AR_TZ = "America/Argentina/Buenos_Aires";
 /** Bloque de `programas_repertorios` que esta pantalla reconcilia en la gira. */
 export const CONCERTO_BLOCK_NAME = "Concerto Competition";
 
-const REPERTOIRE_ROW_SELECT =
-  "id, id_obra, orden, id_repertorio, obras(id, titulo, instrumentacion, link_drive, obras_compositores(rol, compositores(apellido, nombre)), obras_particellas(nombre_archivo, nota_organico, instrumentos(instrumento, abreviatura)))";
+/** Columnas de catálogo que pinta la competencia: compositor, título, Drive y orgánico. */
+export const OBRA_CONCERTO_SELECT =
+  "id, titulo, instrumentacion, link_drive, obras_compositores(rol, compositores(apellido, nombre)), obras_particellas(nombre_archivo, nota_organico, instrumentos(instrumento, abreviatura))";
+
+const REPERTOIRE_ROW_SELECT = `id, id_obra, orden, id_repertorio, obras(${OBRA_CONCERTO_SELECT})`;
 
 export function plainWorkTitle(value) {
   return String(value || "")
@@ -416,6 +419,21 @@ async function selectIn(supabase, table, columns, column, ids, orderColumn) {
   return query;
 }
 
+/**
+ * Participantes asignados a esas instancias. Un inscripto sin `id_instancia` no entra
+ * en boleta, promedios, ranking, tabla de la instancia, orden ni bloque de gira.
+ */
+async function selectParticipantesAsignados(supabase, columns, instanciaIds, orderColumn) {
+  if (!instanciaIds?.length) return { data: [], error: null };
+  let query = supabase
+    .from("concerto_participantes")
+    .select(columns)
+    .not("id_instancia", "is", null)
+    .in("id_instancia", instanciaIds);
+  if (orderColumn) query = query.order(orderColumn, { ascending: true });
+  return query;
+}
+
 /** Hasta dos integrantes por participante, en el mismo orden que la tabla (id de integrante). */
 async function integrantesPorParticipante(supabase, participanteIds) {
   const { data: links, error: linkError } = await selectIn(
@@ -564,6 +582,9 @@ export async function musicianCanSeeConcerto(supabase, userId) {
   const id = Number(userId);
   if (!Number.isFinite(id)) return false;
 
+  const inscripcion = await fetchInscripcionEdiciones(supabase, id);
+  if (!inscripcion.error && inscripcion.ids.size > 0) return true;
+
   const { data: ediciones, error: edError } = await supabase
     .from("concerto_ediciones")
     .select("id, visible_desde, visible_hasta");
@@ -610,18 +631,53 @@ export async function musicianCanSeeConcerto(supabase, userId) {
 export async function fetchEdiciones(supabase) {
   return supabase
     .from("concerto_ediciones")
-    .select("id, nombre, visible_desde, visible_hasta")
+    .select("id, nombre, visible_desde, visible_hasta, inscripcion_hasta")
     .order("id", { ascending: false });
+}
+
+/** El minuto de `inscripcion_hasta` cuenta completo, igual que en la base. */
+export function inscripcionAbierta(edicion, now = new Date()) {
+  if (!edicion?.inscripcion_hasta) return false;
+  const hasta = new Date(edicion.inscripcion_hasta).getTime();
+  if (!Number.isFinite(hasta)) return false;
+  const limite = Math.floor(hasta / 60000) * 60000 + 60000;
+  return now.getTime() < limite;
+}
+
+/**
+ * Ediciones donde este integrante ve la pestaña Inscripción: abiertas, o con propuesta suya
+ * mientras la edición es visible.
+ */
+export async function fetchInscripcionEdiciones(supabase, userId) {
+  const id = Number(userId);
+  if (!Number.isFinite(id)) return { ids: new Set(), error: null };
+  const { data, error } = await supabase.rpc("concerto_inscripcion_ediciones", {
+    p_id_integrante: id,
+  });
+  if (error) return { ids: new Set(), error };
+  return {
+    ids: new Set(rowsFromRpc(data).map((row) => String(row.id_edicion))),
+    error: null,
+  };
 }
 
 export async function fetchEditionChoices(supabase, userId, isStaff) {
   const { data, error } = await fetchEdiciones(supabase);
-  if (error) return { ediciones: [], error };
+  if (error) return { ediciones: [], inscripcionIds: new Set(), error };
   const all = data || [];
-  if (isStaff) return { ediciones: all, error: null };
+  if (isStaff) return { ediciones: all, inscripcionIds: new Set(), error: null };
+
+  const insc = await fetchInscripcionEdiciones(supabase, userId);
+  if (insc.error) return { ediciones: [], inscripcionIds: new Set(), error: insc.error };
+  const inscripcionIds = insc.ids;
+  const conInscripcion = () => ({
+    ediciones: all.filter((edicion) => inscripcionIds.has(String(edicion.id))),
+    inscripcionIds,
+    error: null,
+  });
 
   const visible = all.filter((edicion) => editionVisibleNow(edicion));
-  if (!visible.length) return { ediciones: [], error: null };
+  if (!visible.length) return conInscripcion();
 
   const { data: instancias, error: instError } = await supabase
     .from("concerto_instancias")
@@ -630,8 +686,8 @@ export async function fetchEditionChoices(supabase, userId, isStaff) {
       "id_edicion",
       visible.map((edicion) => edicion.id),
     );
-  if (instError) return { ediciones: [], error: instError };
-  if (!instancias?.length) return { ediciones: [], error: null };
+  if (instError) return { ediciones: [], inscripcionIds, error: instError };
+  if (!instancias?.length) return conInscripcion();
 
   const id = Number(userId);
   const extra = await instanciasDeVotanteExtra(
@@ -639,7 +695,7 @@ export async function fetchEditionChoices(supabase, userId, isStaff) {
     id,
     instancias.map((instancia) => instancia.id),
   );
-  if (extra.error) return { ediciones: [], error: extra.error };
+  if (extra.error) return { ediciones: [], inscripcionIds, error: extra.error };
 
   const allowed = new Set(
     instancias
@@ -652,7 +708,7 @@ export async function fetchEditionChoices(supabase, userId, isStaff) {
     .select("id, condicion, es_simulacion")
     .eq("id", id)
     .maybeSingle();
-  if (meError) return { ediciones: [], error: meError };
+  if (meError) return { ediciones: [], inscripcionIds, error: meError };
 
   if (isEstableReal(me)) {
     const giraIds = [
@@ -661,7 +717,7 @@ export async function fetchEditionChoices(supabase, userId, isStaff) {
       ),
     ];
     const { giras: girasOk, error: rosterError } = await girasElectorado(supabase, id, giraIds);
-    if (rosterError) return { ediciones: [], error: rosterError };
+    if (rosterError) return { ediciones: [], inscripcionIds, error: rosterError };
     for (const instancia of instancias) {
       if (instancia.id_gira != null && girasOk.has(String(instancia.id_gira))) {
         allowed.add(String(instancia.id_edicion));
@@ -670,7 +726,12 @@ export async function fetchEditionChoices(supabase, userId, isStaff) {
   }
 
   return {
-    ediciones: visible.filter((edicion) => allowed.has(String(edicion.id))),
+    ediciones: all.filter(
+      (edicion) =>
+        (editionVisibleNow(edicion) && allowed.has(String(edicion.id))) ||
+        inscripcionIds.has(String(edicion.id)),
+    ),
+    inscripcionIds,
     error: null,
   };
 }
@@ -685,11 +746,9 @@ export async function fetchEditionBundle(supabase, edicionId, userId) {
 
   const instancias = sortByOrden(instanciasRaw || []);
   const instanciaIds = instancias.map((instancia) => instancia.id);
-  const { data: participantesRaw, error: partError } = await selectIn(
+  const { data: participantesRaw, error: partError } = await selectParticipantesAsignados(
     supabase,
-    "concerto_participantes",
-    "id, id_instancia, fragmento_solista, fragmento_orquesta, orden, id_repertorio_obra",
-    "id_instancia",
+    "id, id_edicion, id_instancia, fragmento_solista, fragmento_orquesta, orden, id_repertorio_obra, id_obra",
     instanciaIds,
     "orden",
   );
@@ -942,13 +1001,18 @@ export async function createEdicion(supabase, { nombre, visibleDesde, visibleHas
   return { id: data?.id ?? null, error };
 }
 
-export async function updateEdicion(supabase, id, { nombre, visibleDesde, visibleHasta }) {
+export async function updateEdicion(
+  supabase,
+  id,
+  { nombre, visibleDesde, visibleHasta, inscripcionHasta },
+) {
   const { error } = await supabase
     .from("concerto_ediciones")
     .update({
       nombre,
       visible_desde: visibleDesde,
       visible_hasta: visibleHasta,
+      ...(inscripcionHasta !== undefined ? { inscripcion_hasta: inscripcionHasta } : {}),
     })
     .eq("id", id);
   return { error };
@@ -1109,11 +1173,9 @@ export async function fetchConcertoPorRepertorio(supabase, programId) {
   if (instError) return { byRowId: {}, error: instError };
   const instanciaIds = (instancias || []).map((row) => row.id);
   if (!instanciaIds.length) return { byRowId: {}, error: null };
-  const { data: participantes, error: partError } = await selectIn(
+  const { data: participantes, error: partError } = await selectParticipantesAsignados(
     supabase,
-    "concerto_participantes",
     "id, fragmento_solista, fragmento_orquesta, id_repertorio_obra",
-    "id_instancia",
     instanciaIds,
   );
   if (partError) return { byRowId: {}, error: partError };
@@ -1148,6 +1210,11 @@ function rememberRow(participanteId, rowId) {
   if (!key) return;
   if (rowId == null) rowIdByParticipante.delete(key);
   else rowIdByParticipante.set(key, rowId);
+}
+
+/** Al sacar un participante de su instancia, la fila del bloque deja de ser suya. */
+export function forgetParticipanteRow(participanteId) {
+  rememberRow(participanteId, null);
 }
 
 export async function linkParticipanteObra(
@@ -1491,11 +1558,9 @@ export async function reconcileConcertoBlock(supabase, idGira, { reportDrive = f
   if (instError) return { error: instError };
 
   const instanciaIds = (instancias || []).map((instancia) => instancia.id);
-  const { data: participantes, error: partError } = await selectIn(
+  const { data: participantes, error: partError } = await selectParticipantesAsignados(
     supabase,
-    "concerto_participantes",
     "id, id_instancia, fragmento_solista, fragmento_orquesta, orden, id_repertorio_obra",
-    "id_instancia",
     instanciaIds,
   );
   if (partError) return { error: partError };
@@ -1575,6 +1640,7 @@ async function deleteUnlinkedBlockRows(supabase, idGira, blockId, { reportDrive 
   const { data: owners, error: ownerError } = await supabase
     .from("concerto_participantes")
     .select("id_repertorio_obra")
+    .not("id_instancia", "is", null)
     .in(
       "id_repertorio_obra",
       rows.map((row) => row.id),

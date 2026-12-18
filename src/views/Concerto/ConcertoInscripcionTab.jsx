@@ -1,0 +1,865 @@
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import RepertoireWorkPickerModal from "../../components/repertoire/RepertoireWorkPickerModal";
+import {
+  IconCheck,
+  IconEdit,
+  IconExternalLink,
+  IconInfo,
+  IconLoader,
+  IconPlus,
+  IconTrash,
+  IconX,
+} from "../../components/ui/Icons";
+import { useConfirmDialog } from "../../hooks/useConfirmDialog";
+import {
+  forgetParticipanteRow,
+  formatDateTimeAR,
+  formatObraCompositores,
+  formatParticipanteInstrumentos,
+  formatParticipanteNombres,
+  inscripcionAbierta,
+  linkParticipanteObra,
+  queueConcertoMutation,
+} from "../../utils/concertoCompeticion";
+import {
+  PROPUESTA_VACIA,
+  altaInscripcion,
+  asignarInstanciaParticipante,
+  duracionTexto,
+  editarInscripcion,
+  eliminarInscripcion,
+  enviarMailInscripcion,
+  fechaCierreTexto,
+  fetchInscripcionesListado,
+  fetchMiInscripcion,
+  fetchObraCatalogo,
+  propuestaDesdeParticipante,
+  propuestaIgual,
+  validarPropuesta,
+  vincularObraParticipante,
+} from "../../utils/concertoInscripcion";
+import { DriveLink, ObraBloque, organicoDe } from "./ConcertoParticipantesTable";
+
+const fieldClass =
+  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500";
+
+function errorText(error) {
+  if (!error) return "";
+  return typeof error === "string" ? error : error.message || "Ocurrió un error.";
+}
+
+function EnlaceExterno({ href, children }) {
+  if (!href) return <span className="text-slate-400">—</span>;
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className="inline-flex max-w-full items-center gap-1 text-indigo-700 hover:underline"
+    >
+      <span className="truncate">{children}</span>
+      <IconExternalLink size={12} className="shrink-0" />
+    </a>
+  );
+}
+
+async function avisarMail(supabase, tipo, participante) {
+  const { error } = await enviarMailInscripcion(supabase, tipo, participante);
+  if (error) {
+    toast.warning(
+      tipo === "alta"
+        ? `La inscripción quedó guardada, pero no se pudo enviar el mail de aviso: ${error}`
+        : `La baja quedó registrada, pero no se pudo enviar el mail de aviso: ${error}`,
+    );
+  }
+}
+
+function PropuestaCampos({ form, setForm, disabled }) {
+  const set = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }));
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <label className="block text-xs font-bold uppercase text-slate-500">
+        Compositor
+        <input
+          className={`${fieldClass} mt-1 normal-case`}
+          value={form.compositor}
+          onChange={set("compositor")}
+          disabled={disabled}
+          maxLength={200}
+        />
+      </label>
+      <label className="block text-xs font-bold uppercase text-slate-500">
+        Obra
+        <input
+          className={`${fieldClass} mt-1 normal-case`}
+          value={form.obra}
+          onChange={set("obra")}
+          disabled={disabled}
+          maxLength={300}
+        />
+      </label>
+      <label className="block text-xs font-bold uppercase text-slate-500">
+        Duración
+        <input
+          className={`${fieldClass} mt-1 normal-case`}
+          value={form.duracion}
+          onChange={set("duracion")}
+          disabled={disabled}
+          placeholder="25 o 25:30"
+          inputMode="numeric"
+        />
+        <span className="mt-1 block text-[11px] font-normal normal-case text-slate-500">
+          Un número solo son minutos.
+        </span>
+      </label>
+      <label className="block text-xs font-bold uppercase text-slate-500">
+        Enlace de audio
+        <input
+          type="url"
+          className={`${fieldClass} mt-1 normal-case`}
+          value={form.enlaceAudio}
+          onChange={set("enlaceAudio")}
+          disabled={disabled}
+          placeholder="https://…"
+        />
+      </label>
+      <label className="block text-xs font-bold uppercase text-slate-500 sm:col-span-2">
+        Enlace de Drive o IMSLP (partitura)
+        <input
+          type="url"
+          className={`${fieldClass} mt-1 normal-case`}
+          value={form.enlacePartitura}
+          onChange={set("enlacePartitura")}
+          disabled={disabled}
+          placeholder="https://…"
+        />
+      </label>
+    </div>
+  );
+}
+
+function PropuestaDetalle({ participante }) {
+  return (
+    <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
+      <div>
+        <dt className="text-xs font-bold uppercase text-slate-500">Compositor</dt>
+        <dd className="text-slate-800">{participante.propuesta_compositor || "—"}</dd>
+      </div>
+      <div>
+        <dt className="text-xs font-bold uppercase text-slate-500">Obra</dt>
+        <dd className="text-slate-800">{participante.propuesta_obra || "—"}</dd>
+      </div>
+      <div>
+        <dt className="text-xs font-bold uppercase text-slate-500">Duración</dt>
+        <dd className="text-slate-800">{duracionTexto(participante.propuesta_duracion)}</dd>
+      </div>
+      <div className="min-w-0">
+        <dt className="text-xs font-bold uppercase text-slate-500">Audio</dt>
+        <dd className="min-w-0">
+          <EnlaceExterno href={participante.propuesta_enlace_audio}>
+            {participante.propuesta_enlace_audio}
+          </EnlaceExterno>
+        </dd>
+      </div>
+      <div className="min-w-0 sm:col-span-2">
+        <dt className="text-xs font-bold uppercase text-slate-500">Drive / IMSLP</dt>
+        <dd className="min-w-0">
+          <EnlaceExterno href={participante.propuesta_enlace_partitura}>
+            {participante.propuesta_enlace_partitura}
+          </EnlaceExterno>
+        </dd>
+      </div>
+    </dl>
+  );
+}
+
+function MiPropuesta({
+  supabase,
+  userId,
+  edicion,
+  now,
+  version,
+  onDirtyChange,
+  discardNonce,
+  onChanged,
+}) {
+  const { confirm, dialog } = useConfirmDialog();
+  const [loading, setLoading] = useState(true);
+  const [participante, setParticipante] = useState(null);
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState({ ...PROPUESTA_VACIA });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const seenDiscard = useRef(discardNonce);
+  const dirtyRef = useRef(false);
+
+  const abierta = inscripcionAbierta(edicion, now);
+  const asignada = participante?.id_instancia != null;
+  const puedeEditar = abierta && !asignada;
+  const formVisible = !participante ? abierta : editing && puedeEditar;
+  const base = participante ? propuestaDesdeParticipante(participante) : PROPUESTA_VACIA;
+  const dirty = formVisible && !propuestaIgual(form, base);
+
+  const cargar = useCallback(async () => {
+    if (userId == null || !edicion?.id) return;
+    setLoading(true);
+    const result = await fetchMiInscripcion(supabase, userId, edicion.id);
+    setLoading(false);
+    if (result.error) {
+      setError(result.error);
+      return;
+    }
+    setParticipante(result.participante);
+    setEditing(false);
+    setForm(propuestaDesdeParticipante(result.participante));
+    setError("");
+  }, [supabase, userId, edicion?.id]);
+
+  useEffect(() => {
+    if (dirtyRef.current) return;
+    cargar();
+  }, [cargar, version]);
+
+  useEffect(() => {
+    dirtyRef.current = dirty;
+    onDirtyChange?.("inscripcion", dirty);
+  }, [dirty, onDirtyChange]);
+
+  useEffect(() => () => onDirtyChange?.("inscripcion", false), [onDirtyChange]);
+
+  useEffect(() => {
+    if (seenDiscard.current === discardNonce) return;
+    seenDiscard.current = discardNonce;
+    setEditing(false);
+    setForm(propuestaDesdeParticipante(participante));
+    setError("");
+  }, [discardNonce, participante]);
+
+  const guardar = async (event) => {
+    event.preventDefault();
+    const check = validarPropuesta(form);
+    if (check.error) {
+      setError(check.error);
+      return;
+    }
+    const esAlta = !participante;
+    const ok = await confirm({
+      title: esAlta ? "Confirmar inscripción" : "Guardar cambios",
+      message: esAlta
+        ? `Vas a inscribirte en ${edicion.nombre} con «${check.valores.obra}» de ${check.valores.compositor}.`
+        : "Se van a reemplazar los datos de tu propuesta.",
+      confirmText: esAlta ? "Inscribirme" : "Guardar cambios",
+      cancelText: "Volver",
+    });
+    if (!ok) return;
+    setSaving(true);
+    setError("");
+    const result = esAlta
+      ? await altaInscripcion(supabase, userId, edicion.id, check.valores)
+      : await editarInscripcion(supabase, userId, participante.id, check.valores);
+    setSaving(false);
+    if (result.error) {
+      setError(result.error);
+      return;
+    }
+    setParticipante(result.participante);
+    setForm(propuestaDesdeParticipante(result.participante));
+    setEditing(false);
+    toast.success(esAlta ? "Inscripción registrada" : "Propuesta actualizada");
+    onChanged?.();
+    if (esAlta) await avisarMail(supabase, "alta", result.participante);
+  };
+
+  const eliminar = async () => {
+    const ok = await confirm({
+      title: "Eliminar propuesta",
+      message: abierta
+        ? `Se va a borrar tu inscripción. Podés volver a inscribirte hasta el ${fechaCierreTexto(edicion.inscripcion_hasta)}.`
+        : "Se va a borrar tu inscripción.",
+      confirmText: "Eliminar",
+      cancelText: "Volver",
+      destructive: true,
+    });
+    if (!ok) return;
+    setSaving(true);
+    setError("");
+    const snapshot = participante;
+    const result = await eliminarInscripcion(supabase, userId, participante.id);
+    setSaving(false);
+    if (result.error) {
+      setError(result.error);
+      return;
+    }
+    setParticipante(null);
+    setForm({ ...PROPUESTA_VACIA });
+    setEditing(false);
+    toast.success("Inscripción eliminada");
+    onChanged?.();
+    await avisarMail(supabase, "baja", result.participante || snapshot);
+  };
+
+  const cancelar = async () => {
+    if (dirty) {
+      const ok = await confirm({
+        title: "Cambios sin guardar",
+        message: "Hay cambios sin guardar.",
+        confirmText: "Descartar",
+        cancelText: "Seguir editando",
+        destructive: true,
+      });
+      if (!ok) return;
+    }
+    setForm(propuestaDesdeParticipante(participante));
+    setEditing(false);
+    setError("");
+  };
+
+  if (loading) {
+    return (
+      <section className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-500 shadow-sm">
+        <IconLoader size={16} />
+        Cargando tu inscripción…
+      </section>
+    );
+  }
+
+  if (!participante && !abierta) {
+    return (
+      <section className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-500 shadow-sm">
+        {edicion.inscripcion_hasta
+          ? `La inscripción cerró el ${fechaCierreTexto(edicion.inscripcion_hasta)}.`
+          : "Esta edición no tiene inscripción abierta."}
+      </section>
+    );
+  }
+
+  return (
+    <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      {dialog}
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="text-sm font-bold text-slate-800">
+            {participante ? "Tu propuesta" : "Inscribirme"}
+          </h2>
+          {puedeEditar ? (
+            <p className="text-xs text-slate-500">
+              {participante ? "Podés editar" : "Podés inscribirte"} hasta el{" "}
+              {fechaCierreTexto(edicion.inscripcion_hasta)} (hora de Argentina).
+            </p>
+          ) : null}
+        </div>
+        {participante && !formVisible && puedeEditar ? (
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => {
+                setForm(propuestaDesdeParticipante(participante));
+                setError("");
+                setEditing(true);
+              }}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              <IconEdit size={14} />
+              Editar
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={eliminar}
+              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+            >
+              <IconTrash size={14} />
+              {saving ? "Eliminando…" : "Eliminar"}
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      {participante && asignada ? (
+        <p className="flex items-start gap-2 rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-2 text-sm text-indigo-800">
+          <IconInfo size={16} className="mt-0.5 shrink-0" />
+          Tu propuesta ya está asignada a {participante.instancia_titulo || "una instancia"}; ya no se
+          puede modificar.
+        </p>
+      ) : participante && !abierta ? (
+        <p className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
+          <IconInfo size={16} className="mt-0.5 shrink-0" />
+          La inscripción cerró el {fechaCierreTexto(edicion.inscripcion_hasta)}; tu propuesta queda
+          como está.
+        </p>
+      ) : null}
+
+      {formVisible ? (
+        <form onSubmit={guardar} noValidate className="space-y-3">
+          <PropuestaCampos form={form} setForm={setForm} disabled={saving} />
+          {error ? <p className="text-sm text-rose-600">{error}</p> : null}
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="submit"
+              disabled={saving || (participante && !dirty)}
+              className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-50"
+            >
+              {participante ? <IconCheck size={16} /> : <IconPlus size={16} />}
+              {saving ? "Guardando…" : participante ? "Guardar cambios" : "Inscribirme"}
+            </button>
+            {participante ? (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={cancelar}
+                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+            ) : null}
+          </div>
+        </form>
+      ) : (
+        <>
+          <PropuestaDetalle participante={participante} />
+          {participante?.inscripto_en ? (
+            <p className="text-xs text-slate-500">
+              Inscripción: {formatDateTimeAR(participante.inscripto_en)}
+            </p>
+          ) : null}
+          {error ? <p className="text-sm text-rose-600">{error}</p> : null}
+        </>
+      )}
+    </section>
+  );
+}
+
+function ObraCelda({ row, onPick, onUnlink, busy }) {
+  const obra = row.obra_catalogo;
+  if (row.id_instancia != null) {
+    if (!obra) return <span className="text-xs text-slate-400">Sin obra (se vincula en la instancia)</span>;
+    return (
+      <div className="min-w-0 space-y-1">
+        <ObraBloqueLectura obra={obra} />
+        <p className="text-[11px] text-slate-400">Se gestiona en la instancia.</p>
+      </div>
+    );
+  }
+  return (
+    <div className={`min-w-0 space-y-1 ${busy ? "pointer-events-none opacity-50" : ""}`}>
+      <ObraBloque
+        obra={obra}
+        compositor={obra ? formatObraCompositores(obra) : ""}
+        sinGira={false}
+        onPick={onPick}
+        onUnlink={onUnlink}
+      />
+      {obra ? <ObraExtras obra={obra} /> : null}
+    </div>
+  );
+}
+
+function ObraBloqueLectura({ obra }) {
+  return (
+    <div>
+      <div className="[&_button]:hidden">
+        <ObraBloque obra={obra} compositor={formatObraCompositores(obra)} sinGira={false} />
+      </div>
+      <ObraExtras obra={obra} />
+    </div>
+  );
+}
+
+function ObraExtras({ obra }) {
+  const organico = organicoDe(obra);
+  if (!organico && !obra.link_drive) return null;
+  return (
+    <div className="flex min-w-0 items-center gap-2 text-[11px] text-slate-500">
+      <DriveLink href={obra.link_drive} />
+      {organico ? <span className="truncate font-mono">{organico}</span> : null}
+    </div>
+  );
+}
+
+function InstanciaCelda({ row, instancias, busy, onAsignar, onQuitar }) {
+  const [destino, setDestino] = useState("");
+  if (row.id_instancia != null) {
+    return (
+      <div className="flex min-w-0 flex-wrap items-center gap-1">
+        <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">
+          {row.instancia_titulo || `Instancia ${row.id_instancia}`}
+        </span>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => onQuitar(row)}
+          title="Quitar de la instancia"
+          className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-rose-600 disabled:opacity-50"
+        >
+          <IconX size={14} />
+        </button>
+      </div>
+    );
+  }
+  if (!instancias.length) {
+    return <span className="text-xs text-slate-400">Sin instancias en esta edición</span>;
+  }
+  return (
+    <div className="flex min-w-0 items-center gap-1">
+      <select
+        className={`${fieldClass} min-w-0 py-1 text-xs`}
+        value={destino}
+        disabled={busy}
+        onChange={(event) => setDestino(event.target.value)}
+        aria-label="Instancia"
+      >
+        <option value="">Asignar a instancia…</option>
+        {instancias.map((instancia) => (
+          <option key={instancia.id} value={instancia.id}>
+            {instancia.titulo || `Instancia ${instancia.id}`}
+          </option>
+        ))}
+      </select>
+      <button
+        type="button"
+        disabled={busy || !destino}
+        onClick={() => onAsignar(row, instancias.find((item) => String(item.id) === destino))}
+        className="shrink-0 rounded-lg bg-indigo-600 px-2 py-1 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-40"
+      >
+        {busy ? "…" : "Asignar"}
+      </button>
+    </div>
+  );
+}
+
+function Listado({ supabase, viewerId, edicion, instancias, refreshKey, onChanged }) {
+  const { confirm, dialog } = useConfirmDialog();
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [busyId, setBusyId] = useState(null);
+  const [picking, setPicking] = useState(null);
+
+  const cargar = useCallback(async () => {
+    if (viewerId == null || !edicion?.id) return;
+    const result = await fetchInscripcionesListado(supabase, viewerId, edicion.id);
+    setLoading(false);
+    if (result.error) {
+      setError(result.error);
+      return;
+    }
+    setError("");
+    setRows(result.rows);
+  }, [supabase, viewerId, edicion?.id]);
+
+  useEffect(() => {
+    setLoading(true);
+    cargar();
+  }, [cargar, refreshKey]);
+
+  const reemplazar = (participante, obra) => {
+    setRows((current) =>
+      current.map((row) =>
+        String(row.id) === String(participante.id) ? { ...participante, obra_catalogo: obra } : row,
+      ),
+    );
+  };
+
+  const vincular = async (row, workId) => {
+    setPicking(null);
+    setBusyId(row.id);
+    const result = await vincularObraParticipante(supabase, viewerId, row.id, workId);
+    if (result.error) {
+      setBusyId(null);
+      toast.error(result.error);
+      return;
+    }
+    const obra = await fetchObraCatalogo(supabase, workId);
+    setBusyId(null);
+    reemplazar(result.participante, obra);
+  };
+
+  const desvincular = async (row) => {
+    const ok = await confirm({
+      title: "Desvincular obra",
+      message: "La propuesta queda sin obra de repertorio.",
+      confirmText: "Desvincular",
+      cancelText: "Volver",
+      destructive: true,
+    });
+    if (!ok) return;
+    setBusyId(row.id);
+    const result = await vincularObraParticipante(supabase, viewerId, row.id, null);
+    setBusyId(null);
+    if (result.error) {
+      toast.error(result.error);
+      return;
+    }
+    reemplazar(result.participante, null);
+  };
+
+  const asignar = async (row, instancia) => {
+    if (!instancia) return;
+    const ok = await confirm({
+      title: "Asignar a instancia",
+      message: `${formatParticipanteNombres(row.integrantes) || "Esta propuesta"} pasa a «${
+        instancia.titulo || "la instancia"
+      }» y entra en la boleta y el repertorio de esa gira.`,
+      confirmText: "Asignar",
+      cancelText: "Volver",
+    });
+    if (!ok) return;
+    setBusyId(row.id);
+    const result = await asignarInstanciaParticipante(supabase, viewerId, row.id, instancia.id);
+    setBusyId(null);
+    if (result.error) {
+      toast.error(result.error);
+      return;
+    }
+    const participante = result.participante;
+    forgetParticipanteRow(row.id);
+    if (instancia.id_gira != null && participante?.id_obra_efectiva != null) {
+      queueConcertoMutation(supabase, [instancia.id_gira], () =>
+        linkParticipanteObra(supabase, {
+          participante: { ...participante, repertorio_obra: null },
+          idGira: instancia.id_gira,
+          idObra: participante.id_obra_efectiva,
+          reportDrive: true,
+        }),
+      );
+    }
+    toast.success(`Asignada a ${instancia.titulo || "la instancia"}`);
+    onChanged?.();
+    cargar();
+  };
+
+  const quitar = async (row) => {
+    const ok = await confirm({
+      title: "Quitar de la instancia",
+      message:
+        "La propuesta vuelve al listado de inscripción y sale de la boleta y del repertorio de la gira. La obra queda vinculada a la inscripción.",
+      confirmText: "Quitar",
+      cancelText: "Volver",
+      destructive: true,
+    });
+    if (!ok) return;
+    setBusyId(row.id);
+    const result = await asignarInstanciaParticipante(supabase, viewerId, row.id, null);
+    setBusyId(null);
+    if (result.error) {
+      toast.error(result.error);
+      return;
+    }
+    const idGira = result.data?.id_gira_anterior;
+    forgetParticipanteRow(row.id);
+    if (idGira != null) {
+      queueConcertoMutation(supabase, [idGira], async () => ({ error: null }));
+    }
+    toast.success("Quitada de la instancia");
+    onChanged?.();
+    cargar();
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center gap-2 py-8 text-sm text-slate-500">
+        <IconLoader size={16} />
+        Cargando inscripciones…
+      </div>
+    );
+  }
+
+  const celdas = (row) => ({
+    nombre: formatParticipanteNombres(row.integrantes) || "Sin nombre",
+    instrumento: formatParticipanteInstrumentos(row.integrantes),
+    obra: (
+      <ObraCelda
+        row={row}
+        busy={String(busyId) === String(row.id)}
+        onPick={() => setPicking(row)}
+        onUnlink={() => desvincular(row)}
+      />
+    ),
+    instancia: (
+      <InstanciaCelda
+        row={row}
+        instancias={instancias}
+        busy={String(busyId) === String(row.id)}
+        onAsignar={asignar}
+        onQuitar={quitar}
+      />
+    ),
+  });
+
+  return (
+    <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      {dialog}
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-sm font-bold text-slate-800">Inscriptos</h2>
+        <span className="text-xs text-slate-500">
+          {rows.length} {rows.length === 1 ? "propuesta" : "propuestas"}
+        </span>
+      </div>
+      {error ? <p className="text-sm text-rose-600">{error}</p> : null}
+      {!error && rows.length === 0 ? (
+        <p className="text-sm text-slate-500">Todavía no hay inscripciones.</p>
+      ) : null}
+
+      {rows.length > 0 ? (
+        <>
+          <div className="space-y-3 md:hidden">
+            {rows.map((row) => {
+              const c = celdas(row);
+              return (
+                <article key={row.id} className="space-y-2 rounded-lg border border-slate-200 p-3">
+                  <div>
+                    <p className="font-semibold text-slate-800">{c.nombre}</p>
+                    {c.instrumento ? <p className="text-xs text-slate-500">{c.instrumento}</p> : null}
+                  </div>
+                  <PropuestaResumen row={row} />
+                  <div>
+                    <p className="text-[11px] font-bold uppercase text-slate-500">Obra de repertorio</p>
+                    {c.obra}
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-bold uppercase text-slate-500">Instancia</p>
+                    {c.instancia}
+                  </div>
+                  <p className="text-[11px] text-slate-400">{formatDateTimeAR(row.inscripto_en)}</p>
+                </article>
+              );
+            })}
+          </div>
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full table-fixed text-left text-sm">
+              <thead className="text-[11px] uppercase text-slate-500">
+                <tr className="border-b border-slate-200">
+                  <th className="w-[16%] py-2 pr-3 font-bold">Integrante</th>
+                  <th className="w-[28%] py-2 pr-3 font-bold">Propuesta</th>
+                  <th className="w-[24%] py-2 pr-3 font-bold">Obra de repertorio</th>
+                  <th className="w-[20%] py-2 pr-3 font-bold">Instancia</th>
+                  <th className="w-[12%] py-2 font-bold">Fecha</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => {
+                  const c = celdas(row);
+                  return (
+                    <tr key={row.id} className="border-b border-slate-100 align-top">
+                      <td className="py-2 pr-3">
+                        <p className="font-semibold text-slate-800">{c.nombre}</p>
+                        {c.instrumento ? (
+                          <p className="text-xs text-slate-500">{c.instrumento}</p>
+                        ) : null}
+                      </td>
+                      <td className="py-2 pr-3">
+                        <PropuestaResumen row={row} />
+                      </td>
+                      <td className="py-2 pr-3">{c.obra}</td>
+                      <td className="py-2 pr-3">{c.instancia}</td>
+                      <td className="py-2 text-xs text-slate-500">
+                        {formatDateTimeAR(row.inscripto_en) || "—"}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      ) : null}
+
+      {picking ? (
+        <RepertoireWorkPickerModal
+          supabase={supabase}
+          programId={null}
+          applyGiraInstrumentationDefaults={false}
+          mode="select"
+          title="Obra de repertorio"
+          showCreateRequest={false}
+          onClose={() => setPicking(null)}
+          onSelectWork={(workId) => vincular(picking, workId)}
+        />
+      ) : null}
+    </section>
+  );
+}
+
+function PropuestaResumen({ row }) {
+  if (!row.propuesta_obra && !row.propuesta_compositor) {
+    return <span className="text-xs text-slate-400">Sin propuesta cargada</span>;
+  }
+  return (
+    <div className="min-w-0 space-y-0.5">
+      <p className="text-[11px] font-semibold text-slate-600">{row.propuesta_compositor}</p>
+      <p className="text-slate-800">{row.propuesta_obra}</p>
+      <p className="text-xs text-slate-500">{duracionTexto(row.propuesta_duracion)}</p>
+      <div className="flex min-w-0 flex-col gap-0.5 text-xs">
+        <EnlaceExterno href={row.propuesta_enlace_audio}>Audio</EnlaceExterno>
+        <EnlaceExterno href={row.propuesta_enlace_partitura}>Drive / IMSLP</EnlaceExterno>
+      </div>
+    </div>
+  );
+}
+
+export default function ConcertoInscripcionTab({
+  supabase,
+  userId,
+  isStaff,
+  puedeInscribirse,
+  edicion,
+  instancias,
+  now,
+  onDirtyChange,
+  discardNonce,
+  onChanged,
+}) {
+  const [refreshKey, setRefreshKey] = useState(0);
+  const firmaInstancias = (instancias || [])
+    .map(
+      (instancia) =>
+        `${instancia.id}:${(instancia.participantes || []).map((item) => item.id).join(".")}`,
+    )
+    .join("|");
+  const cambios = () => {
+    setRefreshKey((value) => value + 1);
+    onChanged?.();
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      {isStaff && !edicion.inscripcion_hasta ? (
+        <p className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          <IconInfo size={16} className="mt-0.5 shrink-0" />
+          Esta edición no tiene fecha de inscripción, así que los músicos no ven esta pestaña. Cargala
+          con Editar en la pestaña Instancias.
+        </p>
+      ) : null}
+      {isStaff && edicion.inscripcion_hasta && !(puedeInscribirse && inscripcionAbierta(edicion, now)) ? (
+        <p className="text-xs text-slate-500">
+          Inscripción {inscripcionAbierta(edicion, now) ? "abierta" : "cerrada"} hasta el{" "}
+          {fechaCierreTexto(edicion.inscripcion_hasta)} (hora de Argentina).
+        </p>
+      ) : null}
+      {puedeInscribirse && edicion.inscripcion_hasta ? (
+        <MiPropuesta
+          supabase={supabase}
+          userId={userId}
+          edicion={edicion}
+          now={now}
+          version={firmaInstancias}
+          onDirtyChange={onDirtyChange}
+          discardNonce={discardNonce}
+          onChanged={cambios}
+        />
+      ) : null}
+      {isStaff ? (
+        <Listado
+          supabase={supabase}
+          viewerId={userId}
+          edicion={edicion}
+          instancias={instancias}
+          refreshKey={`${refreshKey}-${firmaInstancias}`}
+          onChanged={onChanged}
+        />
+      ) : null}
+    </div>
+  );
+}

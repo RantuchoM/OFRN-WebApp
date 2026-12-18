@@ -32,14 +32,14 @@ function nombresDe(participante) {
   return formatParticipanteNombres(participante.integrantes) || "Sin nombre";
 }
 
-function organicoDe(obra) {
+export function organicoDe(obra) {
   if (!obra) return "";
   const stored = String(obra.instrumentacion || "").trim();
   if (stored) return stored;
   return calculateInstrumentation(obra.obras_particellas || []) || "";
 }
 
-function ObraBloque({ obra, compositor, sinGira, onUnlink, onPick }) {
+export function ObraBloque({ obra, compositor, sinGira, onUnlink, onPick }) {
   if (!obra) {
     return (
       <button
@@ -164,7 +164,7 @@ function ParticipanteAcciones({
   );
 }
 
-function DriveLink({ href }) {
+export function DriveLink({ href }) {
   if (!href) return null;
   return (
     <a
