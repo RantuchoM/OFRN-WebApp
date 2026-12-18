@@ -99,6 +99,7 @@ import {
 } from "../../services/giraGruposService";
 import { setEventoFimbaPropuestas } from "../../services/fimbaService";
 import MultiSelectDropdown from "../../components/ui/MultiSelectDropdown";
+import LocationSelectWithCreate from "../../components/forms/LocationSelectWithCreate";
 import MealOrchestraOnlyFilterChip from "../../components/logistics/MealOrchestraOnlyFilterChip";
 import FimbaEventArtistasTagsCell from "../Fimba/FimbaEventArtistasTagsCell";
 import FimbaMealCoveragePanel from "../Fimba/FimbaMealCoveragePanel";
@@ -412,6 +413,8 @@ function CreateAllMealsPreviewModal({
   draft,
   locaciones = [],
   catalogs,
+  supabase,
+  onRefreshLocaciones,
   creating = false,
   onChange,
   onCancel,
@@ -450,11 +453,12 @@ function CreateAllMealsPreviewModal({
   };
 
   const setDefaultLocacion = (svc, v) => {
+    const next = v == null ? "" : v;
     onChange({
       ...draft,
-      locaciones: { ...draft.locaciones, [svc]: v },
+      locaciones: { ...draft.locaciones, [svc]: next },
       items: items.map((it) =>
-        it.servicio === svc ? { ...it, id_locacion: v } : it,
+        it.servicio === svc ? { ...it, id_locacion: next } : it,
       ),
     });
   };
@@ -468,7 +472,7 @@ function CreateAllMealsPreviewModal({
   };
 
   const rowGridClass =
-    "grid grid-cols-[1.75rem_7.5rem_5.5rem_minmax(7rem,1fr)_minmax(7rem,11rem)] gap-x-2 items-center";
+    "grid grid-cols-[1.75rem_6.5rem_4.75rem_minmax(14rem,1.6fr)_minmax(8rem,11rem)] gap-x-2 items-center";
 
   return createPortal(
     <div
@@ -477,7 +481,7 @@ function CreateAllMealsPreviewModal({
       role="presentation"
     >
       <div
-        className="w-full max-w-4xl bg-white rounded-xl shadow-2xl border border-slate-200 animate-in zoom-in-95 fade-in duration-150 max-h-[90vh] flex flex-col"
+        className="w-full max-w-5xl bg-white rounded-xl shadow-2xl border border-slate-200 animate-in zoom-in-95 fade-in duration-150 max-h-[90vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-labelledby="create-all-meals-title"
@@ -551,20 +555,23 @@ function CreateAllMealsPreviewModal({
                         onChange={(v) => setDefaultHora(svc, v)}
                       />
                     </div>
-                    <select
-                      value={draft.locaciones?.[svc] ?? ""}
-                      disabled={creating}
-                      onChange={(e) => setDefaultLocacion(svc, e.target.value)}
-                      className="w-full min-w-0 text-xs border border-slate-300 rounded px-2 py-1 bg-white outline-none focus:ring-2 focus:ring-indigo-200 focus:border-indigo-400 disabled:opacity-50"
+                    <div
+                      className={
+                        creating
+                          ? "pointer-events-none opacity-60 min-w-0"
+                          : "min-w-0"
+                      }
                       title={`Locación default para ${svc}`}
                     >
-                      <option value="">Sin locación</option>
-                      {(locaciones || []).map((loc) => (
-                        <option key={loc.id} value={String(loc.id)}>
-                          {loc.label}
-                        </option>
-                      ))}
-                    </select>
+                      <LocationSelectWithCreate
+                        supabase={supabase}
+                        options={locaciones}
+                        value={draft.locaciones?.[svc] ?? ""}
+                        onChange={(v) => setDefaultLocacion(svc, v)}
+                        onRefresh={onRefreshLocaciones}
+                        placeholder="Sin locación"
+                      />
+                    </div>
                   </div>
                 ))}
               </div>
@@ -664,24 +671,27 @@ function CreateAllMealsPreviewModal({
                             onChange={(v) => patchItem(it.key, { hora: v })}
                           />
                         </div>
-                        <select
-                          value={it.id_locacion ?? ""}
-                          disabled={creating || !it.selected}
-                          onChange={(e) =>
-                            patchItem(it.key, {
-                              id_locacion: e.target.value,
-                            })
+                        <div
+                          className={
+                            creating || !it.selected
+                              ? "pointer-events-none opacity-60 min-w-0"
+                              : "min-w-0"
                           }
-                          className="w-full min-w-0 text-xs border border-slate-300/80 rounded px-2 py-1 bg-white/90 outline-none focus:ring-2 focus:ring-indigo-200 focus:border-indigo-400 disabled:opacity-50"
                           title={`Locación de ${it.servicio}`}
                         >
-                          <option value="">Sin locación</option>
-                          {(locaciones || []).map((loc) => (
-                            <option key={loc.id} value={String(loc.id)}>
-                              {loc.label}
-                            </option>
-                          ))}
-                        </select>
+                          <LocationSelectWithCreate
+                            supabase={supabase}
+                            options={locaciones}
+                            value={it.id_locacion ?? ""}
+                            onChange={(v) =>
+                              patchItem(it.key, {
+                                id_locacion: v == null ? "" : v,
+                              })
+                            }
+                            onRefresh={onRefreshLocaciones}
+                            placeholder="Sin locación"
+                          />
+                        </div>
                         <div
                           className={
                             creating || !it.selected
@@ -2164,6 +2174,21 @@ export default function MealsManager({
       familias: fams,
     }));
   }, [roster]);
+
+  const refreshLocaciones = useCallback(async () => {
+    const { data: locs, error } = await supabase
+      .from("locaciones")
+      .select("id, nombre, localidades(localidad)")
+      .order("nombre");
+    if (error) throw error;
+    setCatalogs((prev) => ({
+      ...prev,
+      locaciones: (locs || []).map((l) => ({
+        id: l.id,
+        label: `${l.nombre} (${l.localidades?.localidad || ""})`,
+      })),
+    }));
+  }, [supabase]);
 
   const fetchAllData = async () => {
     setLoading(true);
@@ -4845,6 +4870,9 @@ export default function MealsManager({
           draft={createAllMealDraft}
           rows={createAllTempMealRows}
           locaciones={catalogs.locaciones}
+          catalogs={catalogs}
+          supabase={supabase}
+          onRefreshLocaciones={refreshLocaciones}
           creating={creatingAllTempMeals}
           onChange={setCreateAllMealDraft}
           onCancel={() => {
