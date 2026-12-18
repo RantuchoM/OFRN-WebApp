@@ -24,6 +24,14 @@ export function plainWorkTitle(value) {
     .trim();
 }
 
+/** Título completo en una línea, sin HTML ni entidades. */
+export function tituloPlanoObra(value) {
+  const raw = String(value || "")
+    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/<\/(?:p|div)>/gi, " ");
+  return plainWorkTitle(decodeTitleEntities(raw));
+}
+
 function decodeTitleEntities(value) {
   return String(value || "")
     .replace(/&nbsp;/gi, " ")

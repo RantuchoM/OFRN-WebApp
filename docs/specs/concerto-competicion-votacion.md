@@ -7,6 +7,7 @@
 - [x] Cierre de la ventana por el editor, sin exigir participación
 - [x] Gestión de edición, instancias y participantes
 - [x] Resultados en vivo (promedio y cantidad de boletas, sin votos individuales)
+- [x] Descarga PDF del ranking de la edición (pestaña Resultados)
 - [x] Participantes en columnas, con obra de catálogo vinculada al bloque «Concerto Competition» de la gira
 - [x] Audición con orquesta y audición sin orquesta en el participante. La nota de repertorio ya no se proyecta desde la competencia.
 - [x] Votantes invitados por instancia: no estables, agregados a mano por admin o editor, votan solo esa fase.
@@ -129,6 +130,7 @@ Aunque también sea músico, ve el panel de gestión.
 - Mover a otra instancia de la misma edición (`id_instancia` y `orden` al final de la destino) es un menú, no un select a lo ancho. Quitar y mover sacan la fila del bloque de la gira de origen y, si el destino tiene gira y obra vinculada, la agregan al bloque de destino.
 - Participante sin integrante vinculado: aviso para asignarlo.
 - Resultados (pestaña aparte): un ranking de la edición anual elegida, no de todas las ediciones y no agrupado por instancia. Una tabla con Nombre, instrumento, obra y puntaje, de mayor promedio a menor; sin puntaje al final y empate por nombre. El instrumento sale de cada integrante; la obra usa el mismo render que la columna de participantes. El puntaje es `concerto_promedios` con el formato ya visible. Sin votos, «—» y el texto «Todavía no hay puntajes.». No se listan votos individuales. El músico que solo vota no ve esta pestaña. Las instancias siguen para participantes, ventanas y boleta.
+- **Descargar PDF** (solo en esa pestaña, admin o editor): A4 con el mismo orden y las mismas columnas (nombre, instrumento, obra en texto plano, puntaje y cantidad de boletas). Encabezado con «Concerto Competition», el nombre de la edición y la fecha de generación (hora Argentina). El archivo se llama `{edicion}_Resultados.pdf`. El botón queda deshabilitado mientras cargan los promedios, si alguna instancia falló al cargarlos, o si no hay participantes. No incluye votos individuales. `downloadConcertoResultadosPdf` en `src/utils/concertoResultadosPdf.js`.
 - Si el editor o admin está en el electorado de la instancia, «Tu votación» queda en la pestaña Instancias, en esa instancia. La boleta aplica la ventana, el guardado por click y el tachito; no se puntúa a sí mismo ni a su dúo. Si no está convocado ni invitado, esa instancia no muestra boleta.
 - Votantes invitados, en cada instancia: lista con nombre y «Quitar», y «Agregar» abre un buscador del listado general limitado a quien no es estable ni vacante y todavía no está en esa instancia. El texto de la sección dice que ven el menú y votan solamente ahí. Quitar pide confirmación y aclara que los puntajes ya guardados siguen en el promedio.
 - En viewport menor a `md`, la grilla de participantes, la boleta y el ranking pasan a tarjetas colapsables, sin scroll horizontal para lo esencial. Escritorio mantiene las tablas. Participantes, cerrada: nombre, instrumento del integrante (`id_instr`; dúo con instrumentos distintos muestra los dos), compositor «Apellido, Nombre» (varios con « / », sin hueco si no hay) y solo la primera línea del título en texto plano (`tituloCortoObra`); abierta: Audición con orquesta, Audición sin orquesta, compositor y el título completo con `RichTextPreview`, Drive, orgánico y acciones. La boleta no usa tarjeta colapsable: el mismo orden con el título completo, las audiciones y, si la ventana está abierta, puntaje y tachito quedan a la vista. En móvil los siete puntajes (10 a 7) van en una sola línea y se reparten el ancho; el tachito queda al costado. Resultados, cerrada: nombre y puntaje; abierta: instrumento y obra.
@@ -175,7 +177,8 @@ Migración: `supabase/migrations/20260924220000_concerto_participantes_observaci
 
 - `src/App.jsx`: ítem de menú, tab y vista.
 - `src/utils/appNavigation.js`: tab `competition`. `src/utils/documentTitle.js` titula por el modo `CONCERTO`, no por la query.
-- `src/utils/concertoCompeticion.js`: electorado (roster estable y votantes invitados por instancia), horarios, RPCs, participantes, reconciliación del bloque y proyección de `notas_especificas`.
+- `src/utils/concertoCompeticion.js`: electorado (roster estable y votantes invitados por instancia), horarios, RPCs, participantes, reconciliación del bloque y proyección de `notas_especificas`. `tituloPlanoObra` aplana el título de catálogo para el PDF.
+- `src/utils/concertoResultadosPdf.js`: PDF del ranking de la edición.
 - `supabase/migrations/20261023130955_concerto_votantes_extra.sql`: tabla `concerto_instancia_votantes`, alta solo de no estables, y `concerto_guardar_boleta` / `concerto_borrar_puntaje` aceptan al invitado de esa instancia. Al fusionar integrantes, la fila sigue a la ficha que queda.
 - `src/views/Concerto/ConcertoCompetitionView.jsx`
 - `src/views/Concerto/ConcertoParticipantesTable.jsx`

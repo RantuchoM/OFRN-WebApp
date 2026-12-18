@@ -4,6 +4,7 @@ import { useConfirmDialog } from "../../hooks/useConfirmDialog";
 import {
   IconChevronDown,
   IconChevronUp,
+  IconDownload,
   IconEdit,
   IconLoader,
   IconTrophy,
@@ -66,6 +67,7 @@ import {
   VotanteExtraModal,
 } from "./ConcertoModals";
 import { isProtectedIntegrante } from "../../utils/protectedIntegrantes";
+import { downloadConcertoResultadosPdf } from "../../utils/concertoResultadosPdf";
 
 const fieldClass =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500";
@@ -223,16 +225,29 @@ function ResultadoCard({ fila }) {
   );
 }
 
-function Resultados({ instancias, promedios }) {
+function Resultados({ instancias, promedios, edicionNombre }) {
   const pending = (instancias || []).some((instancia) => promedios?.[String(instancia.id)] == null);
   const errors = (instancias || [])
     .map((instancia) => promedios?.[String(instancia.id)]?.error)
     .filter(Boolean);
   const rows = pending ? [] : filasRanking(instancias, promedios);
   const voted = rows.some((row) => row.promedio != null);
+  const canDownload = !pending && errors.length === 0 && rows.length > 0;
   return (
     <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-      <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">Resultados</h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">Resultados</h3>
+        <button
+          type="button"
+          disabled={!canDownload}
+          title={canDownload ? "Descargar PDF" : "El PDF queda disponible cuando el ranking terminó de cargar"}
+          onClick={() => downloadConcertoResultadosPdf({ edicionNombre, rows })}
+          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <IconDownload size={14} />
+          Descargar PDF
+        </button>
+      </div>
       {errors.map((error) => (
         <p key={error} className="text-sm text-rose-600">
           {error}
@@ -1438,7 +1453,11 @@ export default function ConcertoCompetitionView({ supabase }) {
             {isStaff ? (
               <div className={staffTab === "resultados" ? "contents" : "hidden"}>
                 {visibles.length > 0 ? (
-                  <Resultados instancias={visibles} promedios={promedios} />
+                  <Resultados
+                    instancias={visibles}
+                    promedios={promedios}
+                    edicionNombre={edicion?.nombre}
+                  />
                 ) : (
                   <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500 shadow-sm">
                     Esta edición todavía no tiene instancias.
