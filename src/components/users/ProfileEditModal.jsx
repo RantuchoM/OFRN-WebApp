@@ -22,6 +22,7 @@
     IconLock,
     IconRefresh,
     IconSend,
+    IconCalendar,
   } from "../ui/Icons";
   import SearchableSelect from "../ui/SearchableSelect";
   import { useConfirmDialog } from "../../hooks/useConfirmDialog";
@@ -114,6 +115,7 @@ import { affectsExpediente } from "../../utils/expedienteRequired";
     user,
     supabase,
     onUpdate,
+    onOpenCalendar,
   }) {
     const { confirm, dialog } = useConfirmDialog();
     const [loading, setLoading] = useState(false);
@@ -767,6 +769,17 @@ import { affectsExpediente } from "../../utils/expedienteRequired";
                     </div>
                   </div>
                 </div>
+
+                {typeof onOpenCalendar === "function" && (
+                  <button
+                    type="button"
+                    onClick={onOpenCalendar}
+                    className="w-full py-3 rounded-2xl border border-indigo-100 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition-colors flex items-center justify-center gap-2 text-[11px] font-black uppercase tracking-widest"
+                  >
+                    <IconCalendar size={16} />
+                    Sincronizar calendario
+                  </button>
+                )}
 
                 {/* Resto de Inputs (Sin cambios mayores) */}
                 <div className="space-y-4 p-4 bg-indigo-50/40 rounded-[1.5rem] border border-indigo-100">

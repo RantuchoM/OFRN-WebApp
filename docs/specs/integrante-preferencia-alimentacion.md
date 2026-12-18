@@ -44,6 +44,7 @@ No abreviar con `substring(0,4)` (colisionaba GENE vs ESTÁ vs SIN). `dietsDiffe
 
 ### Mi Perfil (`ProfileEditModal`) — flujo del músico
 - Se abre desde el avatar / nombre en el header (`App.jsx` → `setProfileModalOpen`).
+- **Sincronizar calendario** (debajo del avatar) abre el mismo modal de suscripción webcal que antes estaba en el header (`onOpenCalendar` → `CalendarSelectionModal`, portal `z-[10060]`, por encima del perfil). El botón de campana de novedades ya no está en el header.
 - Select de alimentación (placeholder + `DIET_OPTIONS`) + nombre/apellido de preferencia.
 - El título junto al avatar usa `seatingNombre` / `seatingApellido`: si hay preferencia cargada, muestra esa; si no, el nombre legal. Se actualiza con lo que está en el formulario (lo guardado al abrir, y lo que se está editando).
 - El aviso «Salir sin guardar» usa `overlayClassName: z-[10050]` para quedar por encima del portal del perfil (`z-[9999]`).

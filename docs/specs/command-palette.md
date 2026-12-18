@@ -3,6 +3,8 @@
 ## Objetivo
 Menú de navegación rápida accesible con **Ctrl+K** / **Cmd+K**, con respaldo **Ctrl+Shift+K** / **Cmd+Shift+K** (cuando el navegador se queda con Ctrl+K, p. ej. barra de búsqueda), desde la barra de la cabecera (desde `md`) y, en el celular, desde la lupita junto al menú (`md:hidden`).
 
+En celular (`< md`) el panel arranca más arriba (`pt-[4vh]`) y la lista usa hasta `min(82vh, 100dvh - 5.5rem)`. Desde `md` se mantiene `pt-[15vh]` y `max-h-[60vh]`.
+
 ## Archivos
 | Archivo | Rol |
 |---------|-----|

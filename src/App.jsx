@@ -43,7 +43,6 @@ import EnsayoLocalRemindersSync from "./components/agenda/EnsayoLocalRemindersSy
 import BirthdaySidebarControl from "./components/ui/BirthdaySidebarControl";
 import AppVersionSidebarControl from "./components/ui/AppVersionSidebarControl";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import NewsModal from "./components/news/NewsModal";
 import FeedbackWidget from "./components/ui/FeedbackWidget";
 import AIAssistant from "./components/ui/AIAssistant";
 import DesktopDestroyerEasterEgg from "./components/easter-egg/DesktopDestroyerEasterEgg";
@@ -275,8 +274,8 @@ const CalendarSelectionModal = ({ isOpen, onClose, userId, isAdmin }) => {
       navigator.clipboard.writeText(url).then(() => alert("🔗 Enlace copiado."));
     }
   };
-  return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+  return createPortal(
+    <div className="fixed inset-0 z-[10060] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[90vh]">
         <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50 shrink-0">
           <h3 className="font-bold text-slate-800 flex items-center gap-2">
@@ -453,7 +452,8 @@ const CalendarSelectionModal = ({ isOpen, onClose, userId, isAdmin }) => {
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };
 
@@ -1576,8 +1576,6 @@ const ProtectedApp = ({ initialTab }) => {
               </div>
             )}
 
-            <NewsModal supabase={supabase} />
-
             {isEditor && (
               <button
                 onClick={() => setGlobalCommentsOpen(true)}
@@ -1601,18 +1599,6 @@ const ProtectedApp = ({ initialTab }) => {
                 )}
               </button>
             )}
-
-            {/* BOTÓN CALENDARIO (MODIFICADO PARA MÓVIL) */}
-            <button
-              onClick={() => setCalendarModalOpen(true)}
-              // Se cambió 'hidden xl:flex' por 'flex' para que siempre se vea
-              className="flex items-center gap-1.5 px-2.5 md:px-3 py-1 md:py-1.5 bg-indigo-50 text-indigo-600 rounded-full border border-indigo-100 font-bold text-[10px] md:text-xs hover:bg-indigo-100"
-              title="Sincronizar Calendario"
-            >
-              <IconCalendar size={13} />
-              {/* El texto se oculta en móvil para ahorrar espacio, aparece en pantallas grandes */}
-              <span className="hidden xl:inline">Sincronizar</span>
-            </button>
 
             <button
               type="button"
@@ -1703,6 +1689,7 @@ const ProtectedApp = ({ initialTab }) => {
         onClose={() => setProfileModalOpen(false)}
         user={user}
         supabase={supabase}
+        onOpenCalendar={() => setCalendarModalOpen(true)}
       />
       <ConstanciasModal
         isOpen={constanciasModalOpen}

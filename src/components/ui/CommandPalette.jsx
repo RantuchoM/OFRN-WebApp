@@ -364,7 +364,7 @@ export default function CommandPalette({
     inEntityMode && query.trim().length > 0 && query.trim().length < PALETTE_ENTITY_MIN_QUERY;
 
   return createPortal(
-    <div className="fixed inset-0 z-[200] flex items-start justify-center pt-[15vh] px-4 bg-slate-900/40 backdrop-blur-sm transition-all" onClick={onClose}>
+    <div className="fixed inset-0 z-[200] flex items-start justify-center pt-[4vh] md:pt-[15vh] px-4 bg-slate-900/40 backdrop-blur-sm transition-all" onClick={onClose}>
       <div
         data-palette-view={activeViewId}
         className="w-full max-w-lg bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200"
@@ -427,7 +427,7 @@ export default function CommandPalette({
           </div>
         </div>
 
-        <div key={activeViewId} ref={listRef} className="max-h-[60vh] overflow-y-auto p-2 animate-in fade-in duration-150">
+        <div key={activeViewId} ref={listRef} className="max-h-[min(82vh,calc(100dvh-5.5rem))] md:max-h-[60vh] overflow-y-auto p-2 animate-in fade-in duration-150">
           {inEntityMode && !query.trim() && (
             <div className="px-3 py-6 text-center text-slate-400 text-sm">
               {modeUi.empty}

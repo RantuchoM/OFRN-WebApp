@@ -1090,7 +1090,7 @@ export const ASSISTANT_FAQS = [
     screen: "full_agenda",
     question: "¿Cómo sincronizo con Google Calendar?",
     answer:
-      "Botón Sincronizar del header: enlace webcal / HTTPS para Google, iOS, etc.",
+      "En Mi Perfil (avatar del header), la opción Sincronizar calendario abre el enlace webcal / HTTPS para Google, iOS, etc.",
     keywords: ["sincronizar", "google", "webcal", "calendar"],
   },
 
