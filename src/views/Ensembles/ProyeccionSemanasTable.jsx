@@ -43,11 +43,7 @@ export default function ProyeccionSemanasTable({
     [programs, ensayoRows, weeks],
   );
   const currentWeek = mondayOfIso(today);
-  const [endingExpanded, setEndingExpanded] = useState(
-    () =>
-      typeof window === "undefined" ||
-      !window.matchMedia("(max-width: 767px)").matches,
-  );
+  const [endingExpanded, setEndingExpanded] = useState(false);
 
   // Programas cuya fecha_hasta cae en cada semana (lun–dom).
   const endingByWeek = useMemo(() => {
