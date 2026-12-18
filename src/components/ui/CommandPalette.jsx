@@ -6,6 +6,45 @@ import { getSearchHighlightRanges } from "../../utils/sanitize";
 import { PALETTE_ENTITY_MIN_QUERY, rankPaletteCommands } from "../../utils/commandPaletteEntitySearch";
 import { getObraEstadoPaletteRowClass } from "../../utils/obraEstadoStyles";
 
+/**
+ * Fila de la pestaña Comandos.
+ * Mismo criterio que Repertorio: el fondo y el borde izquierdo dicen de qué se trata,
+ * y la fila activa oscurece ese tono con un anillo índigo. No pinta de índigo sólido.
+ * Giras: color de PROGRAM_TYPES. El resto es menú interno (slate).
+ */
+function getCommandPaletteRowClass(programType, { selected = false, isMenu = false } = {}) {
+  if (isMenu) {
+    return selected
+      ? "bg-slate-100 text-slate-800 border border-indigo-300 border-l-[3px] border-l-indigo-500 ring-2 ring-inset ring-indigo-500"
+      : "bg-slate-50 text-slate-700 border border-slate-200 border-l-[3px] border-l-slate-400 hover:bg-slate-100";
+  }
+
+  const map = {
+    Sinfónico: selected
+      ? "bg-indigo-100 text-slate-800 border border-indigo-300 border-l-[3px] border-l-indigo-500 ring-2 ring-inset ring-indigo-500"
+      : "bg-indigo-50 text-slate-700 border border-indigo-200 border-l-[3px] border-l-indigo-400 hover:bg-indigo-100",
+    "Camerata Filarmónica": selected
+      ? "bg-fuchsia-100 text-slate-800 border border-fuchsia-300 border-l-[3px] border-l-fuchsia-500 ring-2 ring-inset ring-indigo-500"
+      : "bg-fuchsia-50 text-slate-700 border border-fuchsia-200 border-l-[3px] border-l-fuchsia-400 hover:bg-fuchsia-100",
+    Ensamble: selected
+      ? "bg-emerald-100 text-slate-800 border border-emerald-300 border-l-[3px] border-l-emerald-500 ring-2 ring-inset ring-indigo-500"
+      : "bg-emerald-50 text-slate-700 border border-emerald-200 border-l-[3px] border-l-emerald-400 hover:bg-emerald-100",
+    "Jazz Band": selected
+      ? "bg-amber-100 text-slate-800 border border-amber-300 border-l-[3px] border-l-amber-500 ring-2 ring-inset ring-indigo-500"
+      : "bg-amber-50 text-slate-700 border border-amber-200 border-l-[3px] border-l-amber-400 hover:bg-amber-100",
+    Comisión: selected
+      ? "bg-sky-100 text-slate-800 border border-sky-300 border-l-[3px] border-l-sky-500 ring-2 ring-inset ring-indigo-500"
+      : "bg-sky-50 text-slate-700 border border-sky-200 border-l-[3px] border-l-sky-400 hover:bg-sky-100",
+  };
+
+  return (
+    map[programType] ??
+    (selected
+      ? "bg-slate-100 text-slate-800 border border-slate-300 border-l-[3px] border-l-slate-500 ring-2 ring-inset ring-indigo-500"
+      : "bg-white text-slate-700 border border-slate-200 border-l-[3px] border-l-slate-300 hover:bg-slate-50")
+  );
+}
+
 const HighlightSearchMatch = ({ text, query }) => {
   const rawText = String(text ?? "");
   const ranges = getSearchHighlightRanges(rawText, query);
@@ -225,6 +264,10 @@ export default function CommandPalette({
     }
     const isSelected = idx === selectedIndex;
     const isObraRow = Object.prototype.hasOwnProperty.call(action, "obraEstado");
+    const isCommandRow = !inEntityMode;
+    const isProgramRow =
+      isCommandRow && Object.prototype.hasOwnProperty.call(action, "programType");
+    const isTintedRow = isObraRow || isCommandRow;
     rows.push(
       <div
         key={action.id || idx}
@@ -236,9 +279,14 @@ export default function CommandPalette({
         className={`w-full rounded-lg flex items-center text-sm transition-colors group ${
           isObraRow
             ? getObraEstadoPaletteRowClass(action.obraEstado, { selected: isSelected })
-            : isSelected
-              ? activeView.row
-              : "text-slate-600 hover:bg-slate-50"
+            : isCommandRow
+              ? getCommandPaletteRowClass(action.programType, {
+                  selected: isSelected,
+                  isMenu: !isProgramRow,
+                })
+              : isSelected
+                ? activeView.row
+                : "text-slate-600 hover:bg-slate-50"
         }`}
       >
         <button
@@ -250,7 +298,7 @@ export default function CommandPalette({
         >
           <div className="flex items-center gap-3 overflow-hidden">
             <span className={`shrink-0 p-1.5 rounded-md ${
-              isObraRow
+              isTintedRow
                 ? "bg-white/80 text-slate-600 shadow-sm"
                 : isSelected
                   ? "bg-white/20 text-white"
@@ -264,7 +312,7 @@ export default function CommandPalette({
               </span>
               {action.subtitle && (
                 <span className={`truncate text-[11px] ${
-                  isObraRow ? "text-slate-500" : isSelected ? activeView.rowSub : "text-slate-400"
+                  isTintedRow ? "text-slate-500" : isSelected ? activeView.rowSub : "text-slate-400"
                 }`}>
                   <HighlightSearchMatch text={action.subtitle} query={query} />
                 </span>
@@ -272,7 +320,7 @@ export default function CommandPalette({
             </div>
           </div>
           {isSelected && !action.phone && !action.mail && (
-            <IconArrowRight size={14} className={`opacity-80 shrink-0 ${isObraRow ? "text-slate-500" : ""}`} />
+            <IconArrowRight size={14} className={`opacity-80 shrink-0 ${isTintedRow ? "text-slate-500" : ""}`} />
           )}
         </button>
         {(action.phone || action.mail) && (

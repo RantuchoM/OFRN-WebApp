@@ -108,7 +108,6 @@ import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import { formatFechaLargaEs } from "../../utils/dates";
 import { toast } from "sonner";
-import { matchesMultiTokenSearch } from "../../utils/sanitize";
 import { getFixedMenuPosition } from "../../utils/fixedMenuPosition";
 import {
   seatingApellido,
@@ -1339,132 +1338,34 @@ const GroupInspectorHeader = ({ roster, catalogs, groupDefs }) => {
   );
 };
 
-// --- COMPONENTE: SELECT DE UBICACIÓN BUSCABLE ---
-const GridLocationSelect = ({
+/** Locación con buscador y alta. El anillo ámbar marca la celda sucia. */
+function MealLocationField({
   value,
   onChange,
   options,
-  disabled,
-  isDirty,
-  placeholder = "- Lugar -",
-  compact = false,
-}) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const [menuStyle, setMenuStyle] = useState(null);
-  const containerRef = useRef(null);
-  const menuRef = useRef(null);
-
-  const updateMenuPosition = () => {
-    if (!containerRef.current) return;
-    const rect = containerRef.current.getBoundingClientRect();
-    setMenuStyle(
-      getFixedMenuPosition(rect, {
-        width: Math.max(rect.width, 256),
-        estimatedHeight: 240,
-        measuredHeight: menuRef.current?.offsetHeight,
-        minHeight: 120,
-      }),
-    );
-  };
-
-  useLayoutEffect(() => {
-    if (!isOpen) {
-      setMenuStyle(null);
-      return undefined;
-    }
-    updateMenuPosition();
-    const frame = requestAnimationFrame(updateMenuPosition);
-    window.addEventListener("resize", updateMenuPosition);
-    window.addEventListener("scroll", updateMenuPosition, true);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("resize", updateMenuPosition);
-      window.removeEventListener("scroll", updateMenuPosition, true);
-    };
-  }, [isOpen, search]);
-
-  useEffect(() => {
-    if (!isOpen) {
-      setSearch("");
-      return undefined;
-    }
-    const handleClick = (e) => {
-      if (containerRef.current?.contains(e.target)) return;
-      if (menuRef.current?.contains(e.target)) return;
-      setIsOpen(false);
-    };
-    document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
-  }, [isOpen]);
-
-  const selectedOption = options.find((o) => String(o.id) === String(value));
-  const filteredOptions = options.filter((o) =>
-    matchesMultiTokenSearch([o.label], search),
-  );
-
+  supabase,
+  onRefresh,
+  disabled = false,
+  isDirty = false,
+  placeholder = "Sin locación",
+}) {
   return (
-    <div className="relative w-full overflow-visible" ref={containerRef}>
-      <div
-        onClick={() => !disabled && setIsOpen(!isOpen)}
-        title={selectedOption?.label || undefined}
-        className={`w-full text-xs border rounded truncate cursor-pointer hover:border-indigo-400 transition-all ${
-          compact ? "p-0.5 min-h-[24px] max-w-[7.5rem]" : "p-1 min-h-[26px]"
-        } ${
-          isOpen ? "border-indigo-500 ring-1 ring-indigo-200" : "border-slate-300"
-        } ${isDirty ? "bg-amber-50 border-amber-300" : "bg-white"}`}
-      >
-        {selectedOption ? (
-          <span className="text-slate-700 block truncate">{selectedOption.label}</span>
-        ) : (
-          <span className="text-slate-400 italic block truncate">{placeholder}</span>
-        )}
-      </div>
-      {isOpen &&
-        menuStyle &&
-        createPortal(
-          <div
-            ref={menuRef}
-            data-fixed-menu="true"
-            style={portalMenuBoxStyle(menuStyle)}
-            className="fixed z-[110] bg-white border border-slate-300 shadow-xl rounded-lg flex flex-col overflow-hidden"
-          >
-            <div className="p-2 bg-slate-50 border-b border-slate-200 shrink-0">
-              <input
-                autoFocus
-                type="text"
-                className="w-full p-1.5 text-xs border rounded outline-none focus:border-indigo-500 text-slate-800"
-                placeholder="Buscar ubicación..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-            <div className="overflow-y-auto overscroll-contain flex-1 min-h-0">
-              {filteredOptions.length > 0 ? (
-                filteredOptions.map((opt) => (
-                  <div
-                    key={opt.id}
-                    onClick={() => {
-                      onChange(opt.id);
-                      setIsOpen(false);
-                    }}
-                    className="px-3 py-2 text-xs hover:bg-indigo-50 text-slate-700 cursor-pointer border-b border-slate-50 last:border-0"
-                  >
-                    {opt.label}
-                  </div>
-                ))
-              ) : (
-                <div className="p-3 text-xs text-slate-400 italic">
-                  Sin resultados
-                </div>
-              )}
-            </div>
-          </div>,
-          document.body,
-        )}
+    <div
+      className={`min-w-0 ${disabled ? "pointer-events-none opacity-60" : ""} ${
+        isDirty ? "rounded-lg ring-1 ring-amber-300" : ""
+      }`}
+    >
+      <LocationSelectWithCreate
+        supabase={supabase}
+        options={options}
+        value={value ?? ""}
+        onChange={(v) => onChange(v == null ? "" : v)}
+        onRefresh={onRefresh}
+        placeholder={placeholder}
+      />
     </div>
   );
-};
+}
 
 // --- MULTI SELECT DE GRUPOS ---
 const CONV_TABS = [
@@ -1826,6 +1727,8 @@ const BulkEditPanel = ({
   onApply,
   onCancel,
   catalogs,
+  supabase,
+  onRefreshLocaciones,
   canMerge = false,
   mergeDisabledReason = "",
   onMerge = null,
@@ -1865,11 +1768,14 @@ const BulkEditPanel = ({
                 className="!bg-white !text-slate-900 h-8 text-xs border-none"
               />
             </div>
-            <div className="w-44 sm:w-48">
-              <GridLocationSelect
+            <div className="w-64 sm:w-72">
+              <MealLocationField
                 value={values.id_locacion}
                 onChange={(v) => setValues({ ...values, id_locacion: v })}
                 options={catalogs.locaciones}
+                supabase={supabase}
+                onRefresh={onRefreshLocaciones}
+                placeholder="- Lugar -"
               />
             </div>
             <div className="w-52 sm:w-56">
@@ -2667,63 +2573,71 @@ export default function MealsManager({
   };
 
   /**
-   * Materializa vacantes A/M/C del rango de reglas con los horarios/locaciones
-   * del draft del modal. Convocatoria «Solo alojados». No toca Desayunos.
+   * Materializa las filas tildadas del modal: hora, locación y convocados
+   * de cada una. El default por tipo solo precarga. No toca Desayunos.
    */
   const confirmCreateAllTempMeals = async () => {
     if (readOnly || creatingAllTempMeals || !gira?.id || !createAllMealDraft) {
       return;
     }
-    const temps = createAllTempMealRows;
-    if (!temps.length) {
+    const items = (createAllMealDraft.items || []).filter((it) => it.selected);
+    if (!items.length) {
       toast.info("No hay vacantes de Almuerzo, Merienda o Cena para crear.");
-      setCreateAllMealDraft(null);
       return;
     }
-    const horas = createAllMealDraft.horas || {};
-    const locs = createAllMealDraft.locaciones || {};
-    for (const svc of CREATE_ALL_MEAL_SERVICIOS) {
-      if (!String(horas[svc] || "").trim()) {
-        toast.error(`Completá el horario de ${svc}`);
+    for (const it of items) {
+      if (!String(it.hora || "").trim()) {
+        toast.error(
+          `Completá el horario de ${it.servicio || "la comida"}${
+            it.fecha ? ` (${it.fecha})` : ""
+          }`,
+        );
         return;
       }
     }
 
     setCreatingAllTempMeals(true);
     try {
+      const tempsById = new Map(
+        createAllTempMealRows.map((r) => [String(r.id), r]),
+      );
       const payloads = [];
-      for (const row of temps) {
-        const hora = String(horas[row.servicio] || "").trim();
-        if (!hora) continue;
+      for (const it of items) {
+        const row = tempsById.get(String(it.sourceId)) || it;
+        const hora = String(it.hora || "").trim();
+        const servicio = it.servicio || row.servicio;
         const tipoId =
-          row.id_tipo_evento != null && row.id_tipo_evento !== ""
-            ? Number(row.id_tipo_evento)
-            : typeIdForBase(mealTypes, row.servicio);
+          it.id_tipo_evento != null && it.id_tipo_evento !== ""
+            ? Number(it.id_tipo_evento)
+            : row.id_tipo_evento != null && row.id_tipo_evento !== ""
+              ? Number(row.id_tipo_evento)
+              : typeIdForBase(mealTypes, servicio);
         if (!tipoId) {
-          toast.error(`Sin tipo de evento para ${row.servicio}`);
+          toast.error(`Sin tipo de evento para ${servicio}`);
           return;
         }
         const label =
+          it.tipo_nombre ||
           row.tipo_nombre ||
           typeNombreById(mealTypes, tipoId) ||
-          row.servicio;
-        const locRaw = locs[row.servicio];
+          servicio;
+        const convocados = Array.isArray(it.convocados)
+          ? it.convocados
+          : [...CREATE_ALL_MEAL_CONVOCADOS];
+        const locRaw = it.id_locacion;
         const idLocacion =
           locRaw === "" || locRaw == null ? null : Number(locRaw) || locRaw;
         payloads.push({
           id_gira: gira.id,
-          fecha: row.fecha,
+          fecha: it.fecha || row.fecha,
           id_tipo_evento: tipoId,
           hora_inicio: hora,
           hora_fin: null,
           descripcion:
-            buildMealDescription(
-              label,
-              CREATE_ALL_MEAL_CONVOCADOS,
-              catalogs,
-            ) || `${label} Solo alojados`,
+            buildMealDescription(label, convocados, catalogs) ||
+            `${label} Gira`,
           id_locacion: idLocacion,
-          convocados: CREATE_ALL_MEAL_CONVOCADOS,
+          convocados,
           visible_agenda: true,
           tecnica: false,
         });
@@ -4142,6 +4056,8 @@ export default function MealsManager({
           onCancel={() => setSelectedRows(new Set())}
           onApply={handleBulkApply}
           catalogs={catalogs}
+          supabase={supabase}
+          onRefreshLocaciones={refreshLocaciones}
           canMerge={mealMergeEligibility.ok}
           mergeDisabledReason={mealMergeEligibility.reason}
           onMerge={readOnly ? null : handleMergeSelectedMeals}
@@ -4458,14 +4374,15 @@ export default function MealsManager({
                         allowEmpty
                       />
                     </td>
-                    <td className={`px-1 ${fimbaMode ? "w-28 max-w-[7.5rem]" : ""} relative`}>
-                      <GridLocationSelect
+                    <td className="px-1 min-w-[16rem] relative">
+                      <MealLocationField
                         value={row.id_locacion || ""}
                         onChange={(v) => handleGridChange(row.id, "id_locacion", v)}
                         options={catalogs.locaciones}
+                        supabase={supabase}
+                        onRefresh={refreshLocaciones}
                         disabled={isSaving}
                         isDirty={isDirty}
-                        compact={fimbaMode}
                       />
                     </td>
                     <td className="px-1">
@@ -4909,6 +4826,8 @@ export default function MealsManager({
           row={mobileEditingRow}
           catalogs={catalogs}
           mealTypes={mealTypes}
+          supabase={supabase}
+          onRefreshLocaciones={refreshLocaciones}
           onCancel={() => setMobileEditingRow(null)}
           onSave={(draft) => {
             const idx = grid.findIndex((r) => r.id === mobileEditingRow.id);
@@ -4963,7 +4882,15 @@ export default function MealsManager({
   );
 }
 
-function MobileMealEditor({ row, catalogs, mealTypes = [], onCancel, onSave }) {
+function MobileMealEditor({
+  row,
+  catalogs,
+  mealTypes = [],
+  supabase,
+  onRefreshLocaciones,
+  onCancel,
+  onSave,
+}) {
   const { confirm, dialog } = useConfirmDialog();
   const descEditorRef = useRef(null);
   const initialRef = useRef({
@@ -5107,10 +5034,12 @@ function MobileMealEditor({ row, catalogs, mealTypes = [], onCancel, onSave }) {
               Lugar
             </label>
             <div className="mt-1">
-              <GridLocationSelect
+              <MealLocationField
                 value={draft.id_locacion}
                 onChange={(v) => setDraft((p) => ({ ...p, id_locacion: v }))}
                 options={catalogs.locaciones}
+                supabase={supabase}
+                onRefresh={onRefreshLocaciones}
               />
             </div>
           </div>

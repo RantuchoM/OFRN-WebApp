@@ -1,9 +1,12 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { IconLoader, IconPlus, IconTrash } from "../ui/Icons";
+import LocationSelectWithCreate from "../forms/LocationSelectWithCreate";
+import { supabase } from "../../services/supabase";
 import {
   deleteEnsambleProyeccionEnsayo,
   fetchEnsambleProyeccionEnsayos,
+  fetchLocacionesForProyeccion,
   upsertEnsambleProyeccionEnsayo,
 } from "../../services/ensambleProyeccionEnsayosService";
 import { DOW_LABEL } from "../../utils/ensambleProyeccionEnsayos";
@@ -26,6 +29,30 @@ export default function EnsambleProyeccionEnsayosEditor({
   const [slots, setSlots] = useState([]);
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState(null);
+  const [locRows, setLocRows] = useState(locaciones);
+
+  useEffect(() => {
+    setLocRows(locaciones || []);
+  }, [locaciones]);
+
+  const refreshLocaciones = async () => {
+    const rows = await fetchLocacionesForProyeccion();
+    setLocRows(rows || []);
+  };
+
+  const locOptions = useMemo(
+    () =>
+      (locRows || []).map((l) => ({
+        id: l.id,
+        nombre: l.nombre,
+        label:
+          l.label ||
+          `${l.nombre || ""}${
+            l.localidades?.localidad ? ` (${l.localidades.localidad})` : ""
+          }`.trim(),
+      })),
+    [locRows],
+  );
   const [draft, setDraft] = useState({
     iso_dow: 1,
     hora_inicio: "09:00",
@@ -173,26 +200,25 @@ export default function EnsambleProyeccionEnsayosEditor({
             className="mt-0.5 block rounded border border-slate-200 bg-white px-2 py-1 text-xs"
           />
         </label>
-        <label className="text-[10px] font-medium text-slate-600">
-          Locación
-          <select
-            value={draft.id_locacion}
-            onChange={(e) =>
-              setDraft((d) => ({ ...d, id_locacion: e.target.value }))
-            }
-            className="mt-0.5 block min-w-[12rem] max-w-[16rem] rounded border border-slate-200 bg-white px-2 py-1 text-xs"
+        <div className="min-w-[16rem] flex-1 text-[10px] font-medium text-slate-600">
+          <span className="block">Locación</span>
+          <div
+            className={`mt-0.5 ${
+              busyId === "new" ? "pointer-events-none opacity-60" : ""
+            }`}
           >
-            <option value="">—</option>
-            {locaciones.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.nombre}
-                {l.localidades?.localidad
-                  ? ` (${l.localidades.localidad})`
-                  : ""}
-              </option>
-            ))}
-          </select>
-        </label>
+            <LocationSelectWithCreate
+              supabase={supabase}
+              options={locOptions}
+              value={draft.id_locacion}
+              onChange={(v) =>
+                setDraft((d) => ({ ...d, id_locacion: v == null ? "" : v }))
+              }
+              onRefresh={refreshLocaciones}
+              placeholder="Sin locación"
+            />
+          </div>
+        </div>
         <button
           type="button"
           disabled={busyId === "new"}
@@ -291,32 +317,30 @@ export default function EnsambleProyeccionEnsayosEditor({
                       />
                     </div>
                   </td>
-                  <td className="px-2 py-1">
-                    <select
-                      disabled={busyId === s.id}
-                      value={s.id_locacion ?? ""}
-                      onChange={(e) =>
-                        saveSlot({
-                          id: s.id,
-                          iso_dow: s.isoDow,
-                          hora_inicio: s.hora_inicio,
-                          hora_fin: s.hora_fin,
-                          id_locacion: e.target.value || null,
-                          titulo: s.titulo,
-                        })
+                  <td className="px-2 py-1 min-w-[16rem]">
+                    <div
+                      className={
+                        busyId === s.id ? "pointer-events-none opacity-60" : ""
                       }
-                      className="min-w-[12rem] max-w-[18rem] rounded border border-slate-200 bg-white px-1 py-0.5 text-xs"
                     >
-                      <option value="">—</option>
-                      {locaciones.map((l) => (
-                        <option key={l.id} value={l.id}>
-                          {l.nombre}
-                          {l.localidades?.localidad
-                            ? ` (${l.localidades.localidad})`
-                            : ""}
-                        </option>
-                      ))}
-                    </select>
+                      <LocationSelectWithCreate
+                        supabase={supabase}
+                        options={locOptions}
+                        value={s.id_locacion ?? ""}
+                        onChange={(v) =>
+                          saveSlot({
+                            id: s.id,
+                            iso_dow: s.isoDow,
+                            hora_inicio: s.hora_inicio,
+                            hora_fin: s.hora_fin,
+                            id_locacion: v == null || v === "" ? null : v,
+                            titulo: s.titulo,
+                          })
+                        }
+                        onRefresh={refreshLocaciones}
+                        placeholder="—"
+                      />
+                    </div>
                   </td>
                   <td className="px-2 py-1 font-bold tabular-nums text-violet-900">
                     {String(s.value).replace(".", ",")}

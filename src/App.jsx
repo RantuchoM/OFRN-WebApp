@@ -1440,6 +1440,7 @@ const ProtectedApp = ({ initialTab }) => {
             >
               <IconMenu size={22} />
             </button>
+            <CommandBarTrigger variant="icon" className="md:hidden" />
             {isActuallyAdmin && (
               <>
                 <div className="hidden lg:flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-lg border border-slate-200">

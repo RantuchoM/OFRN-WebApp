@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import {
   IconAlertTriangle,
@@ -18,7 +19,8 @@ import {
   fuentesToSets,
   previewGroupSourceChange,
 } from "../../services/giraFuentesGrupos";
-import { registerConvocatoriasGruposLeaveGuard } from "../../utils/convocatoriasGruposLeaveGuard";
+import ProgramaHeaderTooltip from "../../components/giras/ProgramaHeaderTooltip";
+import { registerConvocatoriasGruposLeaveGuard, requestConvocatoriasGruposLeave } from "../../utils/convocatoriasGruposLeaveGuard";
 import { isCamerataEnsambleRow } from "../../utils/convocatoriaEnsambleViews";
 import { isProduccionParticipanteLabel } from "../../utils/participantesSort";
 import {
@@ -182,6 +184,7 @@ function cellModel(program, row) {
 }
 
 export default function ConvocatoriasGruposGrid({ supabase }) {
+  const navigate = useNavigate();
   const { user, isEditor } = useAuth();
   const today = toLocalDateString();
   const yearEnd = endOfCurrentYearLocal();
@@ -201,6 +204,7 @@ export default function ConvocatoriasGruposGrid({ supabase }) {
   const notificationQueueRef = useRef(null);
   const pendingLeaveProceedRef = useRef(null);
   const allowLeaveRef = useRef(false);
+  const tableScrollRef = useRef(null);
 
   const loadCatalog = useCallback(async () => {
     const [ensRes, cfRes] = await Promise.all([
@@ -274,7 +278,7 @@ export default function ConvocatoriasGruposGrid({ supabase }) {
       const { data, error } = await supabase
         .from("programas")
         .select(
-          "id, nombre_gira, nomenclador, fecha_desde, fecha_hasta, tipo, estado, zona, notificaciones_habilitadas, notificacion_inicial_enviada, giras_fuentes(tipo, valor_id, valor_texto)",
+          "id, nombre_gira, subtitulo, nomenclador, mes_letra, fecha_desde, fecha_hasta, tipo, estado, zona, notificaciones_habilitadas, notificacion_inicial_enviada, giras_fuentes(id, tipo, valor_id, valor_texto), giras_localidades(localidades(localidad))",
         )
         .lte("fecha_desde", rangeEnd)
         .or(`fecha_hasta.gte.${rangeStart},fecha_hasta.is.null`)
@@ -340,6 +344,20 @@ export default function ConvocatoriasGruposGrid({ supabase }) {
     () => programs.filter((program) => types.has(program.tipo)),
     [programs, types],
   );
+
+  const ensambleMap = useMemo(() => {
+    const map = new Map();
+    for (const row of ensemblesList) {
+      map.set(String(row.value), row.label);
+    }
+    return map;
+  }, [ensemblesList]);
+
+  const goToRepertoire = (giraId) => {
+    const proceed = () =>
+      navigate(`/?tab=giras&view=REPERTOIRE&giraId=${giraId}`);
+    if (requestConvocatoriasGruposLeave(proceed)) proceed();
+  };
 
   const toggleType = (tipo) => {
     setTypes((prev) => {
@@ -543,7 +561,7 @@ export default function ConvocatoriasGruposGrid({ supabase }) {
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div ref={tableScrollRef} className="min-h-0 flex-1 overflow-auto">
         <table className="border-separate border-spacing-0 text-left">
           <thead>
             <tr>
@@ -557,15 +575,23 @@ export default function ConvocatoriasGruposGrid({ supabase }) {
                 return (
                   <th
                     key={program.id}
-                    title={`${title} · ${program.nombre_gira || ""}`}
                     className={`sticky top-0 z-20 min-w-[4.75rem] max-w-[5.5rem] border-b border-r px-1 py-2 text-center ${style.color}`}
                   >
-                    <div className="text-[10px] font-bold leading-tight">
-                      {shortDate(program.fecha_desde)}
-                    </div>
-                    <div className="mt-1 line-clamp-3 text-[10px] font-semibold leading-tight">
-                      {title}
-                    </div>
+                    <ProgramaHeaderTooltip
+                      programa={program}
+                      ensambleMap={ensambleMap}
+                      onRepertoire={goToRepertoire}
+                      scrollContainerRef={tableScrollRef}
+                      openOnHover
+                      triggerClassName="flex w-full flex-col items-center text-inherit"
+                    >
+                      <span className="text-[10px] font-bold leading-tight">
+                        {shortDate(program.fecha_desde)}
+                      </span>
+                      <span className="mt-1 line-clamp-3 text-[10px] font-semibold leading-tight">
+                        {title}
+                      </span>
+                    </ProgramaHeaderTooltip>
                   </th>
                 );
               })}

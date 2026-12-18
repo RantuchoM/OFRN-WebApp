@@ -195,7 +195,7 @@ export const CommandPaletteProvider = ({ children }) => {
         try {
             const { data } = await supabase
                 .from('programas')
-                .select('id, nombre_gira, nomenclador, mes_letra, fecha_desde, fecha_hasta')
+                .select('id, nombre_gira, nomenclador, mes_letra, fecha_desde, fecha_hasta, tipo')
                 .order('fecha_desde', { ascending: false });
 
             if (data) {
@@ -210,7 +210,8 @@ export const CommandPaletteProvider = ({ children }) => {
                         fechaDesde: gira.fecha_desde || null,
                         fechaHasta: gira.fecha_hasta || null,
                         aliases: programaSearchAliases(gira),
-                        icon: <IconMusic size={14} className="text-indigo-500" />,
+                        icon: <IconMusic size={14} />,
+                        programType: gira.tipo || "",
                         section: 'Historial de Giras',
                         // Al cambiar de gira, preservamos la misma "pantalla"
                         // (tab/view/subTab) y solo reemplazamos `giraId`.

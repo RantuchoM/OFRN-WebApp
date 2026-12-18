@@ -15,7 +15,7 @@ Asociar cada ensamble a una localidad (tabla `localidades`) como sede/base del g
 ## UI
 
 - [x] **Ensambles** (`EnsemblesView.jsx`): selector de localidad, **familia** (`id_familia`) y **cameratas CF multi-select** (`ensambles_cf`: CFVal/CFMon/CFMar/Jazz Band, solo no-cameratas) al editar cabecera (portal z-[100]); lectura en panel.
-- [x] **Ensayos estándar (proyección):** en `EnsemblesView` chips de día/horario/lugar + pestaña editable (`EnsambleProyeccionEnsayosEditor`) leyendo `ensamble_proyeccion_ensayos` (misma plantilla que Gestión → Informes → Proyección).
+- [x] **Ensayos estándar (proyección):** en `EnsemblesView` chips de día/horario/lugar + pestaña editable (`EnsambleProyeccionEnsayosEditor`) leyendo `ensamble_proyeccion_ensayos` (misma plantilla que Gestión → Informes → Proyección). Locación: `LocationSelectWithCreate`.
 - [x] **Ensayos de agenda 2027** materializados desde esa plantilla × tramos (`supabase/seed_ensayos_ensambles_proyeccion_2027.sql`); ES/CPAT excluidos (carga previa manual).
 - [x] **Datos** (`DataView.jsx` → `UniversalTable`): columna `id_localidad` editable en pestaña Ensambles.
 - [x] En el listado de integrantes vigentes, la tarjeta es informativa: la baja solo se carga desde el control **Cargar baja** o editando su fecha, nunca al hacer clic en el resto de la tarjeta.

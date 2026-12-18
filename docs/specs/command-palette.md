@@ -1,7 +1,7 @@
 # Command Palette (Ctrl+K)
 
 ## Objetivo
-Menú de navegación rápida accesible con **Ctrl+K** / **Cmd+K**, con respaldo **Ctrl+Shift+K** / **Cmd+Shift+K** (cuando el navegador se queda con Ctrl+K, p. ej. barra de búsqueda), y desde el botón de la barra superior.
+Menú de navegación rápida accesible con **Ctrl+K** / **Cmd+K**, con respaldo **Ctrl+Shift+K** / **Cmd+Shift+K** (cuando el navegador se queda con Ctrl+K, p. ej. barra de búsqueda), desde la barra de la cabecera (desde `md`) y, en el celular, desde la lupita junto al menú (`md:hidden`).
 
 ## Archivos
 | Archivo | Rol |
@@ -10,7 +10,7 @@ Menú de navegación rápida accesible con **Ctrl+K** / **Cmd+K**, con respaldo 
 | `src/components/ui/CommandPalette.jsx` | UI modal (portal a `document.body`, `z-[200]`) con búsqueda |
 | `src/components/ui/CommandPaletteEntityOverlays.jsx` | Portales de `WorkForm` (`z-[9999]`) y `MusicianForm` (`z-[100]`) |
 | `src/utils/commandPaletteEntitySearch.js` | Búsqueda limitada de obras e integrantes (`~*` + ranking cliente; pool 120/token, UI 20) |
-| `src/components/ui/CommandBarTrigger.jsx` | Botón que dispara `open-command-palette` |
+| `src/components/ui/CommandBarTrigger.jsx` | Botón que dispara `open-command-palette`. `variant="bar"` en escritorio; `variant="icon"` (lupita) en la cabecera móvil |
 | `src/constants/managementPalette.js` | **Fuente de verdad** para rutas de informes de Gestión en Ctrl+K |
 
 ## Secciones del menú
@@ -18,7 +18,7 @@ Menú de navegación rápida accesible con **Ctrl+K** / **Cmd+K**, con respaldo 
 2. **Acciones locales** — registradas por componentes vía `useCommandPalette`
 3. **General / Gestión / Ayuda** — navegación global filtrada por rol
 4. **Informes de Gestión** — un comando por informe (`/management/{slug}`)
-5. **Historial de Giras** — acceso directo a programas desde DB. A igual relevancia de texto, la más próxima a hoy va primero (0 si la fecha de hoy cae en el rango; si no, días al extremo más cercano). El desempate de longitud del rótulo no la adelanta.
+5. **Historial de Giras** — acceso directo a programas desde DB. A igual relevancia de texto, la más próxima a hoy va primero (0 si la fecha de hoy cae en el rango; si no, días al extremo más cercano). El desempate de longitud del rótulo no la adelanta. Cada fila se tiñe según `programas.tipo` (índigo Sinfónico, fucsia Camerata, esmeralda Ensamble, ámbar Jazz Band, celeste Comisión) con borde y acento izquierdo. El resto de Comandos es menú interno (slate, mismo borde). La fila activa no se pinta de índigo sólido: oscurece su tono y suma un anillo índigo.
 
 Personas y repertorio no son comandos de la lista. Se entra con el selector de arriba (Tab). Al abrir Ctrl+K no hay fetch de `obras` ni `integrantes`.
 
@@ -118,6 +118,8 @@ No hace falta duplicar la URL en más sitios: `buildManagementPaletteCommands()`
 - [x] Repertorio en Ctrl+K: el título se muestra sin etiquetas HTML del texto enriquecido
 - [x] Atajo de respaldo **Ctrl/Cmd+Shift+K** (mismo toggle que Ctrl/Cmd+K; `e.key` normalizado a minúscula para que Shift no rompa el match)
 - [x] Vista Repertorio: fondo de fila según `obras.estado` (misma familia que Archivo y programa; `getObraEstadoPaletteRowClass`). La selección no tapa el color.
+- [x] Cabecera móvil: lupita (`CommandBarTrigger variant="icon"`, `md:hidden`) junto al menú abre la paleta. Desde `md` sigue la barra de texto.
+- [x] Vista Comandos: el historial usa el color de `programas.tipo` (misma familia que `PROGRAM_TYPES`: índigo Sinfónico, fucsia Camerata, esmeralda Ensamble, ámbar Jazz Band, celeste Comisión). El resto de la pestaña es menú interno (slate). Cada fila lleva borde y un acento a la izquierda; la activa oscurece ese tono y suma anillo índigo, sin pintar de índigo sólido.
 
 ## Búsqueda de obras y personas (dos pasos, sin volcar tablas)
 

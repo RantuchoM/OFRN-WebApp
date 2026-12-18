@@ -11,7 +11,7 @@ Quien puede abrir Gestión ve la grilla. Solo `isEditor` (admin, editor, curador
 
 ## Grilla
 
-Columnas: programas del filtro, por `fecha_desde`. Encabezado con el color de `PROGRAM_TYPES`. El cuerpo de la columna usa el mismo tono, atenuado. La primera columna queda fija.
+Columnas: programas del filtro, por `fecha_desde`. Encabezado con el color de `PROGRAM_TYPES` (fecha y nomenclador). Pasar el mouse o hacer click abre el mismo popover que Convocatorias: Informe (`ProgramaHeaderTooltip`): tipo, zona, nomenclador, fechas, localidades, título, convocatoria y enlace al repertorio. El click deja el popover fijo hasta otro click, Escape o scroll. El cuerpo de la columna usa el mismo tono, atenuado. La primera columna queda fija.
 
 Filas: familias (`Cuerdas`, `Maderas`, `Bronces`, `Percusión`) y, en el mismo bloque, el ensamble `Prod.` (convocatoria de ensamble, no familia). Después un separador, las cameratas (nombre que empieza con CF, más Jazz Band), otro separador, y abajo los ensambles regionales (`listEnsamblesForServiciosReport`: sin CF, sin Jazz Band, sin Prueba, sin Prod.).
 

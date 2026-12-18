@@ -32,7 +32,7 @@ Visualizar en un cuadro de doble entrada la participación de integrantes en los
      - Orden por defecto: Por `id_instrumento` (prioridad orquestal). Con «Ordenar por servicios realizados»: por Total descendente.
    - **Eje X (Columnas):** Programas.
      - Etiqueta: `nomenclador` + `mes_letra`.
-     - Click en cabecera: popover tipo mini `GiraCard` (móvil slide 1) con tipo/zona, fechas, localidades, título/subtítulo, ensambles/familias convocados y excluidos (`giras_fuentes`), y enlace a repertorio.
+     - Click en cabecera: popover tipo mini `GiraCard` (móvil slide 1) con tipo/zona, fechas, localidades, título/subtítulo, ensambles/familias convocados y excluidos (`giras_fuentes`), y enlace a repertorio. El componente es `ProgramaHeaderTooltip`.
      - Link: Acceso directo a la sección de repertorio del programa.
      - Orden: Cronológico ascendente.
 5. **Intersección:**

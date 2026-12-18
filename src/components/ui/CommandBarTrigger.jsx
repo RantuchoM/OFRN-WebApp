@@ -1,12 +1,26 @@
 import React from 'react';
 import { IconSearch } from './Icons';
 
-export const CommandBarTrigger = ({ className = "" }) => {
+export const CommandBarTrigger = ({ className = "", variant = "bar" }) => {
   // Lógica nativa pura: Despacha un evento personalizado al navegador
   const handleClick = () => {
     const event = new CustomEvent('open-command-palette');
     window.dispatchEvent(event);
   };
+
+  if (variant === "icon") {
+    return (
+      <button
+        type="button"
+        onClick={handleClick}
+        title="Buscar"
+        aria-label="Abrir búsqueda"
+        className={`p-1.5 text-slate-600 hover:text-indigo-600 hover:bg-slate-100 rounded-lg shrink-0 ${className}`}
+      >
+        <IconSearch size={22} />
+      </button>
+    );
+  }
 
   return (
     <button
