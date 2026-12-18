@@ -1,6 +1,7 @@
 import React from "react";
 import { IconCheck, IconX } from "../../ui/Icons";
 import TransporteOficialBadge from "./TransporteOficialBadge";
+import CombustibleMontoLinea from "./CombustibleMontoLinea";
 
 const EDIT_CATEGORIA_OPTIONS = [
   { key: "PASAJEROS", label: "Pasajeros", activeClass: "text-slate-800" },
@@ -16,6 +17,7 @@ export default function TransportEditForm({
   defaultTransporteId,
   onSave,
   onCancel,
+  combustible,
 }) {
   return (
     <div className="flex-1 min-w-0 space-y-3" onClick={(e) => e.stopPropagation()}>
@@ -103,6 +105,40 @@ export default function TransportEditForm({
         </div>
         <div>
           <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1 block">
+            Km internos
+          </label>
+          <input
+            type="number"
+            min="0"
+            step="1"
+            value={editFormData.km_internos ?? 0}
+            onChange={(e) =>
+              setEditFormData({ ...editFormData, km_internos: e.target.value })
+            }
+            className="w-full border border-indigo-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-200 outline-none"
+            placeholder="0"
+            title="Se suman al kilómetro de la ruta antes de calcular litros y pesos"
+          />
+        </div>
+        <div>
+          <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1 block">
+            Consumo
+          </label>
+          <input
+            type="number"
+            min="0.1"
+            step="0.1"
+            value={editFormData.km_por_unidad ?? ""}
+            onChange={(e) =>
+              setEditFormData({ ...editFormData, km_por_unidad: e.target.value })
+            }
+            className="w-full border border-indigo-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-200 outline-none"
+            placeholder="km/L o m³"
+            title="Km por litro o m³ de este vehículo. Vacío usa el consumo compartido."
+          />
+        </div>
+        <div>
+          <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1 block">
             Costo
           </label>
           <input
@@ -137,6 +173,16 @@ export default function TransportEditForm({
           </select>
         </div>
       </div>
+
+      {combustible ? (
+        <CombustibleMontoLinea
+          entrada={combustible.entrada}
+          catalogo={combustible.catalogo}
+          consumos={combustible.consumos}
+          kmInternos={editFormData.km_internos}
+          kmPorUnidad={editFormData.km_por_unidad}
+        />
+      ) : null}
 
       <label className="flex items-center gap-2 cursor-pointer select-none">
         <input

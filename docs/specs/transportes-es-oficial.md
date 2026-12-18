@@ -28,6 +28,7 @@ ALTER TABLE public.transportes
 - Patente en PDF (`patente`): override → logística de tabla → travel del lote → buses del integrante (`transportes.patente` || `giras_transportes.patente`).
 - [x] **Patente visible/editable en Gira → Transportes (2026-12-02):** la placa del card usa `giras_transportes.patente` con fallback a `transportes.patente`. El formulario de edición permite cargar/override por unidad de gira (útil en charters sin patente de catálogo).
 - Un override manual en `true` sigue valiendo; si el vehículo es oficial, el check no se puede apagar (el PDF debe coincidir con la flota).
+- [x] **Combustible estimado (2026-12-18):** al editar el transporte se ve el monto de ida y la vuelta (×2) del recorrido de sus paradas, más `giras_transportes.km_internos` (default 0, se suman al km redondeado antes de litros y pesos) y `km_por_unidad` (consumo propio; null usa el compartido). En Viáticos el encabezado de Combustible es solo un botón: abre un modal con las opciones precalculadas, montos editables y copiar. Los km internos de cada fila del modal son de esa sesión (default 0) y no pisan `giras_transportes.km_internos`. No escribe `gasto_combustible`. Detalle en `docs/specs/combustible-ruta.md`.
 
 ## UI
 

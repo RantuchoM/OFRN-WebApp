@@ -129,6 +129,20 @@ export const MANAGEMENT_PALETTE_ENTRIES = [
     ],
   },
   {
+    slug: "combustible",
+    id: "mgmt-combustible",
+    label: "Gestión: Combustible de ruta",
+    section: "Informes de Gestión",
+    aliases: [
+      "nafta",
+      "gasoil",
+      "gnc",
+      "kilometros",
+      "ruta0",
+      "consumo",
+    ],
+  },
+  {
     id: "mgmt-horas",
     label: "Horas",
     section: "Informes de Gestión",

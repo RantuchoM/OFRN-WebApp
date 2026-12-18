@@ -58,6 +58,10 @@ import TransportVehicleIdentity, {
 } from "../../components/giras/transport/TransportVehicleIdentity";
 import ChoferPickerDropdown from "../../components/giras/transport/ChoferPickerDropdown";
 import TransportEditForm from "../../components/giras/transport/TransportEditForm";
+import CombustibleMontoLinea, {
+  CampoConsumoTransporte,
+} from "../../components/giras/transport/CombustibleMontoLinea";
+import { useCombustibleDeTransportes } from "../../hooks/useCombustibleDeTransportes";
 import TransportCardActions from "../../components/giras/transport/TransportCardActions";
 import CombinedStopsExportModal from "../../components/giras/transport/CombinedStopsExportModal";
 import {
@@ -337,6 +341,17 @@ export default function GirasTransportesManager({
   const [localitiesList, setLocalitiesList] = useState([]);
   const [musiciansList, setMusiciansList] = useState([]);
   const [transportEvents, setTransportEvents] = useState({});
+  const gruposCombustible = useMemo(
+    () =>
+      (transports || []).map((t) => ({
+        id: t.id,
+        nombre: t.transportes?.nombre || "",
+        icon: t.transportes?.icon || "",
+        eventos: transportEvents[t.id] || [],
+      })),
+    [transports, transportEvents],
+  );
+  const combustibleDeTransportes = useCombustibleDeTransportes(gruposCombustible);
   const [transportGruposMap, setTransportGruposMap] = useState(() => new Map());
   const [gruposAssignTarget, setGruposAssignTarget] = useState(null);
   const hasGiraGrupos = (giraGrupos || []).length > 0;
@@ -879,7 +894,7 @@ export default function GirasTransportesManager({
       const { data: list } = await supabase
         .from("giras_transportes")
         .select(
-          `id, detalle, costo, capacidad_maxima, patente, id_transporte, id_chofer, categoria_logistica, transportes ( id, nombre, patente, icon, documentacion, es_oficial ), chofer:integrantes!giras_transportes_id_chofer_fkey ( id, nombre, apellido, nombre_preferencia, apellido_preferencia, dni, link_carnet, link_dni_img )`,
+          `id, detalle, costo, capacidad_maxima, patente, id_transporte, id_chofer, categoria_logistica, km_internos, km_por_unidad, transportes ( id, nombre, patente, icon, documentacion, es_oficial ), chofer:integrantes!giras_transportes_id_chofer_fkey ( id, nombre, apellido, nombre_preferencia, apellido_preferencia, dni, link_carnet, link_dni_img )`,
         )
         .eq("id_gira", giraId)
         .order("id");
@@ -891,7 +906,7 @@ export default function GirasTransportesManager({
         const { data: evts } = await supabase
           .from("eventos")
           .select(
-            `id, fecha, hora_inicio, hora_fin, descripcion, id_tipo_evento, visible_agenda, id_gira_transporte, id_locacion, is_deleted, locaciones(nombre, direccion, localidades(localidad)), eventos_grupos ( id_grupo, giras_grupos ( id, nombre, color ) )`,
+            `id, fecha, hora_inicio, hora_fin, descripcion, id_tipo_evento, visible_agenda, id_gira_transporte, id_locacion, is_deleted, locaciones(id_localidad, nombre, direccion, localidades(id, localidad)), eventos_grupos ( id_grupo, giras_grupos ( id, nombre, color ) )`,
           )
           .in("id_gira_transporte", tIds)
           .eq("is_deleted", false)
@@ -1928,6 +1943,8 @@ export default function GirasTransportesManager({
       patente: String(t.patente || t.transportes?.patente || "").trim(),
       capacidad: t.capacidad_maxima || "",
       costo: t.costo || "",
+      km_internos: t.km_internos ?? 0,
+      km_por_unidad: t.km_por_unidad ?? "",
       categoria_logistica,
       id_chofer: t.id_chofer ? String(t.id_chofer) : "",
       es_oficial: t.transportes?.es_oficial === true,
@@ -1970,6 +1987,16 @@ export default function GirasTransportesManager({
             ? parseInt(editFormData.capacidad, 10)
             : null,
           costo: parseFloat(editFormData.costo) || 0,
+          km_internos: (() => {
+            const n = Number(String(editFormData.km_internos ?? 0).replace(",", "."));
+            return Number.isFinite(n) && n > 0 ? Math.round(n * 10) / 10 : 0;
+          })(),
+          km_por_unidad: (() => {
+            const raw = String(editFormData.km_por_unidad ?? "").trim();
+            if (!raw) return null;
+            const n = Number(raw.replace(",", "."));
+            return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
+          })(),
           categoria_logistica: editFormData.categoria_logistica,
           id_chofer: editFormData.id_chofer
             ? parseInt(editFormData.id_chofer, 10)
@@ -2687,6 +2714,11 @@ export default function GirasTransportesManager({
                         defaultTransporteId={t.id_transporte}
                         onSave={saveTransportChanges}
                         onCancel={cancelEditingTransport}
+                        combustible={{
+                          entrada: combustibleDeTransportes.porId[t.id],
+                          catalogo: combustibleDeTransportes.catalogo,
+                          consumos: combustibleDeTransportes.consumos,
+                        }}
                       />
                     ) : (
                       <>
@@ -2727,6 +2759,25 @@ export default function GirasTransportesManager({
                           >
                             {t.detalle || "Sin detalle"}
                           </h4>
+                          <CombustibleMontoLinea
+                            compact
+                            entrada={combustibleDeTransportes.porId[t.id]}
+                            catalogo={combustibleDeTransportes.catalogo}
+                            consumos={combustibleDeTransportes.consumos}
+                            kmInternos={t.km_internos}
+                            kmPorUnidad={t.km_por_unidad}
+                          />
+                          <CampoConsumoTransporte
+                            transporte={t}
+                            consumos={combustibleDeTransportes.consumos}
+                            onGuardado={(valor) =>
+                              setTransports((prev) =>
+                                prev.map((row) =>
+                                  row.id === t.id ? { ...row, km_por_unidad: valor } : row,
+                                ),
+                              )
+                            }
+                          />
                           <div className="flex flex-wrap items-center gap-1 min-w-0">
                           {hasGiraGrupos && (
                             <div

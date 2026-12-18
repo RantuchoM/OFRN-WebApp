@@ -176,6 +176,14 @@ entrypoint = "./functions/seating-jefe-marko-cron/index.ts"
 # Header: x-db-backup-cron-secret (o x-seating-jefe-marko-cron-secret).
 # Envía SEATING_CAMBIO_JEFE_RESUMEN si el lote lleva ~1h sin notificar.
 
+[functions.precios-combustible]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/precios-combustible/index.ts"
+# Promedios recortados del CSV de precios en surtidor (Secretaría de Energía).
+# Lo llama Gestión → Combustible de ruta, con región sa-east-1 y corte a los 12 s.
+# Si Energía no responde, no pisa combustible_precios. El navegador no baja el CSV (CORS).
+
 [functions.imslp-youtube-daily-cron]
 enabled = true
 verify_jwt = false

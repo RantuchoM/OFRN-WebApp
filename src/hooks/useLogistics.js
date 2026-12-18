@@ -414,6 +414,12 @@ export const calculateLogisticsSummary = (
           transportMap[tid]?.patente ||
           "",
         es_oficial: transportMap[tid]?.transportes?.es_oficial === true,
+        icon: transportMap[tid]?.transportes?.icon || "",
+        km_internos: Number(transportMap[tid]?.km_internos) || 0,
+        km_por_unidad:
+          transportMap[tid]?.km_por_unidad == null
+            ? null
+            : Number(transportMap[tid].km_por_unidad),
         vehicleDocumentation: transportMap[tid]?.transportes?.documentacion || "",
         id_chofer: transportMap[tid]?.id_chofer || null,
         chofer: transportMap[tid]?.chofer || null,

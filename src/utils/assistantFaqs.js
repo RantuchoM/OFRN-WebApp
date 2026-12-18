@@ -1032,8 +1032,16 @@ export const ASSISTANT_FAQS = [
     screen: "management",
     question: "¿Qué hay en Gestión?",
     answer:
-      "Hub /management: Espacios, Informes Seating, Instrumentación, Convocatorias, Ensayos, Asistencia, Conciertos, Audiencia. No reemplaza Logística de cada gira.",
+      "Hub /management: Espacios, Informes Seating, Instrumentación, Convocatorias, Ensayos, Asistencia, Conciertos, Audiencia, Combustible de ruta. No reemplaza Logística de cada gira.",
     keywords: ["gestion", "hub", "management"],
+  },
+  {
+    id: "mgmt-combustible",
+    screen: "management",
+    question: "¿Cómo estimo el combustible de una ruta?",
+    answer:
+      "Gestión → Combustible de ruta: cargá las localidades en orden y calculá. Muestra km (ruta más rápida de OpenStreetMap), litros o m³ y un total por auto, combi, micro y GNC. Los precios salen de la Secretaría de Energía y se pueden corregir. «Ver en Ruta0» abre la misma secuencia.",
+    keywords: ["combustible", "nafta", "gasoil", "gnc", "kilometros", "ruta0", "consumo"],
   },
   {
     id: "mgmt-seating",

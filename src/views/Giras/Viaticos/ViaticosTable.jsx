@@ -45,6 +45,8 @@ import {
 } from "../../../utils/blockNumberInputWheel";
 import DiasComputablesHelp from "./DiasComputablesHelp";
 import { defaultMotivoViaticosForPerson } from "../../../utils/viaticosExportMotivoLugar";
+import { BotonCalculadoraCombustible } from "../../../components/giras/transport/CalculadoraCombustibleModal";
+import { useCombustibleDeTransportes } from "../../../hooks/useCombustibleDeTransportes";
 
 // --- HELPERS DE FORMATO ---
 const formatDateShort = (dateStr) => {
@@ -588,6 +590,33 @@ export default function ViaticosTable({
   const [sortMode, setSortMode] = useState(readViaticosSortMode);
   const isHistorical = onUseHistoricalCalcChange ? useHistoricalCalc : useHistoricalLocal;
 
+  const gruposCombustible = useMemo(() => {
+    const byId = new Map();
+    Object.values(logisticsTransportsByPerson || {}).forEach((list) => {
+      (list || []).forEach((transporte) => {
+        if (transporte?.id == null || byId.has(transporte.id)) return;
+        byId.set(transporte.id, {
+          id: transporte.id,
+          nombre: transporte.nombre || "",
+          detalle: transporte.detalle || "",
+          icon: transporte.icon || "",
+          kmInternos: Number(transporte.km_internos) || 0,
+          kmPorUnidad:
+            transporte.km_por_unidad == null || transporte.km_por_unidad === ""
+              ? null
+              : Number(transporte.km_por_unidad),
+          eventos: (allEvents || []).filter(
+            (evt) =>
+              String(evt.id_gira_transporte) === String(transporte.id) &&
+              evt.is_deleted !== true,
+          ),
+        });
+      });
+    });
+    return [...byId.values()];
+  }, [logisticsTransportsByPerson, allEvents]);
+  const combustibleDeTransportes = useCombustibleDeTransportes(gruposCombustible);
+
   const setSortModeAndPersist = (mode) => {
     setSortMode(mode);
     writeViaticosSortMode(mode);
@@ -978,7 +1007,7 @@ export default function ViaticosTable({
                   FINANCIAL_COLS.map((col, idx) => (
                     <th
                       key={idx}
-                      className={`px-2 py-3 text-right min-w-[100px] sticky top-0 z-30 border-b 
+                      className={`px-2 py-3 text-right min-w-[100px] sticky top-0 z-30 border-b
                         ${
                           showExpenses && showRendiciones
                             ? "bg-slate-100 text-slate-700 border-slate-200"
@@ -987,7 +1016,17 @@ export default function ViaticosTable({
                               : "bg-emerald-50 text-emerald-800 border-emerald-100"
                         }`}
                     >
-                      {col.label}
+                      {col.exp === "gasto_combustible" ? (
+                        <div className="inline-flex items-center justify-end gap-1">
+                          <span>{col.label}</span>
+                          <BotonCalculadoraCombustible
+                            grupos={gruposCombustible}
+                            combustible={combustibleDeTransportes}
+                          />
+                        </div>
+                      ) : (
+                        col.label
+                      )}
                     </th>
                   ))}
 

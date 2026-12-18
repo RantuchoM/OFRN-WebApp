@@ -1129,6 +1129,7 @@ const ProtectedApp = ({ initialTab }) => {
               "constancias",
               "plantillas_mails",
               "modelos_logistica",
+              "combustible",
             ]}
           />
         );

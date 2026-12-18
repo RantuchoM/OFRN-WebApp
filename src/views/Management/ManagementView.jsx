@@ -24,6 +24,7 @@ import {
   IconFileText,
   IconMail,
   IconHotel,
+  IconCar,
 } from "../../components/ui/Icons";
 import { VenuesManager } from "../../components/management/VenuesManager";
 import SeatingReports from "./SeatingReports";
@@ -39,6 +40,7 @@ import ContratacionesHub from "./ContratacionesHub";
 import ConstanciasHub from "./ConstanciasHub";
 import MailPlantillasHub from "./MailPlantillasHub";
 import LogisticaReglasModelosHub from "./LogisticaReglasModelosHub";
+import CombustibleRutaPanel from "./CombustibleRutaPanel";
 import ManagementSectionCard from "./ManagementSectionCard";
 import ConvocatoriasGruposGrid from "./ConvocatoriasGruposGrid";
 import { requestConvocatoriasGruposLeave } from "../../utils/convocatoriasGruposLeaveGuard";
@@ -59,6 +61,7 @@ const DEFAULT_SECTIONS = [
   "constancias",
   "plantillas_mails",
   "modelos_logistica",
+  "combustible",
 ];
 
 const HOME_VIEW = "home";
@@ -110,6 +113,7 @@ const SECTION_ORDER = [
   "constancias",
   "plantillas_mails",
   "modelos_logistica",
+  "combustible",
 ];
 
 const SECTION_CONFIG = {
@@ -307,6 +311,19 @@ const SECTION_CONFIG = {
     iconClasses:
       "bg-teal-50 text-teal-600 group-hover:bg-teal-600 group-hover:text-white",
     titleClasses: "text-teal-900 group-hover:text-teal-700",
+  },
+  combustible: {
+    title: "Combustible de ruta",
+    tabLabel: "Combustible",
+    subtitle: "Distancia, consumo y precio por tipo de combustible",
+    description:
+      "Estimá kilómetros de una ruta con paradas y el costo en nafta, gasoil y GNC. Los precios salen del archivo oficial de surtidor y se pueden corregir.",
+    icon: IconCar,
+    cardClasses:
+      "border-orange-100 hover:border-orange-300 hover:shadow-md focus-visible:ring-orange-300",
+    iconClasses:
+      "bg-orange-50 text-orange-700 group-hover:bg-orange-600 group-hover:text-white",
+    titleClasses: "text-orange-900 group-hover:text-orange-800",
   },
   horas: {
     title: "Horas",
@@ -677,6 +694,9 @@ export default function ManagementView({
               <LogisticaReglasModelosHub supabase={supabase} />
             </div>
           )}
+        {activeTab === "combustible" && enabledSections.has("combustible") && (
+          <CombustibleRutaPanel supabase={supabase} />
+        )}
       </div>
     </div>
   );

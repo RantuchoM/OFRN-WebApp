@@ -71,6 +71,7 @@ const MANAGEMENT_SECTION_LABELS = {
   viaticos_seguimiento: "Seguimiento viáticos",
   contrataciones: "Contrataciones",
   constancias: "Constancias",
+  combustible: "Combustible de ruta",
 };
 
 const PUBLIC_ROUTE_LABELS = [
