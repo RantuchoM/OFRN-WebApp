@@ -50,11 +50,20 @@ export default function LocationSelectWithCreate({
     }
   }, [modalOpen, fetchLocalidades]);
 
+  const sortedOptions = useMemo(() => {
+    const list = Array.isArray(options) ? [...options] : [];
+    return list.sort((a, b) => {
+      const aName = String(a?.nombre || a?.label || "").trim();
+      const bName = String(b?.nombre || b?.label || "").trim();
+      return aName.localeCompare(bName, "es", { sensitivity: "base" });
+    });
+  }, [options]);
+
   const selectedPlaceName = useMemo(() => {
-    const match = (options || []).find((o) => String(o.id) === String(value));
+    const match = sortedOptions.find((o) => String(o.id) === String(value));
     const label = String(match?.label || match?.nombre || "").trim();
     return label || "este lugar";
-  }, [options, value]);
+  }, [sortedOptions, value]);
 
   useEffect(() => {
     if (!intentOpen) return undefined;
@@ -119,7 +128,7 @@ export default function LocationSelectWithCreate({
     <div className={`flex rounded-lg overflow-hidden border border-slate-300 bg-white ${className}`}>
       <div className="flex-1 min-w-0 border-r border-slate-200">
         <SearchableSelect
-          options={options}
+          options={sortedOptions}
           value={value}
           onChange={onChange}
           placeholder={placeholder}

@@ -6,6 +6,7 @@ import {
   IconBed,
   IconCopy,
 } from "../../components/ui/Icons";
+import SearchableSelect from "../../components/ui/SearchableSelect";
 import { formatTramoTitle } from "../../utils/giraTramos";
 
 const BOOKING_SELECT =
@@ -37,6 +38,12 @@ function tramoLabelForBooking(booking, segmentRows, segmentSpecs, defaultSegment
     return formatTramoTitle(idx, spec?.fecha_desde, spec?.fecha_hasta);
   }
   return "Tramo";
+}
+
+function programLabel(p) {
+  return `${p.mes_letra || ""} | ${p.nomenclador || ""} — ${p.nombre_gira || ""}${
+    p.zona ? ` (${p.zona})` : ""
+  }`;
 }
 
 /**
@@ -207,10 +214,14 @@ export default function ImportHotelModal({
 
   const canImportAll = bookings.length > 1;
 
-  const programLabel = (p) =>
-    `${p.mes_letra || ""} | ${p.nomenclador || ""} — ${p.nombre_gira || ""}${
-      p.zona ? ` (${p.zona})` : ""
-    }`;
+  const programOptions = useMemo(
+    () =>
+      programas.map((p) => ({
+        id: p.id,
+        label: programLabel(p),
+      })),
+    [programas],
+  );
 
   const bookingLabel = (b) => {
     const hotel = b.hoteles?.nombre || "Hotel";
@@ -324,23 +335,27 @@ export default function ImportHotelModal({
                     Cargando programas…
                   </div>
                 ) : (
-                  <select
-                    className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white"
-                    value={selectedProgramId}
-                    onChange={(e) => setSelectedProgramId(e.target.value)}
-                    disabled={importing || programas.length === 0}
+                  <div
+                    className={
+                      importing || programas.length === 0
+                        ? "pointer-events-none opacity-60"
+                        : undefined
+                    }
                   >
-                    <option value="">
-                      {programas.length === 0
-                        ? "— Sin programas —"
-                        : "— Elegir programa —"}
-                    </option>
-                    {programas.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {programLabel(p)}
-                      </option>
-                    ))}
-                  </select>
+                    <SearchableSelect
+                      options={programOptions}
+                      value={selectedProgramId || null}
+                      onChange={(id) =>
+                        setSelectedProgramId(id != null ? String(id) : "")
+                      }
+                      placeholder={
+                        programas.length === 0
+                          ? "— Sin programas —"
+                          : "Buscar programa…"
+                      }
+                      clearable
+                    />
+                  </div>
                 )}
               </div>
             </>

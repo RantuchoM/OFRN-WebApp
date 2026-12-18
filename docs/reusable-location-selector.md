@@ -26,6 +26,7 @@ Crear un selector de locaciones estandarizado que permita la creación rápida d
     - Aforo (capacidad)
     - Email
 - **Comportamiento**:
+    - Las `options` se muestran ordenadas alfabéticamente por nombre de locación (`nombre` o, si no viene, `label`), con `localeCompare('es')`, independientemente del orden que pase el padre.
     - Tras insertar en `locaciones`, el componente invoca `onRefresh()` y ejecuta `onChange(newId)` para que el formulario quede actualizado.
 
 ## Ubicación

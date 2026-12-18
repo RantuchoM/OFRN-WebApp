@@ -26,6 +26,8 @@ En la revisión del código (`RoomingManager`, `useLogistics`, `useGiraRoster`) 
 
 **Completado:** modal de importación (`ImportHotelModal.jsx`), `handleImportHotel` con inserción de reserva + habitaciones en bloque, preview por programa/hotel, filtro por defecto `tipo === 'Sinfónico'`, layout de columnas `h-[calc(100vh-200px)]` en desktop.
 
+**Completado (UX):** el listado «Programa origen» usa `SearchableSelect` (buscable), no un `<select>` nativo.
+
 **Completado (multi-tramo):** resolución de tramo activo por `indice` sin fallback silencioso al tramo 0; alta/traslado de hoteles con `id_segmento` correcto; validación de duplicados por tramo; filtro `visibleBookings` alineado con `bookingBelongsToSegment`.
 
 **Completado (BD):** migración `20260610130000_programas_hospedajes_multi_tramo_hotel.sql` — elimina `unique_program_hotel` y usa índices únicos parciales `(id_programa, id_hotel, id_segmento)` con tramo, o `(id_programa, id_hotel)` solo si `id_segmento` es NULL.
