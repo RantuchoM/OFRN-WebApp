@@ -199,7 +199,9 @@ export const CommandPaletteProvider = ({ children }) => {
     const fetchGiras = async () => {
         try {
             const restrictToVisible =
-              (role === "personal" || role === "consulta_personal") &&
+              (role === "personal" ||
+                role === "consulta_personal" ||
+                role === "musico") &&
               user.id !== "guest-general" &&
               !isDifusion;
 

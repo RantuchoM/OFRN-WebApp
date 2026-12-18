@@ -382,7 +382,9 @@ async function fetchAuthenticatedGiras(
   },
 ) {
   const isPersonalRoleForDB =
-    (userRole === "consulta_personal" || userRole === "personal") &&
+    (userRole === "consulta_personal" ||
+      userRole === "personal" ||
+      userRole === "musico") &&
     user.id !== "guest-general" &&
     !isDifusion;
 

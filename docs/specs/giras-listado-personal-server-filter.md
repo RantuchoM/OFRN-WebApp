@@ -2,7 +2,7 @@
 
 ## Problema
 
-El listado (`useGirasList`) para rol `personal` / `consulta_personal` bajaba **todos** los programas del rango con nómina + eventos anidados y filtraba en el cliente. En celulares eso provocaba flash/blanco (presión de memoria) al entrar a Giras.
+El listado (`useGirasList`) para rol `personal` / `consulta_personal` / `musico` bajaba **todos** los programas del rango con nómina + eventos anidados y filtraba en el cliente. En celulares eso provocaba flash/blanco (presión de memoria) al entrar a Giras. `musico` entra en la misma rama (`fetchPersonalGiras` / `list_programa_ids_visibles`).
 
 ## Solución
 
@@ -28,7 +28,7 @@ Migración `20261107121500_programa_visible_cobertura_listado.sql`. Enrich de la
 ## Hecho
 
 - [x] Migración `20261104140000_list_programa_ids_visibles.sql`
-- [x] Rama personal en `useGirasList`
+- [x] Rama personal en `useGirasList` (también rol `musico`)
 - [x] Year summary vía RPC
 - [x] Skip `fetchIntegrantesList` para personal puro
 - [x] Cobertura: listado + tags + Agenda solo para quien cubre (`20261107121500`)
