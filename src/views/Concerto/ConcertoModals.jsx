@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { IconX } from "../../components/ui/Icons";
+import AudicionLabel from "../../components/repertoire/AudicionLabel";
 import SearchableSelect from "../../components/ui/SearchableSelect";
 import { useConfirmDialog } from "../../hooks/useConfirmDialog";
 
@@ -265,7 +266,7 @@ export function ParticipanteModal({
           />
         </div>
         <label className="block text-xs font-bold uppercase text-slate-500">
-          Audición con orquesta
+          <AudicionLabel conOrquesta />
           <input
             className={`${fieldClass} mt-1 normal-case`}
             value={fragmentoOrquesta}
@@ -273,7 +274,7 @@ export function ParticipanteModal({
           />
         </label>
         <label className="block text-xs font-bold uppercase text-slate-500">
-          Audición sin orquesta
+          <AudicionLabel conOrquesta={false} />
           <input
             className={`${fieldClass} mt-1 normal-case`}
             value={fragmentoSolista}

@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import RepertoireWorkPickerModal, {
   RichTextPreview,
 } from "../../components/repertoire/RepertoireWorkPickerModal";
+import AudicionLabel from "../../components/repertoire/AudicionLabel";
 import FimbaRichTextEditor from "../Fimba/FimbaRichTextEditor";
 import {
   IconCheck,
@@ -140,7 +141,7 @@ function PropuestaCampos({ form, setForm, disabled }) {
         />
       </label>
       <label className="block text-xs font-bold uppercase text-slate-500 sm:col-span-2">
-        Audición con orquesta
+        <AudicionLabel conOrquesta />
         <textarea
           className={`${fieldClass} mt-1 min-h-[4.5rem] resize-y normal-case`}
           value={form.fragmentoOrquesta}
@@ -151,7 +152,7 @@ function PropuestaCampos({ form, setForm, disabled }) {
         />
       </label>
       <label className="block text-xs font-bold uppercase text-slate-500 sm:col-span-2">
-        Audición sin orquesta
+        <AudicionLabel conOrquesta={false} />
         <textarea
           className={`${fieldClass} mt-1 min-h-[4.5rem] resize-y normal-case`}
           value={form.fragmentoSolista}
@@ -211,11 +212,15 @@ function PropuestaDetalle({ participante }) {
         </dd>
       </div>
       <div className="sm:col-span-2">
-        <dt className="text-xs font-bold uppercase text-slate-500">Audición con orquesta</dt>
+        <dt className="text-xs font-bold uppercase text-slate-500">
+          <AudicionLabel conOrquesta />
+        </dt>
         <dd className="whitespace-pre-wrap text-slate-800">{participante.fragmento_orquesta || "—"}</dd>
       </div>
       <div className="sm:col-span-2">
-        <dt className="text-xs font-bold uppercase text-slate-500">Audición sin orquesta</dt>
+        <dt className="text-xs font-bold uppercase text-slate-500">
+          <AudicionLabel conOrquesta={false} />
+        </dt>
         <dd className="whitespace-pre-wrap text-slate-800">{participante.fragmento_solista || "—"}</dd>
       </div>
       <div className="sm:col-span-2">
@@ -294,15 +299,15 @@ function MiPropuesta({
     setError("");
   }, [discardNonce, participante]);
 
-  const persistir = async ({ borrador }) => {
+  const persistir = async ({ borrador, sinConfirmar = false }) => {
     const check = borrador ? validarBorrador(form) : validarPropuesta(form);
     if (check.error) {
       setError(check.error);
-      return;
+      return false;
     }
     const esAlta = !participante;
     const eraBorrador = !participante || !!participante.inscripcion_borrador;
-    const ok = await confirm({
+    const ok = sinConfirmar || await confirm({
       title: borrador
         ? "Guardar borrador"
         : esAlta || eraBorrador
@@ -931,12 +936,18 @@ function PropuestaResumen({ row }) {
       </div>
       {row.fragmento_orquesta ? (
         <p className="text-xs text-slate-600">
-          <span className="font-semibold">Con orquesta:</span> {row.fragmento_orquesta}
+          <span className="font-semibold">
+            <AudicionLabel conOrquesta corta />:
+          </span>{" "}
+          {row.fragmento_orquesta}
         </p>
       ) : null}
       {row.fragmento_solista ? (
         <p className="text-xs text-slate-600">
-          <span className="font-semibold">Sin orquesta:</span> {row.fragmento_solista}
+          <span className="font-semibold">
+            <AudicionLabel conOrquesta={false} corta />:
+          </span>{" "}
+          {row.fragmento_solista}
         </p>
       ) : null}
       {row.propuesta_observaciones ? (

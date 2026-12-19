@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { IconChevronDown, IconChevronUp, IconTrophy } from "../ui/Icons";
+import AudicionLabel from "./AudicionLabel";
 
 const panelClass =
   "min-w-0 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-950";
@@ -8,11 +9,15 @@ function Lineas({ solista, orquesta }) {
   return (
     <div className="space-y-1">
       <div>
-        <p className="text-[10px] font-bold uppercase tracking-wide text-indigo-700">Audición con orquesta</p>
+        <p className="text-[10px] font-bold uppercase tracking-wide text-indigo-700">
+          <AudicionLabel conOrquesta />
+        </p>
         <p className="break-words text-[11px] leading-snug">{orquesta || "—"}</p>
       </div>
       <div>
-        <p className="text-[10px] font-bold uppercase tracking-wide text-indigo-700">Audición sin orquesta</p>
+        <p className="text-[10px] font-bold uppercase tracking-wide text-indigo-700">
+          <AudicionLabel conOrquesta={false} />
+        </p>
         <p className="break-words text-[11px] leading-snug">{solista || "—"}</p>
       </div>
     </div>

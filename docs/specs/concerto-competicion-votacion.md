@@ -143,7 +143,7 @@ Modales con portal a `document.body` y `z-[100]`. Iconos solo de `src/components
 
 ## Obra de repertorio y bloque de la gira
 
-`fragmento_solista` y `fragmento_orquesta` son los textos del concurso, uno encima del otro. `observaciones` queda como columna legacy: la migración `20260929142915` copió el texto existente a `fragmento_orquesta` y dejó `fragmento_solista` vacío. La UI no vuelve a mostrar `observaciones`. No se copian al título del catálogo ni a `repertorio_obras.titulo_concierto`, y la competencia ya no escribe `repertorio_obras.notas_especificas`. Esa nota sigue siendo el post-it editable del repertorio.
+`fragmento_solista` y `fragmento_orquesta` son los textos del concurso, uno encima del otro. Todas las etiquetas «Audición con/sin orquesta» (participantes, boleta, modal, inscripción, `ConcertoFragmentoBloque`) usan `AudicionLabel` (`src/components/repertoire/AudicionLabel.jsx`), que subraya solo «con» o «sin». `observaciones` queda como columna legacy: la migración `20260929142915` copió el texto existente a `fragmento_orquesta` y dejó `fragmento_solista` vacío. La UI no vuelve a mostrar `observaciones`. No se copian al título del catálogo ni a `repertorio_obras.titulo_concierto`, y la competencia ya no escribe `repertorio_obras.notas_especificas`. Esa nota sigue siendo el post-it editable del repertorio.
 
 `concerto_participantes.id_repertorio_obra` apunta a `repertorio_obras.id` (`ON DELETE SET NULL`). Esa fila tiene `id_obra`. Drive (`obras.link_drive`, ícono `IconDrive`) y orgánico (`obras.instrumentacion`, o el cálculo de particellas si el texto está vacío) se leen de ahí. No hay columnas de título, orgánico ni URL en el participante.
 
