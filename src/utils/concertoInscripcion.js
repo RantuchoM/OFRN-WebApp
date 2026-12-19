@@ -3,6 +3,12 @@
  * de la edición, sin `id_instancia` hasta que un editor la asigna. Todo por RPC.
  */
 
+import {
+  isFimbaRiderEmpty,
+  normalizeFimbaRiderHtml,
+  sanitizeFimbaRiderHtml,
+  stripFimbaRiderPlainText,
+} from "./fimbaRider";
 import { formatSecondsToTime, inputToSeconds } from "./time";
 import {
   AR_TZ,
@@ -27,6 +33,9 @@ export const PROPUESTA_VACIA = {
   duracion: "",
   enlaceAudio: "",
   enlacePartitura: "",
+  fragmentoOrquesta: "",
+  fragmentoSolista: "",
+  observaciones: "",
 };
 
 /** «29/03/2027 a las 23:59», hora Argentina. */
@@ -62,34 +71,131 @@ export function propuestaDesdeParticipante(participante) {
         : "",
     enlaceAudio: participante.propuesta_enlace_audio || "",
     enlacePartitura: participante.propuesta_enlace_partitura || "",
+    fragmentoOrquesta: participante.fragmento_orquesta || "",
+    fragmentoSolista: participante.fragmento_solista || "",
+    observaciones: participante.propuesta_observaciones || "",
   };
 }
 
+export function observacionesHtml(value) {
+  const html = normalizeFimbaRiderHtml(value);
+  return html ? sanitizeFimbaRiderHtml(html) : "";
+}
+
 export function propuestaIgual(a, b) {
-  return Object.keys(PROPUESTA_VACIA).every(
-    (key) => String(a?.[key] ?? "").trim() === String(b?.[key] ?? "").trim(),
+  return Object.keys(PROPUESTA_VACIA).every((key) => {
+    if (key === "observaciones") {
+      return stripFimbaRiderPlainText(a?.observaciones) === stripFimbaRiderPlainText(b?.observaciones);
+    }
+    return String(a?.[key] ?? "").trim() === String(b?.[key] ?? "").trim();
+  });
+}
+
+function textoOpcional(value, max, largo) {
+  const text = String(value || "").trim();
+  if (text.length > max) return { error: largo };
+  return { text: text || null };
+}
+
+function duracionOpcional(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return { duracion: null };
+  const duracion = inputToSeconds(raw);
+  if (!Number.isFinite(duracion) || duracion < 1 || duracion > 14400) {
+    return { error: "Indicá la duración en minutos (25) o en minutos y segundos (25:30)." };
+  }
+  return { duracion };
+}
+
+function enlaceOpcional(value, vacio) {
+  const text = String(value || "").trim();
+  if (!text) return { text: null };
+  if (!URL_RE.test(text)) return { error: vacio };
+  return { text };
+}
+
+function valoresPropuesta(propuesta) {
+  const compositor = textoOpcional(propuesta.compositor, 200, "El compositor es demasiado largo.");
+  if (compositor.error) return compositor;
+  const obra = textoOpcional(propuesta.obra, 500, "La obra es demasiado larga.");
+  if (obra.error) return obra;
+  const fragmentoOrquesta = textoOpcional(
+    propuesta.fragmentoOrquesta,
+    2000,
+    "La audición con orquesta es demasiado larga.",
   );
+  if (fragmentoOrquesta.error) return fragmentoOrquesta;
+  const fragmentoSolista = textoOpcional(
+    propuesta.fragmentoSolista,
+    2000,
+    "La audición sin orquesta es demasiado larga.",
+  );
+  if (fragmentoSolista.error) return fragmentoSolista;
+  const observacionesHtmlValue = observacionesHtml(propuesta.observaciones);
+  if (observacionesHtmlValue.length > 8000 || stripFimbaRiderPlainText(observacionesHtmlValue).length > 2000) {
+    return { error: "Las observaciones son demasiado largas." };
+  }
+  const observaciones = { text: observacionesHtmlValue || null };
+  const duracion = duracionOpcional(propuesta.duracion);
+  if (duracion.error) return duracion;
+  const enlaceAudio = enlaceOpcional(
+    propuesta.enlaceAudio,
+    "El enlace de audio tiene que empezar con http:// o https://.",
+  );
+  if (enlaceAudio.error) return enlaceAudio;
+  const enlacePartitura = enlaceOpcional(
+    propuesta.enlacePartitura,
+    "El enlace de Drive o IMSLP tiene que empezar con http:// o https://.",
+  );
+  if (enlacePartitura.error) return enlacePartitura;
+  return {
+    valores: {
+      compositor: compositor.text,
+      obra: obra.text,
+      duracion: duracion.duracion,
+      enlaceAudio: enlaceAudio.text,
+      enlacePartitura: enlacePartitura.text,
+      fragmentoOrquesta: fragmentoOrquesta.text,
+      fragmentoSolista: fragmentoSolista.text,
+      observaciones: observaciones.text,
+    },
+  };
+}
+
+function propuestaTieneAlgo(valores) {
+  return Object.entries(valores).some(([key, value]) => {
+    if (key === "observaciones") return !isFimbaRiderEmpty(value);
+    return value != null && value !== "";
+  });
 }
 
 /** `{ error }` o `{ valores }` listos para la RPC. Un entero solo en duración son minutos. */
 export function validarPropuesta(propuesta) {
-  const compositor = String(propuesta.compositor || "").trim();
-  const obra = String(propuesta.obra || "").trim();
-  const enlaceAudio = String(propuesta.enlaceAudio || "").trim();
-  const enlacePartitura = String(propuesta.enlacePartitura || "").trim();
-  const duracion = inputToSeconds(String(propuesta.duracion || "").trim());
-  if (!compositor) return { error: "Indicá el compositor." };
-  if (!obra) return { error: "Indicá la obra." };
-  if (!Number.isFinite(duracion) || duracion < 1 || duracion > 14400) {
+  const parsed = valoresPropuesta(propuesta);
+  if (parsed.error) return parsed;
+  const { valores } = parsed;
+  if (!valores.compositor) return { error: "Indicá el compositor." };
+  if (!valores.obra) return { error: "Indicá la obra." };
+  if (valores.duracion == null) {
     return { error: "Indicá la duración en minutos (25) o en minutos y segundos (25:30)." };
   }
-  if (!URL_RE.test(enlaceAudio)) {
+  if (!valores.enlaceAudio) {
     return { error: "El enlace de audio tiene que empezar con http:// o https://." };
   }
-  if (!URL_RE.test(enlacePartitura)) {
+  if (!valores.enlacePartitura) {
     return { error: "El enlace de Drive o IMSLP tiene que empezar con http:// o https://." };
   }
-  return { valores: { compositor, obra, duracion, enlaceAudio, enlacePartitura } };
+  return { valores };
+}
+
+/** Borrador: acepta campos obligatorios vacíos; si hay dato, valida formato. */
+export function validarBorrador(propuesta) {
+  const parsed = valoresPropuesta(propuesta);
+  if (parsed.error) return parsed;
+  if (!propuestaTieneAlgo(parsed.valores)) {
+    return { error: "Cargá al menos un dato para guardar el borrador." };
+  }
+  return parsed;
 }
 
 function parseJson(value) {
@@ -108,13 +214,17 @@ function resultado(data, error) {
   return { participante: value?.participante || null, data: value, error: null };
 }
 
-function argsPropuesta(valores) {
+function argsPropuesta(valores, borrador) {
   return {
     p_compositor: valores.compositor,
     p_obra: valores.obra,
     p_duracion: valores.duracion,
     p_enlace_audio: valores.enlaceAudio,
     p_enlace_partitura: valores.enlacePartitura,
+    p_fragmento_orquesta: valores.fragmentoOrquesta,
+    p_fragmento_solista: valores.fragmentoSolista,
+    p_observaciones: valores.observaciones,
+    p_borrador: !!borrador,
   };
 }
 
@@ -127,20 +237,20 @@ export async function fetchMiInscripcion(supabase, userId, edicionId) {
   return { participante: parseJson(data) || null, error: null };
 }
 
-export async function altaInscripcion(supabase, userId, edicionId, valores) {
+export async function altaInscripcion(supabase, userId, edicionId, valores, borrador = false) {
   const { data, error } = await supabase.rpc("concerto_inscripcion_alta", {
     p_id_integrante: Number(userId),
     p_id_edicion: Number(edicionId),
-    ...argsPropuesta(valores),
+    ...argsPropuesta(valores, borrador),
   });
   return resultado(data, error);
 }
 
-export async function editarInscripcion(supabase, userId, participanteId, valores) {
+export async function editarInscripcion(supabase, userId, participanteId, valores, borrador = false) {
   const { data, error } = await supabase.rpc("concerto_inscripcion_editar", {
     p_id_integrante: Number(userId),
     p_id_participante: Number(participanteId),
-    ...argsPropuesta(valores),
+    ...argsPropuesta(valores, borrador),
   });
   return resultado(data, error);
 }
@@ -244,6 +354,12 @@ export async function enviarMailInscripcion(supabase, tipo, participante) {
         "Drive / IMSLP",
         participante?.propuesta_enlace_partitura,
         participante?.propuesta_enlace_partitura,
+      ),
+      filaMail("Audición con orquesta", participante?.fragmento_orquesta),
+      filaMail("Audición sin orquesta", participante?.fragmento_solista),
+      filaMail(
+        "Otras observaciones",
+        stripFimbaRiderPlainText(participante?.propuesta_observaciones) || "—",
       ),
       filaMail("Fecha de inscripción", formatDateTimeAR(participante?.inscripto_en)),
       esAlta ? "" : filaMail("Fecha de baja", formatDateTimeAR(new Date().toISOString())),

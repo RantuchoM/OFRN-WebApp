@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import RepertoireWorkPickerModal from "../../components/repertoire/RepertoireWorkPickerModal";
+import RepertoireWorkPickerModal, {
+  RichTextPreview,
+} from "../../components/repertoire/RepertoireWorkPickerModal";
+import FimbaRichTextEditor from "../Fimba/FimbaRichTextEditor";
 import {
   IconCheck,
   IconEdit,
@@ -36,6 +39,7 @@ import {
   fetchObraCatalogo,
   propuestaDesdeParticipante,
   propuestaIgual,
+  validarBorrador,
   validarPropuesta,
   vincularObraParticipante,
 } from "../../utils/concertoInscripcion";
@@ -135,6 +139,42 @@ function PropuestaCampos({ form, setForm, disabled }) {
           placeholder="https://…"
         />
       </label>
+      <label className="block text-xs font-bold uppercase text-slate-500 sm:col-span-2">
+        Audición con orquesta
+        <textarea
+          className={`${fieldClass} mt-1 min-h-[4.5rem] resize-y normal-case`}
+          value={form.fragmentoOrquesta}
+          onChange={set("fragmentoOrquesta")}
+          disabled={disabled}
+          maxLength={2000}
+          rows={3}
+        />
+      </label>
+      <label className="block text-xs font-bold uppercase text-slate-500 sm:col-span-2">
+        Audición sin orquesta
+        <textarea
+          className={`${fieldClass} mt-1 min-h-[4.5rem] resize-y normal-case`}
+          value={form.fragmentoSolista}
+          onChange={set("fragmentoSolista")}
+          disabled={disabled}
+          maxLength={2000}
+          rows={3}
+        />
+      </label>
+      <div className="block text-xs font-bold uppercase text-slate-500 sm:col-span-2">
+        Otras observaciones
+        <div className="mt-1 font-normal normal-case">
+          <FimbaRichTextEditor
+            value={form.observaciones}
+            onChange={(html) => setForm((current) => ({ ...current, observaciones: html }))}
+            readOnly={disabled}
+            toolbar="compact"
+            placeholder="Otras observaciones…"
+            helperText=""
+            emptyLabel="—"
+          />
+        </div>
+      </div>
     </div>
   );
 }
@@ -168,6 +208,24 @@ function PropuestaDetalle({ participante }) {
           <EnlaceExterno href={participante.propuesta_enlace_partitura}>
             {participante.propuesta_enlace_partitura}
           </EnlaceExterno>
+        </dd>
+      </div>
+      <div className="sm:col-span-2">
+        <dt className="text-xs font-bold uppercase text-slate-500">Audición con orquesta</dt>
+        <dd className="whitespace-pre-wrap text-slate-800">{participante.fragmento_orquesta || "—"}</dd>
+      </div>
+      <div className="sm:col-span-2">
+        <dt className="text-xs font-bold uppercase text-slate-500">Audición sin orquesta</dt>
+        <dd className="whitespace-pre-wrap text-slate-800">{participante.fragmento_solista || "—"}</dd>
+      </div>
+      <div className="sm:col-span-2">
+        <dt className="text-xs font-bold uppercase text-slate-500">Otras observaciones</dt>
+        <dd className="text-slate-800">
+          {participante.propuesta_observaciones ? (
+            <RichTextPreview content={participante.propuesta_observaciones} />
+          ) : (
+            "—"
+          )}
         </dd>
       </div>
     </dl>
@@ -236,28 +294,42 @@ function MiPropuesta({
     setError("");
   }, [discardNonce, participante]);
 
-  const guardar = async (event) => {
-    event.preventDefault();
-    const check = validarPropuesta(form);
+  const persistir = async ({ borrador }) => {
+    const check = borrador ? validarBorrador(form) : validarPropuesta(form);
     if (check.error) {
       setError(check.error);
       return;
     }
     const esAlta = !participante;
+    const eraBorrador = !participante || !!participante.inscripcion_borrador;
     const ok = await confirm({
-      title: esAlta ? "Confirmar inscripción" : "Guardar cambios",
-      message: esAlta
-        ? `Vas a inscribirte en ${edicion.nombre} con «${check.valores.obra}» de ${check.valores.compositor}.`
-        : "Se van a reemplazar los datos de tu propuesta.",
-      confirmText: esAlta ? "Inscribirme" : "Guardar cambios",
+      title: borrador
+        ? "Guardar borrador"
+        : esAlta || eraBorrador
+          ? "Confirmar inscripción"
+          : "Guardar cambios",
+      message: borrador
+        ? "Se guarda lo que cargaste hasta ahora. Podés seguir editando hasta el cierre; todavía no queda inscripto."
+        : esAlta || eraBorrador
+          ? `Vas a inscribirte en ${edicion.nombre}${
+              check.valores.obra && check.valores.compositor
+                ? ` con «${check.valores.obra}» de ${check.valores.compositor}`
+                : ""
+            }.`
+          : "Se van a reemplazar los datos de tu propuesta.",
+      confirmText: borrador
+        ? "Guardar borrador"
+        : esAlta || eraBorrador
+          ? "Inscribirme"
+          : "Guardar cambios",
       cancelText: "Volver",
     });
     if (!ok) return;
     setSaving(true);
     setError("");
     const result = esAlta
-      ? await altaInscripcion(supabase, userId, edicion.id, check.valores)
-      : await editarInscripcion(supabase, userId, participante.id, check.valores);
+      ? await altaInscripcion(supabase, userId, edicion.id, check.valores, borrador)
+      : await editarInscripcion(supabase, userId, participante.id, check.valores, borrador);
     setSaving(false);
     if (result.error) {
       setError(result.error);
@@ -266,9 +338,24 @@ function MiPropuesta({
     setParticipante(result.participante);
     setForm(propuestaDesdeParticipante(result.participante));
     setEditing(false);
-    toast.success(esAlta ? "Inscripción registrada" : "Propuesta actualizada");
+    toast.success(
+      borrador
+        ? "Borrador guardado"
+        : eraBorrador
+          ? "Inscripción registrada"
+          : "Propuesta actualizada",
+    );
     onChanged?.();
-    if (esAlta) await avisarMail(supabase, "alta", result.participante);
+    if (!borrador && eraBorrador) await avisarMail(supabase, "alta", result.participante);
+  };
+
+  const guardar = async (event) => {
+    event.preventDefault();
+    await persistir({ borrador: false });
+  };
+
+  const guardarBorrador = async () => {
+    await persistir({ borrador: true });
   };
 
   const eliminar = async () => {
@@ -294,9 +381,11 @@ function MiPropuesta({
     setParticipante(null);
     setForm({ ...PROPUESTA_VACIA });
     setEditing(false);
-    toast.success("Inscripción eliminada");
+    toast.success(snapshot?.inscripcion_borrador ? "Borrador eliminado" : "Inscripción eliminada");
     onChanged?.();
-    await avisarMail(supabase, "baja", result.participante || snapshot);
+    if (!snapshot?.inscripcion_borrador) {
+      await avisarMail(supabase, "baja", result.participante || snapshot);
+    }
   };
 
   const cancelar = async () => {
@@ -341,11 +430,17 @@ function MiPropuesta({
         <div>
           <h2 className="text-sm font-bold text-slate-800">
             {participante ? "Tu propuesta" : "Inscribirme"}
+            {participante?.inscripcion_borrador ? (
+              <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                Borrador
+              </span>
+            ) : null}
           </h2>
           {puedeEditar ? (
             <p className="text-xs text-slate-500">
               {participante ? "Podés editar" : "Podés inscribirte"} hasta el{" "}
-              {fechaCierreTexto(edicion.inscripcion_hasta)} (hora de Argentina).
+              {fechaCierreTexto(edicion.inscripcion_hasta)} (hora de Argentina). Si falta algún dato
+              obligatorio, guardalo como borrador.
             </p>
           ) : null}
         </div>
@@ -398,11 +493,26 @@ function MiPropuesta({
           <div className="flex flex-wrap gap-2">
             <button
               type="submit"
-              disabled={saving || (participante && !dirty)}
+              disabled={
+                saving ||
+                (participante && !dirty && !participante.inscripcion_borrador)
+              }
               className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-50"
             >
               {participante ? <IconCheck size={16} /> : <IconPlus size={16} />}
-              {saving ? "Guardando…" : participante ? "Guardar cambios" : "Inscribirme"}
+              {saving
+                ? "Guardando…"
+                : participante && !participante.inscripcion_borrador
+                  ? "Guardar cambios"
+                  : "Inscribirme"}
+            </button>
+            <button
+              type="button"
+              disabled={saving || (participante && !dirty && participante.inscripcion_borrador)}
+              onClick={guardarBorrador}
+              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              Guardar borrador
             </button>
             {participante ? (
               <button
@@ -421,7 +531,8 @@ function MiPropuesta({
           <PropuestaDetalle participante={participante} />
           {participante?.inscripto_en ? (
             <p className="text-xs text-slate-500">
-              Inscripción: {formatDateTimeAR(participante.inscripto_en)}
+              {participante.inscripcion_borrador ? "Borrador" : "Inscripción"}:{" "}
+              {formatDateTimeAR(participante.inscripto_en)}
             </p>
           ) : null}
           {error ? <p className="text-sm text-rose-600">{error}</p> : null}
@@ -497,6 +608,9 @@ function InstanciaCelda({ row, instancias, busy, onAsignar, onQuitar }) {
         </button>
       </div>
     );
+  }
+  if (row.inscripcion_borrador) {
+    return <span className="text-xs text-amber-700">Borrador: falta confirmar</span>;
   }
   if (!instancias.length) {
     return <span className="text-xs text-slate-400">Sin instancias en esta edición</span>;
@@ -710,7 +824,14 @@ function Listado({ supabase, viewerId, edicion, instancias, refreshKey, onChange
               return (
                 <article key={row.id} className="space-y-2 rounded-lg border border-slate-200 p-3">
                   <div>
-                    <p className="font-semibold text-slate-800">{c.nombre}</p>
+                    <p className="font-semibold text-slate-800">
+                      {c.nombre}
+                      {row.inscripcion_borrador ? (
+                        <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                          Borrador
+                        </span>
+                      ) : null}
+                    </p>
                     {c.instrumento ? <p className="text-xs text-slate-500">{c.instrumento}</p> : null}
                   </div>
                   <PropuestaResumen row={row} />
@@ -744,7 +865,14 @@ function Listado({ supabase, viewerId, edicion, instancias, refreshKey, onChange
                   return (
                     <tr key={row.id} className="border-b border-slate-100 align-top">
                       <td className="py-2 pr-3">
-                        <p className="font-semibold text-slate-800">{c.nombre}</p>
+                        <p className="font-semibold text-slate-800">
+                          {c.nombre}
+                          {row.inscripcion_borrador ? (
+                            <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                              Borrador
+                            </span>
+                          ) : null}
+                        </p>
                         {c.instrumento ? (
                           <p className="text-xs text-slate-500">{c.instrumento}</p>
                         ) : null}
@@ -783,18 +911,39 @@ function Listado({ supabase, viewerId, edicion, instancias, refreshKey, onChange
 }
 
 function PropuestaResumen({ row }) {
-  if (!row.propuesta_obra && !row.propuesta_compositor) {
+  if (
+    !row.propuesta_obra &&
+    !row.propuesta_compositor &&
+    !row.fragmento_orquesta &&
+    !row.fragmento_solista &&
+    !row.propuesta_observaciones
+  ) {
     return <span className="text-xs text-slate-400">Sin propuesta cargada</span>;
   }
   return (
     <div className="min-w-0 space-y-0.5">
-      <p className="text-[11px] font-semibold text-slate-600">{row.propuesta_compositor}</p>
-      <p className="text-slate-800">{row.propuesta_obra}</p>
+      <p className="text-[11px] font-semibold text-slate-600">{row.propuesta_compositor || "—"}</p>
+      <p className="text-slate-800">{row.propuesta_obra || "—"}</p>
       <p className="text-xs text-slate-500">{duracionTexto(row.propuesta_duracion)}</p>
       <div className="flex min-w-0 flex-col gap-0.5 text-xs">
         <EnlaceExterno href={row.propuesta_enlace_audio}>Audio</EnlaceExterno>
         <EnlaceExterno href={row.propuesta_enlace_partitura}>Drive / IMSLP</EnlaceExterno>
       </div>
+      {row.fragmento_orquesta ? (
+        <p className="text-xs text-slate-600">
+          <span className="font-semibold">Con orquesta:</span> {row.fragmento_orquesta}
+        </p>
+      ) : null}
+      {row.fragmento_solista ? (
+        <p className="text-xs text-slate-600">
+          <span className="font-semibold">Sin orquesta:</span> {row.fragmento_solista}
+        </p>
+      ) : null}
+      {row.propuesta_observaciones ? (
+        <div className="text-xs text-slate-500">
+          <RichTextPreview content={row.propuesta_observaciones} />
+        </div>
+      ) : null}
     </div>
   );
 }
