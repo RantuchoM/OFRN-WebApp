@@ -60,7 +60,7 @@ import {
 import { RichTextPreview } from "../../components/repertoire/RepertoireWorkPickerModal";
 import ConcertoBallot from "./ConcertoBallot";
 import ConcertoParticipantesTable from "./ConcertoParticipantesTable";
-import ConcertoInscripcionTab from "./ConcertoInscripcionTab";
+import ConcertoInscripcionTab, { BORRADOR_ACCION } from "./ConcertoInscripcionTab";
 import {
   EdicionModal,
   InstanciaModal,
@@ -852,6 +852,10 @@ export default function ConcertoCompetitionView({ supabase }) {
   const requestRef = useRef(0);
   const dirtyMapRef = useRef({});
   const confirmRef = useRef(null);
+  const draftSaverRef = useRef(null);
+  const setDraftSaver = useCallback((saver) => {
+    draftSaverRef.current = saver;
+  }, []);
   const { confirm, dialog: leaveDialog } = useConfirmDialog();
   confirmRef.current = confirm;
 
@@ -897,38 +901,44 @@ export default function ConcertoCompetitionView({ supabase }) {
     return () => clearUnsavedWork(UNSAVED_TOKEN);
   }, []);
 
+  /** Diálogo de salida. Con la inscripción sin enviar, ofrece «Guardar borrador». Resuelve si se puede salir. */
+  const pedirSalida = useCallback(async () => {
+    const borrador = dirtyMapRef.current.inscripcion ? draftSaverRef.current : null;
+    const choice = await confirmRef.current(
+      borrador ? { ...DISCARD_CONFIRM, secondaryAction: BORRADOR_ACCION } : DISCARD_CONFIRM,
+    );
+    if (choice === BORRADOR_ACCION.value) {
+      if (!(await borrador())) return false;
+    } else if (choice !== true && choice !== "confirm") {
+      return false;
+    }
+    dirtyMapRef.current = {};
+    clearUnsavedWork(UNSAVED_TOKEN);
+    setEditingEdition(false);
+    setDiscardNonce((value) => value + 1);
+    return true;
+  }, []);
+
   useEffect(() => {
     return registerUnsavedLeaveGuard((proceed) => {
       const any = Object.values(dirtyMapRef.current).some(Boolean);
       if (!any) return true;
-      confirmRef.current(DISCARD_CONFIRM).then((ok) => {
-        if (!ok) return;
-        dirtyMapRef.current = {};
-        clearUnsavedWork(UNSAVED_TOKEN);
-        setEditingEdition(false);
-        setDiscardNonce((value) => value + 1);
-        proceed();
+      pedirSalida().then((ok) => {
+        if (ok) proceed();
       });
       return false;
     });
-  }, []);
+  }, [pedirSalida]);
 
   const askDiscard = useCallback(() => confirm(DISCARD_CONFIRM), [confirm]);
 
   const leaveThen = useCallback(
     async (action) => {
       const any = Object.values(dirtyMapRef.current).some(Boolean);
-      if (any) {
-        const ok = await confirm(DISCARD_CONFIRM);
-        if (!ok) return;
-        dirtyMapRef.current = {};
-        clearUnsavedWork(UNSAVED_TOKEN);
-        setEditingEdition(false);
-        setDiscardNonce((value) => value + 1);
-      }
+      if (any && !(await pedirSalida())) return;
       action();
     },
-    [confirm],
+    [pedirSalida],
   );
 
   const loadBundle = useCallback(
@@ -1504,6 +1514,7 @@ export default function ConcertoCompetitionView({ supabase }) {
                   instancias={instancias}
                   now={now}
                   onDirtyChange={reportDirty}
+                  onDraftSaverChange={setDraftSaver}
                   discardNonce={discardNonce}
                   onChanged={reload}
                 />

@@ -212,8 +212,7 @@ export function FragmentosCampos({
           />
         ) : (
           <p className={`${width} break-words text-sm text-slate-700`}>{String(orquesta || "").trim() || "—"}</p>
-        )}
-      </label>
+        )}      </label>
       <label className="block">
         <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
           <AudicionLabel conOrquesta={false} />
@@ -227,8 +226,7 @@ export function FragmentosCampos({
           />
         ) : (
           <p className={`${width} break-words text-sm text-slate-700`}>{String(solista || "").trim() || "—"}</p>
-        )}
-      </label>
+        )}      </label>
     </div>
   );
 }

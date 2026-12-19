@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import RepertoireWorkPickerModal, {
   RichTextPreview,
@@ -49,6 +49,9 @@ import { DriveLink, ObraBloque, organicoDe } from "./ConcertoParticipantesTable"
 const fieldClass =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500";
 
+/** Botón extra del diálogo «Cambios sin guardar» cuando la propuesta todavía no se envió. */
+export const BORRADOR_ACCION = { label: "Guardar borrador", value: "borrador" };
+
 function errorText(error) {
   if (!error) return "";
   return typeof error === "string" ? error : error.message || "Ocurrió un error.";
@@ -78,6 +81,36 @@ async function avisarMail(supabase, tipo, participante) {
         : `La baja quedó registrada, pero no se pudo enviar el mail de aviso: ${error}`,
     );
   }
+}
+
+const ayudaClass = "block text-[11px] font-normal normal-case text-slate-500";
+
+/** Las ayudas quedan fuera del label para que el lector las lea una sola vez, como descripción. */
+function AudicionCampo({ conOrquesta, duracion, value, onChange, disabled }) {
+  const id = useId();
+  return (
+    <div className="block text-xs font-bold uppercase text-slate-500 sm:col-span-2">
+      <label htmlFor={id} className="block">
+        <AudicionLabel conOrquesta={conOrquesta} />
+      </label>
+      <span id={`${id}-duracion`} className={ayudaClass}>
+        {duracion}
+      </span>
+      <span id={`${id}-compases`} className={ayudaClass}>
+        Indicá claramente los números de compás o letras/números de ensayo
+      </span>
+      <textarea
+        id={id}
+        className={`${fieldClass} mt-1 min-h-[4.5rem] resize-y normal-case`}
+        value={value}
+        onChange={onChange}
+        disabled={disabled}
+        maxLength={2000}
+        rows={3}
+        aria-describedby={`${id}-duracion ${id}-compases`}
+      />
+    </div>
+  );
 }
 
 function PropuestaCampos({ form, setForm, disabled }) {
@@ -140,28 +173,20 @@ function PropuestaCampos({ form, setForm, disabled }) {
           placeholder="https://…"
         />
       </label>
-      <label className="block text-xs font-bold uppercase text-slate-500 sm:col-span-2">
-        <AudicionLabel conOrquesta />
-        <textarea
-          className={`${fieldClass} mt-1 min-h-[4.5rem] resize-y normal-case`}
-          value={form.fragmentoOrquesta}
-          onChange={set("fragmentoOrquesta")}
-          disabled={disabled}
-          maxLength={2000}
-          rows={3}
-        />
-      </label>
-      <label className="block text-xs font-bold uppercase text-slate-500 sm:col-span-2">
-        <AudicionLabel conOrquesta={false} />
-        <textarea
-          className={`${fieldClass} mt-1 min-h-[4.5rem] resize-y normal-case`}
-          value={form.fragmentoSolista}
-          onChange={set("fragmentoSolista")}
-          disabled={disabled}
-          maxLength={2000}
-          rows={3}
-        />
-      </label>
+      <AudicionCampo
+        conOrquesta={false}
+        duracion="Primera parte, interpretación individual · entre 4 y 6 minutos"
+        value={form.fragmentoSolista}
+        onChange={set("fragmentoSolista")}
+        disabled={disabled}
+      />
+      <AudicionCampo
+        conOrquesta
+        duracion="Segunda parte, junto a la orquesta · entre 5 y 7 minutos"
+        value={form.fragmentoOrquesta}
+        onChange={set("fragmentoOrquesta")}
+        disabled={disabled}
+      />
       <div className="block text-xs font-bold uppercase text-slate-500 sm:col-span-2">
         Otras observaciones
         <div className="mt-1 font-normal normal-case">
@@ -215,14 +240,12 @@ function PropuestaDetalle({ participante }) {
         <dt className="text-xs font-bold uppercase text-slate-500">
           <AudicionLabel conOrquesta />
         </dt>
-        <dd className="whitespace-pre-wrap text-slate-800">{participante.fragmento_orquesta || "—"}</dd>
-      </div>
+        <dd className="whitespace-pre-wrap text-slate-800">{participante.fragmento_orquesta || "—"}</dd>      </div>
       <div className="sm:col-span-2">
         <dt className="text-xs font-bold uppercase text-slate-500">
           <AudicionLabel conOrquesta={false} />
         </dt>
-        <dd className="whitespace-pre-wrap text-slate-800">{participante.fragmento_solista || "—"}</dd>
-      </div>
+        <dd className="whitespace-pre-wrap text-slate-800">{participante.fragmento_solista || "—"}</dd>      </div>
       <div className="sm:col-span-2">
         <dt className="text-xs font-bold uppercase text-slate-500">Otras observaciones</dt>
         <dd className="text-slate-800">
@@ -244,6 +267,7 @@ function MiPropuesta({
   now,
   version,
   onDirtyChange,
+  onDraftSaverChange,
   discardNonce,
   onChanged,
 }) {
@@ -263,6 +287,8 @@ function MiPropuesta({
   const formVisible = !participante ? abierta : editing && puedeEditar;
   const base = participante ? propuestaDesdeParticipante(participante) : PROPUESTA_VACIA;
   const dirty = formVisible && !propuestaIgual(form, base);
+  // Una propuesta ya enviada no se guarda como borrador al salir: la volvería a borrador.
+  const puedeBorrador = formVisible && (!participante || !!participante.inscripcion_borrador);
 
   const cargar = useCallback(async () => {
     if (userId == null || !edicion?.id) return;
@@ -329,7 +355,7 @@ function MiPropuesta({
           : "Guardar cambios",
       cancelText: "Volver",
     });
-    if (!ok) return;
+    if (!ok) return false;
     setSaving(true);
     setError("");
     const result = esAlta
@@ -338,7 +364,7 @@ function MiPropuesta({
     setSaving(false);
     if (result.error) {
       setError(result.error);
-      return;
+      return false;
     }
     setParticipante(result.participante);
     setForm(propuestaDesdeParticipante(result.participante));
@@ -352,7 +378,17 @@ function MiPropuesta({
     );
     onChanged?.();
     if (!borrador && eraBorrador) await avisarMail(supabase, "alta", result.participante);
+    return true;
   };
+
+  const guardarBorradorRef = useRef(null);
+  guardarBorradorRef.current = () => persistir({ borrador: true, sinConfirmar: true });
+
+  useEffect(() => {
+    onDraftSaverChange?.(puedeBorrador ? () => guardarBorradorRef.current() : null);
+  }, [puedeBorrador, onDraftSaverChange]);
+
+  useEffect(() => () => onDraftSaverChange?.(null), [onDraftSaverChange]);
 
   const guardar = async (event) => {
     event.preventDefault();
@@ -395,14 +431,19 @@ function MiPropuesta({
 
   const cancelar = async () => {
     if (dirty) {
-      const ok = await confirm({
+      const choice = await confirm({
         title: "Cambios sin guardar",
         message: "Hay cambios sin guardar.",
         confirmText: "Descartar",
         cancelText: "Seguir editando",
         destructive: true,
+        ...(puedeBorrador ? { secondaryAction: BORRADOR_ACCION } : {}),
       });
-      if (!ok) return;
+      if (choice === BORRADOR_ACCION.value) {
+        await guardarBorradorRef.current();
+        return;
+      }
+      if (choice !== true && choice !== "confirm") return;
     }
     setForm(propuestaDesdeParticipante(participante));
     setEditing(false);
@@ -939,16 +980,14 @@ function PropuestaResumen({ row }) {
           <span className="font-semibold">
             <AudicionLabel conOrquesta corta />:
           </span>{" "}
-          {row.fragmento_orquesta}
-        </p>
+          {row.fragmento_orquesta}        </p>
       ) : null}
       {row.fragmento_solista ? (
         <p className="text-xs text-slate-600">
           <span className="font-semibold">
             <AudicionLabel conOrquesta={false} corta />:
           </span>{" "}
-          {row.fragmento_solista}
-        </p>
+          {row.fragmento_solista}        </p>
       ) : null}
       {row.propuesta_observaciones ? (
         <div className="text-xs text-slate-500">
@@ -968,6 +1007,7 @@ export default function ConcertoInscripcionTab({
   instancias,
   now,
   onDirtyChange,
+  onDraftSaverChange,
   discardNonce,
   onChanged,
 }) {
@@ -1006,6 +1046,7 @@ export default function ConcertoInscripcionTab({
           now={now}
           version={firmaInstancias}
           onDirtyChange={onDirtyChange}
+          onDraftSaverChange={onDraftSaverChange}
           discardNonce={discardNonce}
           onChanged={cambios}
         />

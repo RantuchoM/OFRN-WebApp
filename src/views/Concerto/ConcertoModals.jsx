@@ -271,16 +271,14 @@ export function ParticipanteModal({
             className={`${fieldClass} mt-1 normal-case`}
             value={fragmentoOrquesta}
             onChange={(event) => setFragmentoOrquesta(event.target.value)}
-          />
-        </label>
+          />        </label>
         <label className="block text-xs font-bold uppercase text-slate-500">
           <AudicionLabel conOrquesta={false} />
           <input
             className={`${fieldClass} mt-1 normal-case`}
             value={fragmentoSolista}
             onChange={(event) => setFragmentoSolista(event.target.value)}
-          />
-        </label>
+          />        </label>
         <ModalError message={error} />
         <PrimaryButton disabled={busy}>{busy ? "Guardando" : "Guardar"}</PrimaryButton>
       </form>

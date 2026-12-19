@@ -12,14 +12,12 @@ function Lineas({ solista, orquesta }) {
         <p className="text-[10px] font-bold uppercase tracking-wide text-indigo-700">
           <AudicionLabel conOrquesta />
         </p>
-        <p className="break-words text-[11px] leading-snug">{orquesta || "—"}</p>
-      </div>
+        <p className="break-words text-[11px] leading-snug">{orquesta || "—"}</p>      </div>
       <div>
         <p className="text-[10px] font-bold uppercase tracking-wide text-indigo-700">
           <AudicionLabel conOrquesta={false} />
         </p>
-        <p className="break-words text-[11px] leading-snug">{solista || "—"}</p>
-      </div>
+        <p className="break-words text-[11px] leading-snug">{solista || "—"}</p>      </div>
     </div>
   );
 }
