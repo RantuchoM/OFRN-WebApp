@@ -29,6 +29,7 @@ import {
   IconHistory,
 } from "../../components/ui/Icons";
 import { formatSecondsToTime, inputToSeconds } from "../../utils/time";
+import DurationTextInput from "../../components/ui/DurationTextInput";
 import { useAuth } from "../../context/AuthContext";
 import { calculateInstrumentation } from "../../utils/instrumentation";
 import { composerPersonLabel } from "../../utils/composerPersonLabel";
@@ -2774,12 +2775,10 @@ export default function WorkForm({
                 Duración
                 {loadingYouTube && <IconLoader size={12} className="animate-spin text-indigo-500" />}
               </label>
-              <input
-                type="text"
+              <DurationTextInput
                 className={getInputClass("duracion", "text-center w-full min-w-0")}
-                value={formData.duracion ?? ""}
-                onChange={(e) => updateField("duracion", e.target.value)}
-                placeholder="00:00"
+                value={formData.duracion}
+                onChange={(value) => updateField("duracion", value)}
               />
             </div>
             <div className="shrink-0">
