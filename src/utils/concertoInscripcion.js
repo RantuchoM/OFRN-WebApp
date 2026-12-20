@@ -10,7 +10,11 @@ import {
   stripFimbaRiderPlainText,
 } from "./fimbaRider";
 import { formatSecondsToTime, inputToSeconds } from "./time";
-import { clasificarEnlacePartitura } from "./concertoPartitura";
+import {
+  clasificarEnlacePartitura,
+  partituraImslpIgual,
+  resumenPartituraImslp,
+} from "./concertoPartitura";
 import {
   AR_TZ,
   OBRA_CONCERTO_SELECT,
@@ -37,6 +41,7 @@ export const PROPUESTA_VACIA = {
   fragmentoOrquesta: "",
   fragmentoSolista: "",
   observaciones: "",
+  partituraImslp: null,
 };
 
 /** «29/03/2027 a las 23:59», hora Argentina. */
@@ -75,6 +80,7 @@ export function propuestaDesdeParticipante(participante) {
     fragmentoOrquesta: participante.fragmento_orquesta || "",
     fragmentoSolista: participante.fragmento_solista || "",
     observaciones: participante.propuesta_observaciones || "",
+    partituraImslp: participante.partitura_imslp || null,
   };
 }
 
@@ -88,6 +94,7 @@ export function propuestaIgual(a, b) {
     if (key === "observaciones") {
       return stripFimbaRiderPlainText(a?.observaciones) === stripFimbaRiderPlainText(b?.observaciones);
     }
+    if (key === "partituraImslp") return partituraImslpIgual(a?.partituraImslp, b?.partituraImslp);
     return String(a?.[key] ?? "").trim() === String(b?.[key] ?? "").trim();
   });
 }
@@ -149,9 +156,11 @@ function valoresPropuesta(propuesta) {
     "El enlace de partitura tiene que ser de Google Drive o de IMSLP.",
   );
   if (enlacePartitura.error) return enlacePartitura;
+  let partituraImslp = null;
   if (enlacePartitura.text) {
     const clase = clasificarEnlacePartitura(enlacePartitura.text);
     if (clase.error) return { error: clase.error };
+    if (clase.tipo === "imslp") partituraImslp = propuesta.partituraImslp || null;
   }
   return {
     valores: {
@@ -163,6 +172,7 @@ function valoresPropuesta(propuesta) {
       fragmentoOrquesta: fragmentoOrquesta.text,
       fragmentoSolista: fragmentoSolista.text,
       observaciones: observaciones.text,
+      partituraImslp,
     },
   };
 }
@@ -230,6 +240,7 @@ function argsPropuesta(valores, borrador) {
     p_fragmento_solista: valores.fragmentoSolista,
     p_observaciones: valores.observaciones,
     p_borrador: !!borrador,
+    p_partitura_imslp: valores.partituraImslp || null,
   };
 }
 
@@ -273,6 +284,16 @@ export async function vincularObraParticipante(supabase, viewerId, participanteI
     p_id_viewer: Number(viewerId),
     p_id_participante: Number(participanteId),
     p_id_obra: obraId == null ? null : Number(obraId),
+  });
+  return resultado(data, error);
+}
+
+/** Editor o admin: cambia la edición IMSLP elegida (sin plazo). */
+export async function cambiarPartituraImslpParticipante(supabase, viewerId, participanteId, partituraImslp) {
+  const { data, error } = await supabase.rpc("concerto_participante_partitura_imslp", {
+    p_id_viewer: Number(viewerId),
+    p_id_participante: Number(participanteId),
+    p_partitura_imslp: partituraImslp || null,
   });
   return resultado(data, error);
 }
@@ -360,6 +381,9 @@ export async function enviarMailInscripcion(supabase, tipo, participante) {
         participante?.propuesta_enlace_partitura,
         participante?.propuesta_enlace_partitura,
       ),
+      participante?.partitura_imslp
+        ? filaMail("Edición IMSLP", resumenPartituraImslp(participante.partitura_imslp))
+        : "",
       filaMail("Audición con orquesta", participante?.fragmento_orquesta),
       filaMail("Audición sin orquesta", participante?.fragmento_solista),
       filaMail(

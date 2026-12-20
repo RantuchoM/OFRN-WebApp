@@ -8,7 +8,7 @@ import { useConfirmDialog } from "../../hooks/useConfirmDialog";
 const fieldClass =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500";
 
-function ConcertoModal({ title, onClose, children }) {
+export function ConcertoModal({ title, onClose, children }) {
   useEffect(() => {
     const onKey = (event) => {
       if (event.key === "Escape") onClose();
