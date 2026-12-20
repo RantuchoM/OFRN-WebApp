@@ -10,6 +10,7 @@ import {
   stripFimbaRiderPlainText,
 } from "./fimbaRider";
 import { formatSecondsToTime, inputToSeconds } from "./time";
+import { clasificarEnlacePartitura } from "./concertoPartitura";
 import {
   AR_TZ,
   OBRA_CONCERTO_SELECT,
@@ -145,9 +146,13 @@ function valoresPropuesta(propuesta) {
   if (enlaceAudio.error) return enlaceAudio;
   const enlacePartitura = enlaceOpcional(
     propuesta.enlacePartitura,
-    "El enlace de Drive o IMSLP tiene que empezar con http:// o https://.",
+    "El enlace de partitura tiene que ser de Google Drive o de IMSLP.",
   );
   if (enlacePartitura.error) return enlacePartitura;
+  if (enlacePartitura.text) {
+    const clase = clasificarEnlacePartitura(enlacePartitura.text);
+    if (clase.error) return { error: clase.error };
+  }
   return {
     valores: {
       compositor: compositor.text,
@@ -183,7 +188,7 @@ export function validarPropuesta(propuesta) {
     return { error: "El enlace de audio tiene que empezar con http:// o https://." };
   }
   if (!valores.enlacePartitura) {
-    return { error: "El enlace de Drive o IMSLP tiene que empezar con http:// o https://." };
+    return { error: "Indicá el enlace de Google Drive o la ficha de IMSLP." };
   }
   return { valores };
 }

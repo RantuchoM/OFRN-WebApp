@@ -44,6 +44,18 @@ import {
   validarPropuesta,
   vincularObraParticipante,
 } from "../../utils/concertoInscripcion";
+import {
+  ARCHIVO_DRIVE_EMAIL,
+  aplicarSeleccionImslp,
+  clasificarEnlacePartitura,
+  fetchFichaImslp,
+  leerSeleccionGuardada,
+  quitarSeleccionImslp,
+  restaurarSeleccion,
+  seleccionImslpCompleta,
+  verificarDrivePartitura,
+} from "../../utils/concertoPartitura";
+import { stripFimbaRiderPlainText } from "../../utils/fimbaRider";
 import { DriveLink, ObraBloque, organicoDe } from "./ConcertoParticipantesTable";
 
 const fieldClass =
@@ -113,7 +125,39 @@ function AudicionCampo({ conOrquesta, duracion, value, onChange, disabled }) {
   );
 }
 
-function PropuestaCampos({ form, setForm, disabled }) {
+function ListaVersiones({ nombre, versiones, valor, onChange, disabled }) {
+  if (!versiones?.length) {
+    return <p className="text-xs font-normal normal-case text-slate-500">No hay versiones en esta ficha.</p>;
+  }
+  return (
+    <div className="mt-1 max-h-48 space-y-1 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2">
+      {versiones.map((version) => (
+        <label key={version.id} className="flex cursor-pointer items-start gap-2 text-xs font-normal normal-case text-slate-700">
+          <input
+            type="radio"
+            className="mt-0.5"
+            name={nombre}
+            checked={valor === version.id}
+            disabled={disabled}
+            onChange={() => onChange(version.id)}
+          />
+          <span>{version.label}</span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function PropuestaCampos({
+  form,
+  setForm,
+  disabled,
+  partitura,
+  onRevisarPartitura,
+  onCambiarPartitura,
+  onElegirScore,
+  onElegirPartes,
+}) {
   const set = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }));
   return (
     <div className="grid gap-3 sm:grid-cols-2">
@@ -162,17 +206,68 @@ function PropuestaCampos({ form, setForm, disabled }) {
           placeholder="https://…"
         />
       </label>
-      <label className="block text-xs font-bold uppercase text-slate-500 sm:col-span-2">
-        Enlace de Drive o IMSLP (partitura)
+      <div className="block text-xs font-bold uppercase text-slate-500 sm:col-span-2">
+        <label htmlFor="concerto-enlace-partitura" className="block">
+          Enlace de Google Drive o IMSLP (partitura)
+        </label>
         <input
+          id="concerto-enlace-partitura"
           type="url"
           className={`${fieldClass} mt-1 normal-case`}
           value={form.enlacePartitura}
-          onChange={set("enlacePartitura")}
+          onChange={(event) => {
+            set("enlacePartitura")(event);
+            onCambiarPartitura?.();
+          }}
+          onBlur={onRevisarPartitura}
           disabled={disabled}
-          placeholder="https://…"
+          placeholder="https://drive.google.com/… o https://imslp.org/wiki/…"
         />
-      </label>
+        <span className={`${ayudaClass} mt-1`}>
+          Si es Drive, {ARCHIVO_DRIVE_EMAIL} tiene que poder abrirlo: compartilo con esa cuenta o dejalo como lector para cualquiera con el enlace.
+        </span>
+        {partitura?.estado === "revisando" ? (
+          <p className="mt-1 text-xs font-normal normal-case text-slate-500">Revisando el enlace…</p>
+        ) : null}
+        {partitura?.error ? (
+          <p className="mt-1 text-xs font-normal normal-case text-rose-600">{partitura.error}</p>
+        ) : null}
+        {partitura?.driveOk ? (
+          <p className="mt-1 text-xs font-normal normal-case text-emerald-700">
+            Archivo puede abrir {partitura.driveNombre ? `«${partitura.driveNombre}»` : "este enlace"}
+            {partitura.publico ? " (cualquiera con el enlace)" : ` (compartido con ${ARCHIVO_DRIVE_EMAIL})`}.
+          </p>
+        ) : null}
+        {partitura?.ficha?.ok ? (
+          <div className="mt-2 space-y-2 font-normal normal-case">
+            <p className="text-xs text-slate-600">
+              Elegí la versión de score y de partes de «{partitura.ficha.titulo}». Queda anotada en Otras observaciones.
+            </p>
+            <div>
+              <p className="text-[11px] font-semibold uppercase text-slate-500">Score</p>
+              <ListaVersiones
+                nombre="concerto-imslp-score"
+                versiones={partitura.ficha.scores}
+                valor={partitura.seleccion?.scoreId}
+                disabled={disabled}
+                onChange={onElegirScore}
+              />
+            </div>
+            {(partitura.ficha.gruposPartes || []).map((grupo) => (
+              <div key={grupo.id}>
+                <p className="text-[11px] font-semibold uppercase text-slate-500">Partes · {grupo.label}</p>
+                <ListaVersiones
+                  nombre={`concerto-imslp-${grupo.id}`}
+                  versiones={grupo.versiones}
+                  valor={partitura.seleccion?.partes?.[grupo.id]}
+                  disabled={disabled}
+                  onChange={(id) => onElegirPartes(grupo.id, id)}
+                />
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </div>
       <AudicionCampo
         conOrquesta={false}
         duracion="Primera parte, interpretación individual · entre 4 y 6 minutos"
@@ -278,8 +373,11 @@ function MiPropuesta({
   const [form, setForm] = useState({ ...PROPUESTA_VACIA });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const partituraVacia = { estado: "", error: "", driveOk: false, ficha: null, seleccion: { scoreId: "", partes: {} } };
+  const [partitura, setPartitura] = useState(partituraVacia);
   const seenDiscard = useRef(discardNonce);
   const dirtyRef = useRef(false);
+  const revisionPartitura = useRef(0);
 
   const abierta = inscripcionAbierta(edicion, now);
   const asignada = participante?.id_instancia != null;
@@ -322,14 +420,101 @@ function MiPropuesta({
     seenDiscard.current = discardNonce;
     setEditing(false);
     setForm(propuestaDesdeParticipante(participante));
+    setPartitura(partituraVacia);
     setError("");
   }, [discardNonce, participante]);
+
+  const revisarPartitura = async (enlace, observacionesActuales, seleccionActual = null) => {
+    const url = String(enlace || "").trim();
+    const turno = ++revisionPartitura.current;
+    if (!url) {
+      setPartitura({ estado: "", error: "", driveOk: false, ficha: null, seleccion: { scoreId: "", partes: {} } });
+      return { ok: true, observaciones: quitarSeleccionImslp(observacionesActuales) };
+    }
+    const clase = clasificarEnlacePartitura(url);
+    if (clase.error) {
+      setPartitura({ estado: "error", error: clase.error, driveOk: false, ficha: null, seleccion: { scoreId: "", partes: {} } });
+      return { ok: false, error: clase.error };
+    }
+    setError("");
+    setPartitura((current) => ({ ...current, estado: "revisando", error: "" }));
+    if (clase.tipo === "drive") {
+      const result = await verificarDrivePartitura(supabase, url);
+      if (turno !== revisionPartitura.current) return { ok: false, error: "El enlace cambió." };
+      if (!result?.ok || !result?.acceso) {
+        const mensaje = result?.error || `Compartí el enlace con ${ARCHIVO_DRIVE_EMAIL} o hacé que cualquiera pueda verlo.`;
+        setPartitura({ estado: "error", error: mensaje, driveOk: false, ficha: null, seleccion: { scoreId: "", partes: {} } });
+        return { ok: false, error: mensaje };
+      }
+      setPartitura({
+        estado: "ok",
+        error: "",
+        driveOk: true,
+        driveNombre: result.nombre || "",
+        publico: !!result.publico,
+        ficha: null,
+        seleccion: { scoreId: "", partes: {} },
+      });
+      return { ok: true, observaciones: quitarSeleccionImslp(observacionesActuales) };
+    }
+    const ficha = await fetchFichaImslp(supabase, url);
+    if (turno !== revisionPartitura.current) return { ok: false, error: "El enlace cambió." };
+    if (!ficha?.ok) {
+      const mensaje = ficha?.error || "No se pudo leer la ficha de IMSLP.";
+      setPartitura({ estado: "error", error: mensaje, driveOk: false, ficha: null, seleccion: { scoreId: "", partes: {} } });
+      return { ok: false, error: mensaje };
+    }
+    const guardada = leerSeleccionGuardada(observacionesActuales);
+    const restaurada = restaurarSeleccion(ficha, guardada);
+    const seleccion = {
+      scoreId:
+        seleccionActual?.scoreId ||
+        restaurada.scoreId ||
+        (ficha.scores?.length === 1 ? ficha.scores[0].id : ""),
+      partes: { ...restaurada.partes, ...(seleccionActual?.partes || {}) },
+    };
+    for (const grupo of ficha.gruposPartes || []) {
+      if (!seleccion.partes[grupo.id] && grupo.versiones?.length === 1) {
+        seleccion.partes[grupo.id] = grupo.versiones[0].id;
+      }
+    }
+    setPartitura({ estado: "ok", error: "", driveOk: false, ficha, seleccion });
+    return { ok: true, ficha, seleccion, imslp: true };
+  };
 
   const persistir = async ({ borrador, sinConfirmar = false }) => {
     const check = borrador ? validarBorrador(form) : validarPropuesta(form);
     if (check.error) {
       setError(check.error);
       return false;
+    }
+    let valores = check.valores;
+    if (valores.enlacePartitura) {
+      const revision = await revisarPartitura(valores.enlacePartitura, form.observaciones, partitura.seleccion);
+      if (!revision.ok) {
+        setError("");
+        return false;
+      }
+      if (revision.imslp) {
+        if (!borrador && !seleccionImslpCompleta(revision.ficha, revision.seleccion)) {
+          const mensaje = "Elegí la versión de score y de partes en IMSLP.";
+          setError(mensaje);
+          return false;
+        }
+        if (seleccionImslpCompleta(revision.ficha, revision.seleccion)) {
+          const observaciones = aplicarSeleccionImslp(form.observaciones, revision.ficha, revision.seleccion);
+          if (observaciones.length > 8000 || stripFimbaRiderPlainText(observaciones).length > 2000) {
+            const mensaje = "Las observaciones son demasiado largas para anotar la selección de IMSLP.";
+            setError(mensaje);
+            return false;
+          }
+          valores = { ...valores, observaciones };
+          setForm((current) => ({ ...current, observaciones }));
+        }
+      } else if (revision.observaciones !== form.observaciones) {
+        valores = { ...valores, observaciones: revision.observaciones || null };
+        setForm((current) => ({ ...current, observaciones: revision.observaciones || "" }));
+      }
     }
     const esAlta = !participante;
     const eraBorrador = !participante || !!participante.inscripcion_borrador;
@@ -359,8 +544,8 @@ function MiPropuesta({
     setSaving(true);
     setError("");
     const result = esAlta
-      ? await altaInscripcion(supabase, userId, edicion.id, check.valores, borrador)
-      : await editarInscripcion(supabase, userId, participante.id, check.valores, borrador);
+      ? await altaInscripcion(supabase, userId, edicion.id, valores, borrador)
+      : await editarInscripcion(supabase, userId, participante.id, valores, borrador);
     setSaving(false);
     if (result.error) {
       setError(result.error);
@@ -368,6 +553,7 @@ function MiPropuesta({
     }
     setParticipante(result.participante);
     setForm(propuestaDesdeParticipante(result.participante));
+    setPartitura(partituraVacia);
     setEditing(false);
     toast.success(
       borrador
@@ -421,6 +607,8 @@ function MiPropuesta({
     }
     setParticipante(null);
     setForm({ ...PROPUESTA_VACIA });
+    setPartitura(partituraVacia);
+    setError("");
     setEditing(false);
     toast.success(snapshot?.inscripcion_borrador ? "Borrador eliminado" : "Inscripción eliminada");
     onChanged?.();
@@ -446,6 +634,7 @@ function MiPropuesta({
       if (choice !== true && choice !== "confirm") return;
     }
     setForm(propuestaDesdeParticipante(participante));
+    setPartitura(partituraVacia);
     setEditing(false);
     setError("");
   };
@@ -534,7 +723,29 @@ function MiPropuesta({
 
       {formVisible ? (
         <form onSubmit={guardar} noValidate className="space-y-3">
-          <PropuestaCampos form={form} setForm={setForm} disabled={saving} />
+          <PropuestaCampos
+            form={form}
+            setForm={setForm}
+            disabled={saving}
+            partitura={partitura}
+            onRevisarPartitura={() => revisarPartitura(form.enlacePartitura, form.observaciones, partitura.seleccion)}
+            onCambiarPartitura={() => {
+              setError("");
+              setPartitura(partituraVacia);
+            }}
+            onElegirScore={(scoreId) =>
+              setPartitura((current) => ({ ...current, seleccion: { ...current.seleccion, scoreId } }))
+            }
+            onElegirPartes={(grupoId, versionId) =>
+              setPartitura((current) => ({
+                ...current,
+                seleccion: {
+                  ...current.seleccion,
+                  partes: { ...current.seleccion?.partes, [grupoId]: versionId },
+                },
+              }))
+            }
+          />
           {error ? <p className="text-sm text-rose-600">{error}</p> : null}
           <div className="flex flex-wrap gap-2">
             <button
