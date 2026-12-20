@@ -1,8 +1,12 @@
 // Revisa el enlace de partitura de la inscripción a Concerto.
 // Drive: la cuenta OAuth del Archivo (ofrn.archivo) tiene que poder abrirlo.
 // IMSLP: lee la ficha y devuelve las versiones de score y de partes.
+// solicitar_acceso: la Drive API no crea access proposals, así que el pedido es un mail
+// desde la cuenta del Archivo (Gmail API, mismo OAuth) al integrante que cargó el enlace.
 
 import { google } from "npm:googleapis@126.0.1";
+import { createClient } from "jsr:@supabase/supabase-js@2";
+import nodemailer from "npm:nodemailer@6.9.7";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -14,6 +18,7 @@ const SIN_ACCESO =
   `Archivo no puede abrir este enlace. Compartilo con ${ARCHIVO_EMAIL} como lector, o hacé que cualquier persona con el enlace pueda verlo.`;
 const UA = "OFRN-WebApp/1.0 (concerto-inscripcion)";
 const MAX_VERSIONES = 40;
+const ESPERA_SOLICITUD_MIN = 10;
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -100,6 +105,226 @@ async function verificarDrive(url: string) {
   } catch {
     return { ok: false, acceso: false, error: SIN_ACCESO };
   }
+}
+
+function base64Utf8(text: string) {
+  const bytes = new TextEncoder().encode(text);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
+
+function escapeHtml(value: unknown) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/** Envía por la API de Gmail con la cuenta OAuth del Archivo: el remitente es esa cuenta. */
+async function enviarGmailArchivo(to: string, subject: string, html: string) {
+  const auth = getAuthClient();
+  const { token } = await auth.getAccessToken();
+  if (!token) throw new Error("No se pudo autenticar la cuenta del Archivo.");
+  const mime = [
+    `From: "Archivo OFRN" <${ARCHIVO_EMAIL}>`,
+    `To: ${to}`,
+    `Subject: =?UTF-8?B?${base64Utf8(subject)}?=`,
+    "MIME-Version: 1.0",
+    'Content-Type: text/html; charset="UTF-8"',
+    "Content-Transfer-Encoding: base64",
+    "",
+    base64Utf8(html),
+  ].join("\r\n");
+  const raw = base64Utf8(mime).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const response = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ raw }),
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    const error = new Error(`Gmail rechazó el envío (${response.status}).`) as Error & { sinScope?: boolean };
+    error.sinScope = response.status === 403 && /scope/i.test(detail);
+    throw error;
+  }
+}
+
+async function enviarSmtp(user: string, pass: string, to: string, subject: string, html: string) {
+  const transporter = nodemailer.createTransport({ service: "gmail", auth: { user, pass } });
+  await transporter.sendMail({
+    from: `"Archivo OFRN" <${user}>`,
+    replyTo: ARCHIVO_EMAIL,
+    to,
+    subject,
+    html,
+    textEncoding: "base64",
+  });
+}
+
+/**
+ * Orden: Gmail API con el OAuth del Archivo (remitente ofrn.archivo); si ese token no tiene
+ * `gmail.send`, SMTP del Archivo con `ARCHIVO_GMAIL_PASS`; si tampoco, la cuenta de
+ * `mails_produccion` (`GMAIL_USER`) con Reply-To al Archivo. Devuelve la cuenta que envió.
+ */
+async function enviarMailSolicitud(to: string, subject: string, html: string) {
+  try {
+    await enviarGmailArchivo(to, subject, html);
+    return ARCHIVO_EMAIL;
+  } catch (error) {
+    if (!(error as { sinScope?: boolean })?.sinScope) throw error;
+  }
+  const archivoPass = Deno.env.get("ARCHIVO_GMAIL_PASS");
+  if (archivoPass) {
+    await enviarSmtp(ARCHIVO_EMAIL, archivoPass, to, subject, html);
+    return ARCHIVO_EMAIL;
+  }
+  const user = Deno.env.get("GMAIL_USER");
+  const pass = Deno.env.get("GMAIL_PASS");
+  if (!user || !pass) throw new Error("No hay una cuenta configurada para enviar el mail.");
+  await enviarSmtp(user, pass, to, subject, html);
+  return user;
+}
+
+function mailSolicitud(nombre: string, edicion: string, enlace: string) {
+  const link = escapeHtml(enlace);
+  return `<div style="font-family:Arial,sans-serif;font-size:14px;color:#0f172a;">
+<p>Hola${nombre ? ` ${escapeHtml(nombre)}` : ""}:</p>
+<p>El Archivo de la Orquesta Filarmónica de Río Negro necesita abrir la partitura que cargaste en tu inscripción a ${escapeHtml(edicion)}, y hoy no tiene acceso a este enlace:</p>
+<p><a href="${link}">${link}</a></p>
+<p>Podés resolverlo de una de estas dos formas:</p>
+<ol>
+<li>En Drive, abrí el archivo o la carpeta, tocá <b>Compartir</b>, agregá <b>${escapeHtml(ARCHIVO_EMAIL)}</b> como <b>Lector</b> y enviá.</li>
+<li>O en <b>Compartir</b> → <b>Acceso general</b>, elegí <b>Cualquier persona con el enlace</b> (Lector).</li>
+</ol>
+<p>Si es una carpeta, compartí la carpeta completa. No hace falta que vuelvas a cargar el enlace en la inscripción.</p>
+<p>¡Gracias!<br>Archivo OFRN</p>
+</div>`;
+}
+
+function nombrePreferido(row: Record<string, unknown> | null) {
+  if (!row) return "";
+  return String(row.nombre_preferencia || row.nombre || "").trim();
+}
+
+function adminClient() {
+  return createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+}
+
+/**
+ * Guarda el resultado solo si el enlace revisado es el que tiene la inscripción:
+ * así nadie puede dejar un «verificado» sobre un enlace distinto.
+ */
+async function guardarVerificacion(
+  participanteId: unknown,
+  url: string,
+  resultado: { ok?: boolean; acceso?: boolean; error?: string },
+) {
+  const id = Number(participanteId);
+  if (!Number.isFinite(id) || id <= 0) return null;
+  const verificadaEn = new Date().toISOString();
+  const ok = resultado.acceso === undefined ? !!resultado.ok : !!(resultado.ok && resultado.acceso);
+  const { data } = await adminClient()
+    .from("concerto_participantes")
+    .update({
+      partitura_verificada_url: url,
+      partitura_verificada_en: verificadaEn,
+      partitura_verificacion_ok: ok,
+      partitura_verificacion_error: ok ? null : String(resultado.error || "").slice(0, 500) || null,
+    })
+    .eq("id", id)
+    .eq("propuesta_enlace_partitura", url)
+    .select("id");
+  return data?.length ? verificadaEn : null;
+}
+
+async function solicitarAcceso(body: Record<string, unknown>) {
+  const viewerId = Number(body?.viewerId);
+  const participanteId = Number(body?.participanteId);
+  if (!Number.isFinite(viewerId) || !Number.isFinite(participanteId)) {
+    return { ok: false, error: "Faltan datos para pedir el acceso." };
+  }
+  const supabase = adminClient();
+  const { data: viewer } = await supabase
+    .from("integrantes")
+    .select("id, rol_sistema")
+    .eq("id", viewerId)
+    .maybeSingle();
+  const roles = (Array.isArray(viewer?.rol_sistema) ? viewer.rol_sistema : []).map((rol: string) =>
+    String(rol).toLowerCase()
+  );
+  if (!roles.includes("admin") && !roles.includes("editor")) {
+    return { ok: false, error: "Solo un editor o admin puede pedir el acceso." };
+  }
+
+  const { data: participante, error } = await supabase
+    .from("concerto_participantes")
+    .select("id, id_inscriptor, propuesta_enlace_partitura, propuesta_acceso_solicitado_en, concerto_ediciones(nombre)")
+    .eq("id", participanteId)
+    .maybeSingle();
+  if (error || !participante) return { ok: false, error: "No se encontró la inscripción." };
+  const enlace = String(participante.propuesta_enlace_partitura || "").trim();
+  if (!enlace || !esDrive(enlace)) return { ok: false, error: "La partitura no es un enlace de Google Drive." };
+
+  const previo = participante.propuesta_acceso_solicitado_en
+    ? new Date(participante.propuesta_acceso_solicitado_en).getTime()
+    : 0;
+  if (previo && Date.now() - previo < ESPERA_SOLICITUD_MIN * 60_000) {
+    return {
+      ok: false,
+      error: `Ya se pidió el acceso hace menos de ${ESPERA_SOLICITUD_MIN} minutos.`,
+      solicitado_en: participante.propuesta_acceso_solicitado_en,
+    };
+  }
+
+  const revision = await verificarDrive(enlace);
+  const verificadaEn = await guardarVerificacion(participanteId, enlace, revision);
+  if (revision.ok && revision.acceso) {
+    return {
+      ok: true,
+      enviado: false,
+      acceso: true,
+      publico: revision.publico,
+      nombre: revision.nombre,
+      verificada_en: verificadaEn,
+    };
+  }
+
+  if (participante.id_inscriptor == null) return { ok: false, error: "La inscripción no tiene integrante." };
+  const { data: inscriptor } = await supabase
+    .from("integrantes")
+    .select("id, nombre, nombre_preferencia, mail")
+    .eq("id", participante.id_inscriptor)
+    .maybeSingle();
+  const mail = String(inscriptor?.mail || "").trim();
+  if (!mail) return { ok: false, error: "El integrante no tiene mail cargado." };
+
+  const edicion = String(
+    (participante.concerto_ediciones as { nombre?: string } | null)?.nombre || "Concerto Competition",
+  );
+  const remitente = await enviarMailSolicitud(
+    mail,
+    "Concerto Competition — Solicitud de acceso a tu enlace de Drive",
+    mailSolicitud(nombrePreferido(inscriptor), edicion, enlace),
+  );
+  const solicitadoEn = new Date().toISOString();
+  await supabase
+    .from("concerto_participantes")
+    .update({ propuesta_acceso_solicitado_en: solicitadoEn })
+    .eq("id", participanteId);
+  return {
+    ok: true,
+    enviado: true,
+    acceso: false,
+    error: revision.error,
+    destinatario: mail,
+    remitente,
+    solicitado_en: solicitadoEn,
+    verificada_en: verificadaEn,
+  };
 }
 
 async function imslpJson(params: Record<string, string>) {
@@ -289,10 +514,14 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json();
     const action = String(body?.action || "");
+    if (action === "solicitar_acceso") return json(await solicitarAcceso(body));
     const url = String(body?.url || "").trim();
     if (!url) return json({ ok: false, error: "Falta el enlace." });
-    if (action === "verificar_drive") return json(await verificarDrive(url));
-    if (action === "imslp_ficha") return json(await fichaImslp(url));
+    if (action === "verificar_drive" || action === "imslp_ficha") {
+      const resultado = action === "verificar_drive" ? await verificarDrive(url) : await fichaImslp(url);
+      const verificadaEn = await guardarVerificacion(body?.participanteId, url, resultado);
+      return json({ ...resultado, verificada_en: verificadaEn || new Date().toISOString() });
+    }
     return json({ ok: false, error: "Acción desconocida." });
   } catch (error) {
     return json({ ok: false, error: error instanceof Error ? error.message : "No se pudo revisar el enlace." });
