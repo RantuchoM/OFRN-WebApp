@@ -1038,6 +1038,16 @@ export default function ConcertoInscripcionTab({
           {fechaCierreTexto(edicion.inscripcion_hasta)} (hora de Argentina).
         </p>
       ) : null}
+      {isStaff ? (
+        <Listado
+          supabase={supabase}
+          viewerId={userId}
+          edicion={edicion}
+          instancias={instancias}
+          refreshKey={`${refreshKey}-${firmaInstancias}`}
+          onChanged={onChanged}
+        />
+      ) : null}
       {puedeInscribirse && edicion.inscripcion_hasta ? (
         <MiPropuesta
           supabase={supabase}
@@ -1049,16 +1059,6 @@ export default function ConcertoInscripcionTab({
           onDraftSaverChange={onDraftSaverChange}
           discardNonce={discardNonce}
           onChanged={cambios}
-        />
-      ) : null}
-      {isStaff ? (
-        <Listado
-          supabase={supabase}
-          viewerId={userId}
-          edicion={edicion}
-          instancias={instancias}
-          refreshKey={`${refreshKey}-${firmaInstancias}`}
-          onChanged={onChanged}
         />
       ) : null}
     </div>

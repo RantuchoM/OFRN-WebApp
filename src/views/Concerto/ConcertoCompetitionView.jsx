@@ -1202,12 +1202,14 @@ export default function ConcertoCompetitionView({ supabase }) {
   const conInscripcion =
     !!edicion && (isStaff || inscripcionIds.has(String(edicion.id)));
   const tabs = isStaff
-    ? ["instancias", "inscripcion", "resultados"]
-    : [visibles.length > 0 ? "instancias" : null, conInscripcion ? "inscripcion" : null].filter(Boolean);
+    ? ["inscripcion", "instancias", "resultados"]
+    : [conInscripcion ? "inscripcion" : null, visibles.length > 0 ? "instancias" : null].filter(Boolean);
   const tabAuto =
     edicion?.inscripcion_hasta && conInscripcion && instancias.length === 0
       ? "inscripcion"
-      : tabs[0] || "instancias";
+      : tabs.includes("instancias")
+        ? "instancias"
+        : tabs[0] || "instancias";
   const tab = tabElegida && tabs.includes(tabElegida) ? tabElegida : tabAuto;
   const tabListo = !!edicion && !loading;
   useEffect(() => {
