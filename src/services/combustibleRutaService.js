@@ -230,6 +230,23 @@ export async function estimarRuta(stops) {
 }
 
 /**
+ * Km del par A→B. Lee `rutas_distancia`; si no está, `estimarRuta` lo calcula
+ * y lo cachea. Null si el par no se puede medir. No parte el total del recorrido.
+ */
+export async function kmParDeLocalidades(stopA, stopB) {
+  const idA = Number(stopA?.id);
+  const idB = Number(stopB?.id);
+  if (!Number.isInteger(idA) || !Number.isInteger(idB) || idA === idB) return null;
+  try {
+    const ruta = await estimarRuta([stopA, stopB]);
+    const km = Number(ruta?.distanciaMetros) / 1000;
+    return km > 0 ? km : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Km de cada tramo consecutivo. Primero los `tramos` de la secuencia completa,
  * después la clave del par de ids, después la diferencia de prefijos.
  * Si falta un tramo, `estimarRuta` lo calcula y lo deja en `rutas_distancia`.
