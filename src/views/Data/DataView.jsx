@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import UniversalTable from "./UniversalTable";
 import {
   IconMap,
@@ -24,11 +25,19 @@ import {
 } from "../../components/ui/Icons";
 import SheetEditor from "./SheetEditor";
 import { useConfirmDialog } from "../../hooks/useConfirmDialog";
+import { FUELS } from "../../utils/combustibleRuta";
+import { useConsumoUnidadVista } from "../../hooks/useConsumoUnidadVista";
+import ConsumoUnidadToggle from "../../components/ui/ConsumoUnidadToggle";
 
 export default function DataView({ supabase }) {
   const { confirm, dialog } = useConfirmDialog();
-  const [activeTab, setActiveTab] = useState("regiones");
+  const [searchParams] = useSearchParams();
+  const tablaPedida = searchParams.get("tabla");
+  const [activeTab, setActiveTab] = useState(
+    tablaPedida === "transportes" ? "transportes" : "regiones",
+  );
   const [isDirty, setIsDirty] = useState(false);
+  const [consumoVistaUnidad, setConsumoVistaUnidad] = useConsumoUnidadVista();
   const [mobilePickerOpen, setMobilePickerOpen] = useState(false);
   const mobilePickerRef = useRef(null);
 
@@ -107,6 +116,10 @@ export default function DataView({ supabase }) {
   useEffect(() => {
     fetchCatalogos();
   }, []);
+
+  useEffect(() => {
+    if (tablaPedida === "transportes") setActiveTab("transportes");
+  }, [tablaPedida]);
 
   useEffect(() => {
     if (!mobilePickerOpen) return;
@@ -409,6 +422,24 @@ export default function DataView({ supabase }) {
         },
         { key: "documentacion", label: "Documentación", type: "text" },
         {
+          key: "km_por_unidad",
+          label: "Consumo",
+          type: "number",
+          consumo: true,
+          width: 168,
+          placeholder: "Vacío = perfil",
+        },
+        {
+          key: "tipo_combustible",
+          label: "Combustible",
+          type: "select",
+          options: FUELS.map((item) => ({
+            id: item.key,
+            value: item.key,
+            label: item.label,
+          })),
+        },
+        {
           key: "icon",
           label: "Icono",
           type: "select",
@@ -430,6 +461,8 @@ export default function DataView({ supabase }) {
           defaultValue: "#6366f1",
         },
       ],
+      warning:
+        "Consumo: podés verlo en km por litro (o km/m³ si es GNC) o cada 100 km. Se guarda siempre como km por unidad. Vacío = la calculadora usa el consumo del perfil. El combustible estándar arranca el tipo en la calculadora. El override de consumo de la gira, si está cargado, gana sobre este catálogo.",
     },
     ensambles: {
       label: "Ensambles",
@@ -654,6 +687,17 @@ export default function DataView({ supabase }) {
               onDataChange={fetchCatalogos}
               onDirtyChange={setIsDirty}
               warningMessage={currentConfig.warning}
+              consumoVistaUnidad={
+                activeTab === "transportes" ? consumoVistaUnidad : undefined
+              }
+              headerExtra={
+                activeTab === "transportes" ? (
+                  <ConsumoUnidadToggle
+                    value={consumoVistaUnidad}
+                    onChange={setConsumoVistaUnidad}
+                  />
+                ) : null
+              }
             />
           </div>
         )}

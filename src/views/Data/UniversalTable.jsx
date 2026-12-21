@@ -42,6 +42,13 @@ import {
 } from "../../utils/stagePlotRaster";
 import { mergeLocaciones } from "../../services/mergeLocaciones";
 import { matchesMultiTokenSearch } from "../../utils/sanitize";
+import {
+  CONSUMO_VISTA_KM,
+  etiquetaConsumoVista,
+  kmPorUnidadDesdeVista,
+  textoConsumoVista,
+  unidadCombustibleDeTipo,
+} from "../../utils/combustibleRuta";
 
 const COL_WIDTH_STORAGE_PREFIX = "ofrn:universal-table:col-widths:";
 const DEFAULT_COL_WIDTH_BY_TYPE = {
@@ -394,10 +401,12 @@ function RowEditModal({
   getDraftSnapshotFromForm,
   isSavingNew,
   onRasterPersisted,
+  consumoVistaUnidad = CONSUMO_VISTA_KM,
 }) {
   const [form, setForm] = useState({});
   const [applying, setApplying] = useState(false);
   const modalWasOpenRef = useRef(false);
+  const unidadVistaPrevRef = useRef(consumoVistaUnidad);
 
   useEffect(() => {
     if (!isOpen) {
@@ -405,8 +414,23 @@ function RowEditModal({
       return;
     }
     if (!row) return;
-    if (modalWasOpenRef.current) return;
+    if (modalWasOpenRef.current) {
+      if (unidadVistaPrevRef.current !== consumoVistaUnidad) {
+        unidadVistaPrevRef.current = consumoVistaUnidad;
+        setForm((prev) => {
+          const next = { ...prev };
+          columns.forEach((col) => {
+            if (col.consumo) {
+              next[col.key] = textoConsumoVista(row[col.key], consumoVistaUnidad);
+            }
+          });
+          return next;
+        });
+      }
+      return;
+    }
     modalWasOpenRef.current = true;
+    unidadVistaPrevRef.current = consumoVistaUnidad;
 
     const next = {};
     columns.forEach((col) => {
@@ -419,6 +443,8 @@ function RowEditModal({
         next[col.key] = !!v;
       } else if (col.type === "date") {
         next[col.key] = toDateInputValue(v);
+      } else if (col.consumo) {
+        next[col.key] = textoConsumoVista(v, consumoVistaUnidad);
       } else if (v === null || v === undefined) {
         next[col.key] = "";
       } else {
@@ -426,7 +452,7 @@ function RowEditModal({
       }
     });
     setForm(next);
-  }, [isOpen, row, columns, isDraft]);
+  }, [isOpen, row, columns, isDraft, consumoVistaUnidad]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -457,6 +483,20 @@ function RowEditModal({
         const nv = newVal === "" ? null : newVal;
         const ov = toDateInputValue(oldVal);
         if (String(nv ?? "") === String(ov ?? "")) continue;
+        await onFieldSave(rowId, col.key, nv);
+        continue;
+      }
+
+      if (col.consumo) {
+        const nv =
+          newVal === "" || newVal === null || newVal === undefined
+            ? null
+            : kmPorUnidadDesdeVista(newVal, consumoVistaUnidad, oldVal);
+        const ov =
+          oldVal === "" || oldVal === null || oldVal === undefined
+            ? null
+            : Number(oldVal);
+        if (nv === ov || (nv == null && ov == null)) continue;
         await onFieldSave(rowId, col.key, nv);
         continue;
       }
@@ -656,11 +696,33 @@ function RowEditModal({
                     }
                   />
                 )}
+                {!readOnlyId && col.consumo && (
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      step="any"
+                      className={fieldClass}
+                      value={v ?? ""}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, [col.key]: e.target.value }))
+                      }
+                      placeholder={col.placeholder || ""}
+                    />
+                    <span className="shrink-0 text-xs font-semibold text-slate-500">
+                      {etiquetaConsumoVista(
+                        consumoVistaUnidad,
+                        unidadCombustibleDeTipo(form.tipo_combustible || row?.tipo_combustible),
+                      )}
+                    </span>
+                  </div>
+                )}
                 {!readOnlyId &&
+                  !col.consumo &&
                   (col.type === "number" || col.type === "int" || col.type === "int8") && (
                     <input
                       type={col.type === "number" || col.type === "int" ? "number" : "text"}
                       inputMode={col.type === "int8" ? "numeric" : undefined}
+                      step={col.type === "number" ? col.step || "any" : undefined}
                       className={fieldClass}
                       value={v ?? ""}
                       onChange={(e) =>
@@ -1211,9 +1273,19 @@ const MergeLocationsModal = ({
 };
 
 // --- SUB-COMPONENTE: CELDA EDITABLE ---
-const EditableCell = ({ row, col, rowId, onSave, onOpenRowModal }) => {
+const EditableCell = ({
+  row,
+  col,
+  rowId,
+  onSave,
+  onOpenRowModal,
+  consumoVistaUnidad = CONSUMO_VISTA_KM,
+}) => {
   const isDraft = String(row.id).startsWith("temp-");
-  const initialValue = (col.key === 'id' && isDraft) ? (row._manual_id || "") : row[col.key];
+  const storedValue = (col.key === 'id' && isDraft) ? (row._manual_id || "") : row[col.key];
+  const initialValue = col.consumo
+    ? textoConsumoVista(storedValue, consumoVistaUnidad)
+    : storedValue;
 
   const [value, setValue] = useState(initialValue);
   const [status, setStatus] = useState("idle"); 
@@ -1229,8 +1301,8 @@ const EditableCell = ({ row, col, rowId, onSave, onOpenRowModal }) => {
 
   useEffect(() => {
     const nextVal = (col.key === 'id' && isDraft) ? (row._manual_id || "") : row[col.key];
-    setValue(nextVal);
-  }, [row, col.key, isDraft]);
+    setValue(col.consumo ? textoConsumoVista(nextVal, consumoVistaUnidad) : nextVal);
+  }, [row, col.key, isDraft, col.consumo, consumoVistaUnidad]);
 
   useEffect(() => {
     if (!isEditingText) {
@@ -1294,7 +1366,13 @@ const EditableCell = ({ row, col, rowId, onSave, onOpenRowModal }) => {
   }
 
   const handleSave = async (newValue) => {
-    const valToSave = newValue !== undefined ? newValue : value;
+    const rawValue = newValue !== undefined ? newValue : value;
+    const valToSave = col.consumo
+      ? (() => {
+          if (rawValue === "" || rawValue == null) return null;
+          return kmPorUnidadDesdeVista(rawValue, consumoVistaUnidad, row[col.key]);
+        })()
+      : rawValue;
     
     if (isDraft) {
         const targetKey = col.key === 'id' ? '_manual_id' : col.key;
@@ -1302,7 +1380,12 @@ const EditableCell = ({ row, col, rowId, onSave, onOpenRowModal }) => {
         return;
     }
 
-    if (valToSave === row[col.key]) {
+    const stored = row[col.key];
+    const unchanged = col.consumo
+      ? (valToSave == null && (stored == null || stored === "")) ||
+        Number(valToSave) === Number(stored)
+      : valToSave === stored;
+    if (unchanged) {
       setStatus("idle");
       return;
     }
@@ -1366,7 +1449,10 @@ const EditableCell = ({ row, col, rowId, onSave, onOpenRowModal }) => {
       <div className={`h-full w-full rounded transition-all ${getStatusClass()}`} onFocus={() => setStatus("editing")} onBlur={() => setStatus("idle")}>
         <SearchableSelect
           value={value}
-          options={col.options}
+          options={(col.options || []).map((opt) => ({
+            ...opt,
+            id: opt.id ?? opt.value,
+          }))}
           onChange={(val) => {
             setValue(val);
             handleSave(val);
@@ -1424,6 +1510,42 @@ const EditableCell = ({ row, col, rowId, onSave, onOpenRowModal }) => {
       >
         {has ? "PNG ✓" : "—"}
       </button>
+    );
+  }
+
+  if (col.consumo) {
+    const unidadLabel = etiquetaConsumoVista(
+      consumoVistaUnidad,
+      unidadCombustibleDeTipo(row.tipo_combustible),
+    );
+    return (
+      <div className={`flex items-center gap-1 h-full min-h-[44px] md:min-h-0 px-1 rounded ${getStatusClass()}`}>
+        <input
+          ref={inputRef}
+          type="text"
+          inputMode="decimal"
+          value={textStr}
+          onChange={(e) => {
+            setValue(e.target.value);
+            if (isDraft) {
+              const km =
+                e.target.value.trim() === ""
+                  ? null
+                  : kmPorUnidadDesdeVista(e.target.value, consumoVistaUnidad, row[col.key]);
+              onSave(rowId, col.key, km);
+            }
+          }}
+          onFocus={() => setStatus("editing")}
+          onBlur={() => handleSave()}
+          onKeyDown={handleKeyDown}
+          title={textStr || undefined}
+          placeholder={col.placeholder || ""}
+          className="min-w-0 flex-1 border-none outline-none text-sm bg-transparent px-1 py-2 md:py-1.5"
+        />
+        <span className="shrink-0 pr-1 text-[10px] text-slate-400 whitespace-nowrap">
+          {unidadLabel}
+        </span>
+      </div>
     );
   }
 
@@ -1498,7 +1620,9 @@ export default function UniversalTable({
   primaryKey = "id",
   onDataChange,
   onDirtyChange,
-  warningMessage // <--- NUEVA PROP RECIBIDA
+  warningMessage, // <--- NUEVA PROP RECIBIDA
+  headerExtra = null,
+  consumoVistaUnidad = CONSUMO_VISTA_KM,
 }) {
   const { confirm, dialog } = useConfirmDialog();
   const sortDefault = defaultSort ?? primaryKey;
@@ -1637,6 +1761,11 @@ export default function UniversalTable({
   const handleAutoSave = async (id, key, value) => {
     let cleanValue = sanitizeValue(value);
     const colDef = columns.find((c) => c.key === key);
+    if (colDef?.type === "number" && cleanValue != null) {
+      const n = Number(String(cleanValue).replace(",", "."));
+      cleanValue = Number.isFinite(n) ? n : cleanValue;
+    }
+
     if (colDef?.type === "svg") {
       const prepared = sanitizeStagePlotSvgMarkup(cleanValue || "");
       if (!prepared.ok) {
@@ -1761,6 +1890,13 @@ export default function UniversalTable({
         out[col.key] = v === "" ? null : v;
         return;
       }
+      if (col.consumo) {
+        out[col.key] =
+          v === "" || v === null || v === undefined
+            ? null
+            : kmPorUnidadDesdeVista(v, consumoVistaUnidad, baseRow[col.key]);
+        return;
+      }
       if (col.type === "number" || col.type === "int") {
         out[col.key] =
           v === "" || v === null || v === undefined ? null : Number(v);
@@ -1847,8 +1983,12 @@ export default function UniversalTable({
       const filterVal = filters[key].toLowerCase();
       if (filterVal) {
         result = result.filter((row) => {
-          const cellVal = String(row[key] || "").toLowerCase();
           const colDef = columns.find(c => c.key === key);
+          const cellVal = (
+            colDef?.consumo
+              ? textoConsumoVista(row[key], consumoVistaUnidad)
+              : String(row[key] || "")
+          ).toLowerCase();
           if (colDef?.type === 'select') {
              const option =
                colDef.options?.find(opt => String(opt.value) === String(row[key])) ||
@@ -1871,9 +2011,13 @@ export default function UniversalTable({
         if (isDraftA && !isDraftB) return -1;
         if (!isDraftA && isDraftB) return 1;
 
-        const valA = a[sortConfig.key] ?? "";
-        const valB = b[sortConfig.key] ?? "";
         const sortCol = columns.find((c) => c.key === sortConfig.key);
+        const valA = sortCol?.consumo
+          ? textoConsumoVista(a[sortConfig.key], consumoVistaUnidad)
+          : (a[sortConfig.key] ?? "");
+        const valB = sortCol?.consumo
+          ? textoConsumoVista(b[sortConfig.key], consumoVistaUnidad)
+          : (b[sortConfig.key] ?? "");
 
         const numA = parseFloat(valA);
         const numB = parseFloat(valB);
@@ -1897,7 +2041,7 @@ export default function UniversalTable({
       });
     }
     return result;
-  }, [data, filters, sortConfig, columns]);
+  }, [data, filters, sortConfig, columns, consumoVistaUnidad]);
 
   const exportData = useMemo(() => {
     return processedData.map((row) => {
@@ -1980,6 +2124,7 @@ export default function UniversalTable({
               <span className="sm:hidden">Unificar</span>
             </button>
           )}
+          {headerExtra}
           <UniversalExporter
             data={exportData}
             columns={exportColumns}
@@ -2112,6 +2257,7 @@ export default function UniversalTable({
                           rowId={rowId}
                           onSave={handleAutoSave}
                           onOpenRowModal={openRowEditor}
+                          consumoVistaUnidad={consumoVistaUnidad}
                         />
                       </td>
                     ))}
@@ -2188,6 +2334,7 @@ export default function UniversalTable({
             ),
           );
         }}
+        consumoVistaUnidad={consumoVistaUnidad}
       />
 
       {allowMergeLocaciones && (

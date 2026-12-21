@@ -597,7 +597,9 @@ export default function ViaticosTable({
         if (transporte?.id == null || byId.has(transporte.id)) return;
         byId.set(transporte.id, {
           id: transporte.id,
+          idVehiculo: transporte.id_transporte ?? null,
           nombre: transporte.nombre || "",
+          nombreVehiculo: transporte.nombreVehiculo || "",
           detalle: transporte.detalle || "",
           icon: transporte.icon || "",
           kmInternos: Number(transporte.km_internos) || 0,
@@ -605,6 +607,12 @@ export default function ViaticosTable({
             transporte.km_por_unidad == null || transporte.km_por_unidad === ""
               ? null
               : Number(transporte.km_por_unidad),
+          kmCatalogo:
+            transporte.km_por_unidad_catalogo == null ||
+            transporte.km_por_unidad_catalogo === ""
+              ? null
+              : Number(transporte.km_por_unidad_catalogo),
+          tipoCombustible: transporte.tipo_combustible || null,
           eventos: (allEvents || []).filter(
             (evt) =>
               String(evt.id_gira_transporte) === String(transporte.id) &&

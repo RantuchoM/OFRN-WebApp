@@ -8,7 +8,6 @@ import {
   IconChevronUp,
   IconChevronDown,
   IconLoader,
-  IconRefresh,
 } from "../../components/ui/Icons";
 import {
   FUELS,
@@ -20,38 +19,22 @@ import {
   formatDuration,
   formatArs,
   formatCantidad,
-  formatCantidadVuelta,
-  precioSugerido,
+  precioConOverride,
   costoViaje,
 } from "../../utils/combustibleRuta";
-import { estimarRuta, guardarConsumoCompartido, leerConsumosCompartidos } from "../../services/combustibleRutaService";
+import {
+  estimarRuta,
+  guardarConsumoCompartido,
+  leerConsumosCompartidos,
+  leerFilaPrecios,
+  leerOverridesPrecios,
+  guardarOverridesPrecios,
+} from "../../services/combustibleRutaService";
 import RecorridosGuardados from "./RecorridosGuardados";
 import { BotonCopiarMonto } from "../../components/giras/transport/CombustibleMontoLinea";
+import PreciosCombustibleBloque from "../../components/combustible/PreciosCombustibleBloque";
 
-const OVERRIDES_KEY = "ofrn-combustible-overrides";
 const PARADAS_KEY = "ofrn-combustible-paradas";
-const PRECIOS_SELECT =
-  "actualizado, corte, fuente, nacional, provincias, ciudades, ajustes_manuales";
-
-function conTope(promise, ms) {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      const error = new Error("timeout");
-      error.name = "AbortError";
-      reject(error);
-    }, ms);
-    promise.then(
-      (value) => {
-        clearTimeout(timer);
-        resolve(value);
-      },
-      (error) => {
-        clearTimeout(timer);
-        reject(error);
-      },
-    );
-  });
-}
 
 let rowSeq = 1;
 function newRow(localidadId = "") {
@@ -76,34 +59,14 @@ function writeJson(key, value) {
   }
 }
 
-function formatDia(value) {
-  const iso = String(value || "").slice(0, 10);
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  if (!match) return "";
-  return `${match[3]}/${match[2]}/${match[1]}`;
-}
-
-function mensajeActualizacion(data, error) {
-  if (data?.error) return String(data.error).slice(0, 160);
-  const name = error?.name || "";
-  const message = error?.message || "";
-  if (name === "AbortError" || /abort|timed out|timeout/i.test(message)) {
-    return "Energía no respondió a tiempo. Siguen los precios anteriores.";
-  }
-  return "No se pudo actualizar. Siguen los precios anteriores.";
-}
-
 export default function CombustibleRutaPanel({ supabase }) {
   const [localidades, setLocalidades] = useState([]);
   const [stops, setStops] = useState(() => [newRow(), newRow()]);
-  const [overrides, setOverrides] = useState(() => readJson(OVERRIDES_KEY, {}));
+  const [overrides, setOverrides] = useState(() => leerOverridesPrecios());
   const [consumos, setConsumos] = useState({});
   const [ruta, setRuta] = useState(null);
   const [calculando, setCalculando] = useState(false);
   const [filaPrecios, setFilaPrecios] = useState(null);
-  const [borradorNacional, setBorradorNacional] = useState({});
-  const [actualizandoPrecios, setActualizandoPrecios] = useState(false);
-  const [precioError, setPrecioError] = useState("");
   const consumoTimer = useRef({});
 
   useEffect(() => {
@@ -141,13 +104,13 @@ export default function CombustibleRutaPanel({ supabase }) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const { data, error } = await supabase
-        .from("combustible_precios")
-        .select(PRECIOS_SELECT)
-        .eq("id", 1)
-        .maybeSingle();
-      if (cancelled || error || !data?.nacional) return;
-      setFilaPrecios(data);
+      try {
+        const data = await leerFilaPrecios();
+        if (cancelled || !data?.nacional) return;
+        setFilaPrecios(data);
+      } catch {
+        /* el bloque de precios reintenta al montar */
+      }
     })();
     return () => {
       cancelled = true;
@@ -205,18 +168,7 @@ export default function CombustibleRutaPanel({ supabase }) {
   const linkRuta0 = ruta0Url(seleccion.map((row) => row.localidad));
 
   const precioDe = useCallback(
-    (fuelKey) => {
-      const manual = Number(overrides[fuelKey]);
-      if (manual > 0) return { precio: manual, manual: true };
-      const sugerido = precioSugerido(fuelKey, seleccion, catalogo || PRECIOS_REFERENCIA);
-      return sugerido
-        ? {
-            precio: Math.round(sugerido.precio * 10) / 10,
-            manual: false,
-            origen: sugerido.origen,
-          }
-        : { precio: null, manual: false, origen: null };
-    },
+    (fuelKey) => precioConOverride(fuelKey, seleccion, catalogo || PRECIOS_REFERENCIA, overrides),
     [overrides, seleccion, catalogo],
   );
 
@@ -281,17 +233,6 @@ export default function CombustibleRutaPanel({ supabase }) {
     }
   };
 
-  const setPrecio = (fuelKey, raw) => {
-    const value = raw.trim() === "" ? null : Number(raw.replace(",", "."));
-    setOverrides((prev) => {
-      const next = { ...prev };
-      if (!Number.isFinite(value) || value <= 0) delete next[fuelKey];
-      else next[fuelKey] = value;
-      writeJson(OVERRIDES_KEY, next);
-      return next;
-    });
-  };
-
   const setConsumo = (id, raw) => {
     const value = raw.trim() === "" ? null : Number(raw.replace(",", "."));
     setConsumos((prev) => {
@@ -311,100 +252,7 @@ export default function CombustibleRutaPanel({ supabase }) {
     }, 400);
   };
 
-  const precioNacionalDe = (fuelKey) => {
-    if (borradorNacional[fuelKey] != null) return borradorNacional[fuelKey];
-    const precio = Number((catalogo || PRECIOS_REFERENCIA).nacional?.[fuelKey]?.precio);
-    return Number.isFinite(precio) && precio > 0 ? String(Math.round(precio * 10) / 10) : "";
-  };
-
-  const guardarNacional = async (fuelKey) => {
-    const raw = borradorNacional[fuelKey];
-    if (raw == null) return;
-    const value = String(raw).trim() === "" ? null : Number(String(raw).replace(",", "."));
-    if (value != null && (!(value > 0) || !Number.isFinite(value))) {
-      toast.error("El precio tiene que ser mayor a cero");
-      return;
-    }
-    const ajustes = {
-      ...(filaPrecios?.ajustes_manuales && typeof filaPrecios.ajustes_manuales === "object"
-        ? filaPrecios.ajustes_manuales
-        : {}),
-    };
-    const nacional = { ...(ajustes.nacional || {}) };
-    if (value == null) delete nacional[fuelKey];
-    else nacional[fuelKey] = Math.round(value * 10) / 10;
-    ajustes.nacional = nacional;
-    const { error } = await supabase
-      .from("combustible_precios")
-      .update({ ajustes_manuales: ajustes })
-      .eq("id", 1);
-    if (error) {
-      toast.error(error.message || "No se guardó el catálogo");
-      return;
-    }
-    setFilaPrecios((prev) => (prev ? { ...prev, ajustes_manuales: ajustes } : prev));
-    setBorradorNacional((prev) => {
-      const next = { ...prev };
-      delete next[fuelKey];
-      return next;
-    });
-  };
-
-  const soltarAjustes = async () => {
-    const { error } = await supabase
-      .from("combustible_precios")
-      .update({ ajustes_manuales: {} })
-      .eq("id", 1);
-    if (error) {
-      toast.error(error.message || "No se pudieron soltar los ajustes");
-      return;
-    }
-    setFilaPrecios((prev) => (prev ? { ...prev, ajustes_manuales: {} } : prev));
-    setBorradorNacional({});
-  };
-
-  const restaurarPrecios = () => {
-    setOverrides({});
-    writeJson(OVERRIDES_KEY, {});
-  };
-
-  const actualizarPrecios = async () => {
-    setActualizandoPrecios(true);
-    setPrecioError("");
-    try {
-      const { data, error } = await conTope(
-        supabase.functions.invoke("precios-combustible", {
-          body: {},
-          region: "sa-east-1",
-          timeout: 18000,
-        }),
-        20000,
-      );
-      if (error || !data?.ok) {
-        setPrecioError(mensajeActualizacion(data, error));
-        return;
-      }
-      const { data: row, error: readError } = await supabase
-        .from("combustible_precios")
-        .select(PRECIOS_SELECT)
-        .eq("id", 1)
-        .maybeSingle();
-      if (readError || !row?.nacional) {
-        setPrecioError("No se pudo leer el resultado. Siguen los precios anteriores.");
-        return;
-      }
-      setFilaPrecios(row);
-    } catch (error) {
-      setPrecioError(mensajeActualizacion(null, error));
-    } finally {
-      setActualizandoPrecios(false);
-    }
-  };
-
   const km = ruta ? Math.round(ruta.km) : null;
-  const preciosBase = catalogo || PRECIOS_REFERENCIA;
-  const fechaArchivo = formatDia(preciosBase.actualizado);
-  const fechaCorte = formatDia(preciosBase.corte);
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
@@ -533,151 +381,35 @@ export default function CombustibleRutaPanel({ supabase }) {
         </section>
       ) : null}
 
-      <section className="rounded-xl border border-slate-200 bg-white p-4">
-        <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h3 className="text-sm font-bold text-slate-800">Precios por litro o m³</h3>
-            <p className="mt-0.5 max-w-xl text-xs text-slate-500">
-              {`Promedio recortado del archivo de la Secretaría de Energía${
-                fechaArchivo ? ` del ${fechaArchivo}` : ""
-              }${
-                fechaCorte ? ` (precios diurnos vigentes desde el ${fechaCorte})` : ""
-              }. Con paradas cargadas se usa el promedio de esas ciudades cuando hay dato. Si el surtidor cambió, corregí el número de este cálculo: queda en este navegador hasta Restaurar.`}
-            </p>
-            {precioError ? (
-              <p className="mt-1 max-w-xl text-xs font-semibold text-red-600">{precioError}</p>
-            ) : null}
-          </div>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={actualizarPrecios}
-              disabled={actualizandoPrecios}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-slate-300 disabled:opacity-60"
-            >
-              {actualizandoPrecios ? <IconLoader size={14} /> : <IconRefresh size={14} />}
-              {actualizandoPrecios ? "Actualizando…" : "Actualizar precios"}
-            </button>
-            <button
-              type="button"
-              onClick={restaurarPrecios}
-              className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-slate-300"
-            >
-              Restaurar
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {FUELS.map((fuel) => {
-            const info = precioDe(fuel.key);
-            return (
-              <label key={fuel.key} className="block text-xs font-semibold text-slate-600">
-                {fuel.label}
-                <span className="ml-1 font-normal text-slate-400">
-                  {info.manual ? "manual" : info.origen === "ciudades" ? "en la ruta" : info.origen === "provincia" ? "provincia" : "nacional"}
-                </span>
-                <span className="mt-1 flex items-center gap-1">
-                  <span className="text-slate-400">$</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={info.precio != null ? String(Math.round(info.precio * 10) / 10) : ""}
-                    onChange={(event) => setPrecio(fuel.key, event.target.value)}
-                    className="h-9 w-full rounded-lg border border-slate-300 px-2 text-sm font-semibold text-slate-800"
-                  />
-                  <span className="shrink-0 text-slate-400">/ {fuel.unidad}</span>
-                </span>
-              </label>
-            );
-          })}
-        </div>
-
-        <div className="mt-4 border-t border-slate-100 pt-3">
-          <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <h4 className="text-xs font-bold text-slate-700">Catálogo nacional</h4>
-              <p className="mt-0.5 max-w-xl text-xs text-slate-500">
-                Lo ven todos cuando la ciudad o la provincia no tienen dato. Un número
-                que corrijas acá no se pisa al actualizar los precios.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={soltarAjustes}
-              className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-slate-300"
-            >
-              Soltar ajustes
-            </button>
-          </div>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {FUELS.map((fuel) => {
-              const ajuste = Number(filaPrecios?.ajustes_manuales?.nacional?.[fuel.key]);
-              return (
-                <label key={fuel.key} className="block text-xs font-semibold text-slate-600">
-                  {fuel.label}
-                  <span className="ml-1 font-normal text-slate-400">
-                    {ajuste > 0 ? "ajuste" : "nacional"}
-                  </span>
-                  <span className="mt-1 flex items-center gap-1">
-                    <span className="text-slate-400">$</span>
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={precioNacionalDe(fuel.key)}
-                      onChange={(event) =>
-                        setBorradorNacional((prev) => ({
-                          ...prev,
-                          [fuel.key]: event.target.value,
-                        }))
-                      }
-                      onBlur={() => guardarNacional(fuel.key)}
-                      className="h-9 w-full rounded-lg border border-slate-300 px-2 text-sm font-semibold text-slate-800"
-                    />
-                    <span className="shrink-0 text-slate-400">/ {fuel.unidad}</span>
-                  </span>
-                </label>
-              );
-            })}
-          </div>
-        </div>
-      </section>
+      <PreciosCombustibleBloque
+        supabase={supabase}
+        stops={seleccion}
+        overrides={overrides}
+        onOverridesChange={(next) => {
+          setOverrides(next);
+          guardarOverridesPrecios(next);
+        }}
+        filaPrecios={filaPrecios}
+        onFilaPreciosChange={setFilaPrecios}
+      />
 
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
         <div className="border-b border-slate-100 px-4 py-3">
           <h3 className="text-sm font-bold text-slate-800">Consumo y costo del viaje</h3>
           <p className="mt-0.5 text-xs text-slate-500">
             El consumo es el de todos (km por litro, o por m³ en GNC). Si lo cambiás, se guarda para el resto.
-            Vuelta duplica litros y pesos de la ida, con el mismo estimado.
+            El costo es el del recorrido cargado. Si vuelve al origen, ese km ya es el circuito completo. Si no, es el de las paradas y no se duplica.
           </p>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[860px] text-sm">
+          <table className="w-full min-w-[640px] text-sm">
             <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
               <tr>
-                <th rowSpan={2} className="px-4 py-2 align-bottom font-semibold">
-                  Vehículo
-                </th>
-                <th rowSpan={2} className="px-3 py-2 align-bottom font-semibold">
-                  Combustible
-                </th>
-                <th rowSpan={2} className="px-3 py-2 align-bottom font-semibold">
-                  Consumo
-                </th>
-                <th colSpan={2} className="px-3 pt-2 pb-1 text-center font-semibold">
-                  Cantidad
-                </th>
-                <th colSpan={2} className="px-4 pt-2 pb-1 text-center font-semibold">
-                  Total
-                </th>
-              </tr>
-              <tr>
-                <th className="px-3 py-1.5 font-semibold">Ida</th>
-                <th className="px-3 py-1.5 font-semibold">Vuelta</th>
-                <th className="px-3 py-1.5 text-right font-semibold">Ida</th>
-                <th className="px-4 py-1.5 text-right font-semibold">Vuelta</th>
+                <th className="px-4 py-2 font-semibold">Vehículo</th>
+                <th className="px-3 py-2 font-semibold">Combustible</th>
+                <th className="px-3 py-2 font-semibold">Consumo</th>
+                <th className="px-3 py-2 font-semibold">Cantidad</th>
+                <th className="px-4 py-2 text-right font-semibold">Total</th>
               </tr>
             </thead>
             <tbody>
@@ -686,8 +418,6 @@ export default function CombustibleRutaPanel({ supabase }) {
                 const consumo = consumos[row.id] ?? row.kmPorUnidad;
                 const precio = precioDe(row.fuelKey).precio;
                 const costo = costoViaje(km, Number(consumo), precio);
-                const vueltaTotal =
-                  costo?.total != null ? Math.round(costo.total) * 2 : null;
                 return (
                   <tr key={row.id} className="border-t border-slate-100">
                     <td className="px-4 py-2 font-medium text-slate-800">{row.vehiculo}</td>
@@ -708,26 +438,11 @@ export default function CombustibleRutaPanel({ supabase }) {
                     <td className="px-3 py-2 text-slate-700">
                       {costo ? formatCantidad(costo.cantidad, fuel?.unidad || "") : "—"}
                     </td>
-                    <td className="px-3 py-2 text-slate-700">
-                      {costo
-                        ? formatCantidadVuelta(costo.cantidad, fuel?.unidad || "")
-                        : "—"}
-                    </td>
-                    <td className="px-3 py-2 text-right font-semibold text-slate-900">
+                    <td className="px-4 py-2 text-right font-semibold text-slate-900">
                       {costo?.total != null ? (
                         <span className="inline-flex items-center justify-end gap-1">
                           {formatArs(costo.total)}
                           <BotonCopiarMonto valor={costo.total} />
-                        </span>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td className="px-4 py-2 text-right font-semibold text-slate-900">
-                      {vueltaTotal != null ? (
-                        <span className="inline-flex items-center justify-end gap-1">
-                          {formatArs(vueltaTotal)}
-                          <BotonCopiarMonto valor={vueltaTotal} />
                         </span>
                       ) : (
                         "—"

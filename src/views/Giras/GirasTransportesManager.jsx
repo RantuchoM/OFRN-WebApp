@@ -347,6 +347,7 @@ export default function GirasTransportesManager({
         id: t.id,
         nombre: t.transportes?.nombre || "",
         icon: t.transportes?.icon || "",
+        tipoCombustible: t.transportes?.tipo_combustible || null,
         eventos: transportEvents[t.id] || [],
       })),
     [transports, transportEvents],
@@ -894,7 +895,7 @@ export default function GirasTransportesManager({
       const { data: list } = await supabase
         .from("giras_transportes")
         .select(
-          `id, detalle, costo, capacidad_maxima, patente, id_transporte, id_chofer, categoria_logistica, km_internos, km_por_unidad, transportes ( id, nombre, patente, icon, documentacion, es_oficial ), chofer:integrantes!giras_transportes_id_chofer_fkey ( id, nombre, apellido, nombre_preferencia, apellido_preferencia, dni, link_carnet, link_dni_img )`,
+          `id, detalle, costo, capacidad_maxima, patente, id_transporte, id_chofer, categoria_logistica, km_internos, km_por_unidad, transportes ( id, nombre, patente, icon, documentacion, es_oficial, km_por_unidad, tipo_combustible ), chofer:integrantes!giras_transportes_id_chofer_fkey ( id, nombre, apellido, nombre_preferencia, apellido_preferencia, dni, link_carnet, link_dni_img )`,
         )
         .eq("id_gira", giraId)
         .order("id");
@@ -2766,6 +2767,7 @@ export default function GirasTransportesManager({
                             consumos={combustibleDeTransportes.consumos}
                             kmInternos={t.km_internos}
                             kmPorUnidad={t.km_por_unidad}
+                            kmCatalogo={t.transportes?.km_por_unidad}
                           />
                           <CampoConsumoTransporte
                             transporte={t}

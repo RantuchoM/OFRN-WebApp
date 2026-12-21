@@ -1,5 +1,18 @@
-import { haversineKm, ROAD_FACTOR, FALLBACK_KMH } from "../utils/combustibleRuta";
+import {
+  haversineKm,
+  ROAD_FACTOR,
+  FALLBACK_KMH,
+  FUELS,
+  PRECIOS_REFERENCIA,
+  aplicarAjustesManuales,
+  ciudadKey,
+  precioSugerido,
+} from "../utils/combustibleRuta";
 import { supabase } from "./supabase";
+
+export const PRECIOS_SELECT =
+  "actualizado, corte, fuente, nacional, provincias, ciudades, ajustes_manuales";
+export const PRECIOS_OVERRIDES_KEY = "ofrn-combustible-overrides";
 
 const COORDS_CACHE_KEY = "ofrn-combustible-coords";
 const NOMINATIM_GAP_MS = 1100;
@@ -385,6 +398,165 @@ export async function guardarConsumoTransporte(id, kmPorUnidad) {
     .eq("id", idNum);
   if (error) throw error;
   return valor;
+}
+
+function conTope(promise, ms) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      const error = new Error("timeout");
+      error.name = "AbortError";
+      reject(error);
+    }, ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
+export function mensajeActualizacionPrecios(data, error) {
+  if (data?.error) return String(data.error).slice(0, 160);
+  const name = error?.name || "";
+  const message = error?.message || "";
+  if (name === "AbortError" || /abort|timed out|timeout/i.test(message)) {
+    return "Energía no respondió a tiempo. Siguen los precios anteriores.";
+  }
+  return "No se pudo actualizar. Siguen los precios anteriores.";
+}
+
+export function leerOverridesPrecios() {
+  try {
+    const raw = localStorage.getItem(PRECIOS_OVERRIDES_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function guardarOverridesPrecios(overrides) {
+  try {
+    localStorage.setItem(PRECIOS_OVERRIDES_KEY, JSON.stringify(overrides || {}));
+  } catch {
+    /* sigue en memoria */
+  }
+}
+
+export async function leerFilaPrecios() {
+  const { data, error } = await supabase
+    .from("combustible_precios")
+    .select(PRECIOS_SELECT)
+    .eq("id", 1)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+export async function guardarAjustesManuales(ajustes) {
+  const payload = ajustes && typeof ajustes === "object" ? ajustes : {};
+  const { error } = await supabase
+    .from("combustible_precios")
+    .update({ ajustes_manuales: payload })
+    .eq("id", 1);
+  if (error) throw error;
+  return payload;
+}
+
+function ajustesDeFila(fila) {
+  return fila?.ajustes_manuales && typeof fila.ajustes_manuales === "object"
+    ? { ...fila.ajustes_manuales }
+    : {};
+}
+
+function precioAjuste(raw) {
+  if (raw == null || String(raw).trim() === "") return null;
+  const n = Number(String(raw).replace(",", "."));
+  if (!Number.isFinite(n) || n <= 0) {
+    throw new Error("El precio tiene que ser mayor a cero");
+  }
+  return Math.round(n * 10) / 10;
+}
+
+/** Guarda el catálogo nacional en ajustes_manuales.nacional. Null saca ese ajuste. */
+export async function guardarPrecioNacional(fila, fuelKey, raw) {
+  const value = precioAjuste(raw);
+  const ajustes = ajustesDeFila(fila);
+  const nacional = { ...(ajustes.nacional || {}) };
+  if (value == null) delete nacional[fuelKey];
+  else nacional[fuelKey] = value;
+  ajustes.nacional = nacional;
+  await guardarAjustesManuales(ajustes);
+  return ajustes;
+}
+
+/**
+ * Persiste los precios «en la ruta» de esta sesión.
+ * Si el sugerido sale de ciudades que ya están en el jsonb, pisa esas ciudades.
+ * Si no, pisa el catálogo nacional. Todo queda en ajustes_manuales.
+ */
+export async function guardarPreciosRuta(fila, stops, overrides) {
+  const catalogo = aplicarAjustesManuales(fila) || PRECIOS_REFERENCIA;
+  const ajustes = ajustesDeFila(fila);
+  const nacional = { ...(ajustes.nacional || {}) };
+  const ciudades = { ...(ajustes.ciudades || {}) };
+  const oficiales = fila?.ciudades && typeof fila.ciudades === "object" ? fila.ciudades : {};
+
+  for (const fuel of FUELS) {
+    const raw = overrides?.[fuel.key];
+    if (raw == null || raw === "") continue;
+    const value = precioAjuste(raw);
+    if (value == null) continue;
+    const sugerido = precioSugerido(fuel.key, stops, catalogo);
+    const claves = [];
+    if (sugerido?.origen === "ciudades") {
+      for (const stop of stops || []) {
+        const key = ciudadKey(stop?.provincia, stop?.localidad);
+        if (!key || key === "|") continue;
+        if (oficiales[key] || ciudades[key] || catalogo.ciudades?.[key]) {
+          if (!claves.includes(key)) claves.push(key);
+        }
+      }
+    }
+    if (claves.length) {
+      for (const key of claves) {
+        ciudades[key] = { ...(ciudades[key] || {}), [fuel.key]: value };
+      }
+    } else {
+      nacional[fuel.key] = value;
+    }
+  }
+
+  ajustes.nacional = nacional;
+  if (Object.keys(ciudades).length) ajustes.ciudades = ciudades;
+  await guardarAjustesManuales(ajustes);
+  return ajustes;
+}
+
+export async function actualizarPreciosEnergia() {
+  const { data, error } = await conTope(
+    supabase.functions.invoke("precios-combustible", {
+      body: {},
+      region: "sa-east-1",
+      timeout: 18000,
+    }),
+    20000,
+  );
+  if (error || !data?.ok) {
+    const fail = new Error(mensajeActualizacionPrecios(data, error));
+    fail.cause = error;
+    throw fail;
+  }
+  const row = await leerFilaPrecios();
+  if (!row?.nacional) {
+    throw new Error("No se pudo leer el resultado. Siguen los precios anteriores.");
+  }
+  return row;
 }
 
 export async function leerLocalidadesCombustible() {

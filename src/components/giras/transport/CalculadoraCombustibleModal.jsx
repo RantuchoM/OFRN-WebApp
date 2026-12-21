@@ -1,12 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import SearchableSelect from "../../ui/SearchableSelect";
+import ConsumoUnidadToggle from "../../ui/ConsumoUnidadToggle";
+import { useConsumoUnidadVista } from "../../../hooks/useConsumoUnidadVista";
 import {
+  IconBusGrande,
   IconCalculator,
   IconChevronDown,
   IconChevronRight,
   IconChevronUp,
+  IconDollarSign,
   IconLoader,
   IconPlus,
   IconTrash,
@@ -16,24 +21,33 @@ import {
   FUELS,
   VEHICULOS,
   armarCostoCombustible,
-  corteDeIda,
-  costoViaje,
   formatArs,
   formatCantidad,
-  formatCantidadVuelta,
   formatKm,
-  perfilCombustibleDeVehiculo,
-  precioSugerido,
+  consumoPropioTransporte,
+  etiquetaConsumoVista,
+  kmPorUnidadDesdeVista,
+  perfilCombustibleDeCatalogo,
+  precioConOverride,
   recorridoEsCircuito,
+  textoConsumoVista,
+  unidadCombustibleDeTipo,
+  aplicarAjustesManuales,
+  PRECIOS_REFERENCIA,
 } from "../../../utils/combustibleRuta";
 import {
   estimarRuta,
   guardarConsumoTransporte,
   kmParDeLocalidades,
-  kmTramosDeRecorrido,
 } from "../../../services/combustibleRutaService";
 import { supabase } from "../../../services/supabase";
 import { BotonCopiarMonto } from "./CombustibleMontoLinea";
+import CatalogoTransportesTab from "./CatalogoTransportesTab";
+import PreciosCombustibleBloque from "../../combustible/PreciosCombustibleBloque";
+import {
+  leerFilaPrecios,
+  leerOverridesPrecios,
+} from "../../../services/combustibleRutaService";
 
 let filaSeq = 1;
 function filaVacia() {
@@ -134,46 +148,25 @@ function consumoParaFuel(fuelKey, perfilBase, consumos, consumoPropio) {
   return consumos?.[perfil.id] ?? perfil.kmPorUnidad;
 }
 
-function precioDeFila(fuelKey, stops, catalogo) {
+function precioDeFila(fuelKey, stops, catalogo, overrides) {
   if (!fuelKey) return null;
-  const sugerido = precioSugerido(fuelKey, stops, catalogo);
-  return sugerido ? Math.round(sugerido.precio * 10) / 10 : null;
+  const info = precioConOverride(fuelKey, stops, catalogo, overrides);
+  return info.precio;
 }
 
-function costoDe({ kmRuta, kmInternos, kmPorUnidad, fuelKey, stops, catalogo, corte }) {
+function costoDe({ kmRuta, kmInternos, kmPorUnidad, fuelKey, stops, catalogo, overrides }) {
   if (kmRuta == null) return null;
-  const sugerido = precioSugerido(fuelKey, stops, catalogo);
-  const precio = sugerido ? Math.round(sugerido.precio * 10) / 10 : null;
+  const precio = precioDeFila(fuelKey, stops, catalogo, overrides);
   const extraRaw = Number(kmInternos);
   const extra = Number.isFinite(extraRaw) && extraRaw > 0 ? extraRaw : 0;
-  const consumo = Number(kmPorUnidad);
-  if (recorridoEsCircuito(stops)) {
-    if (!corte || corte.status === "calculando") return { pendiente: true };
-    if (corte.status !== "listo" || !(Number(corte.kmIda) > 0)) return { errorCorte: true };
-    const kmIdaRuta = Math.round(Number(corte.kmIda));
-    const kmCircuito = Math.round(Number(kmRuta)) + extra;
-    const ida = costoViaje(kmIdaRuta + extra, consumo, precio);
-    const circuito = costoViaje(kmCircuito, consumo, precio);
-    if (!ida) return { errorCorte: true };
-    return {
-      circuito: true,
-      ciudad: corte.ciudad,
-      kmIdaRuta,
-      kmCircuito,
-      kmInternos: extra,
-      ida,
-      litrosVuelta: circuito?.cantidad,
-      vueltaTotal: circuito?.total != null ? Math.round(circuito.total) : null,
-    };
-  }
   const simple = armarCostoCombustible({
     kmRuta,
     kmInternos: extra,
-    kmPorUnidad: consumo,
+    kmPorUnidad: Number(kmPorUnidad),
     precio,
   });
   if (!simple) return null;
-  return { circuito: false, ...simple };
+  return { circuito: recorridoEsCircuito(stops), ...simple };
 }
 
 function extraKm(kmInternos) {
@@ -187,10 +180,12 @@ function resumenKmColapsado({ kmRuta, kmInternos, stops }) {
   const circuito = recorridoEsCircuito(stops);
   const base = Math.round(Number(kmRuta));
   const total = base + extra;
-  const etiqueta = circuito ? "circuito" : "ida";
+  const etiqueta = circuito ? "circuito" : "";
+  const internos = extra > 0 ? `incluye ${Math.round(extra)} internos` : "";
+  const nota = [etiqueta, internos].filter(Boolean).join(" · ");
   return {
     km: formatKm(total),
-    nota: extra > 0 ? `${etiqueta} · incluye ${Math.round(extra)} internos` : etiqueta,
+    nota,
   };
 }
 
@@ -232,20 +227,19 @@ function textoKmTramo(paradas, index, kmPares) {
   return formatKm(valor);
 }
 
-const COLUMNAS = "grid grid-cols-[minmax(22rem,1fr)_7.5rem_6.5rem_15rem] gap-x-3";
-const COLUMNAS_COLAPSADAS = "grid grid-cols-[minmax(0,1fr)_8.5rem_minmax(16rem,auto)] gap-x-3";
+const COLUMNAS = "grid grid-cols-[minmax(22rem,1fr)_11rem_6.5rem_12rem] gap-x-3";
+const COLUMNAS_COLAPSADAS = "grid grid-cols-[minmax(0,1fr)_8.5rem_minmax(8rem,auto)] gap-x-3";
 
-function FilaMonto({ etiqueta, valor, onChange, copiar }) {
+function FilaMonto({ valor, onChange, copiar, nombre }) {
   return (
-    <label className="grid grid-cols-[2.5rem_minmax(0,1fr)_4rem] items-center gap-1">
-      <span className="text-right text-[11px] font-medium leading-none text-slate-500">{etiqueta}</span>
+    <label className="grid grid-cols-[minmax(0,1fr)_4rem] items-center gap-1">
       <input
         type="number"
         step="1"
         value={valor}
         onChange={(event) => onChange(event.target.value)}
         className="h-8 w-full rounded-md border border-slate-300 bg-white px-2 text-right text-sm font-semibold tabular-nums text-slate-900"
-        aria-label={`${etiqueta} en pesos`}
+        aria-label={`Pesos de ${nombre}`}
       />
       <BotonCopiarMonto valor={copiar} className="h-8 w-16" />
     </label>
@@ -267,7 +261,7 @@ function EncabezadoLista() {
     <div className={`${COLUMNAS_COLAPSADAS} items-end px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-slate-400`}>
       <span className="whitespace-nowrap">Vehículo</span>
       <span>Km</span>
-      <span className="text-right">Ida y vuelta</span>
+      <span className="text-right">Pesos</span>
     </div>
   );
 }
@@ -402,7 +396,16 @@ function EditorParadas({ paradas = [], options, onChange, compacto, kmPares }) {
   );
 }
 
-function FilaColapsada({ opcion, kmInternos, corte, catalogo, consumoTexto, editados, abierta, onToggle }) {
+function FilaColapsada({
+  opcion,
+  kmInternos,
+  catalogo,
+  overrides,
+  consumoTexto,
+  editados,
+  abierta,
+  onToggle,
+}) {
   const consumo = consumoNumero(consumoTexto, opcion.consumoBase);
   const costo =
     opcion.kmRuta != null
@@ -413,20 +416,17 @@ function FilaColapsada({ opcion, kmInternos, corte, catalogo, consumoTexto, edit
           fuelKey: opcion.fuelKey,
           stops: opcion.stops,
           catalogo,
-          corte,
+          overrides,
         })
       : null;
-  const listo = costo && !costo.pendiente && !costo.errorCorte && costo.ida;
+  const listo = Boolean(costo?.costo);
   const resumen = resumenKmColapsado({
     kmRuta: opcion.kmRuta,
     kmInternos,
     stops: opcion.stops,
   });
-  const idaTexto = listo
-    ? montoVisible(editados[`${opcion.id}:ida`], costo.ida.total)
-    : "—";
-  const vueltaTexto = listo
-    ? montoVisible(editados[`${opcion.id}:vuelta`], costo.vueltaTotal)
+  const montoTexto = listo
+    ? montoVisible(editados[opcion.id], costo.total ?? costo.costo.total)
     : "—";
 
   return (
@@ -442,7 +442,14 @@ function FilaColapsada({ opcion, kmInternos, corte, catalogo, consumoTexto, edit
         ) : (
           <IconChevronRight size={16} className="shrink-0 text-slate-400" />
         )}
-        <span className="min-w-0 truncate text-sm font-semibold text-slate-800">{opcion.nombre}</span>
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-semibold text-slate-800">{opcion.nombre}</span>
+          {opcion.nombreVehiculo ? (
+            <span className="block truncate text-[11px] leading-snug text-slate-500">
+              {opcion.nombreVehiculo}
+            </span>
+          ) : null}
+        </span>
       </span>
       <span className="min-w-0">
         <span className="block text-sm font-semibold tabular-nums text-slate-800">{resumen.km}</span>
@@ -451,9 +458,7 @@ function FilaColapsada({ opcion, kmInternos, corte, catalogo, consumoTexto, edit
         ) : null}
       </span>
       <span className="text-right text-xs font-semibold tabular-nums text-slate-800">
-        Ida {idaTexto}
-        <span className="mx-1.5 font-normal text-slate-300">·</span>
-        Vuelta {vueltaTexto}
+        {montoTexto}
       </span>
     </button>
   );
@@ -462,13 +467,15 @@ function FilaColapsada({ opcion, kmInternos, corte, catalogo, consumoTexto, edit
 function OpcionCombustible({
   opcion,
   catalogo,
+  overrides,
   consumoTexto,
+  consumoVistaTexto,
+  unidadConsumo,
   onConsumo,
   onConsumoBlur,
   kmTexto,
   onKm,
   kmInternos,
-  corte,
   editados,
   onMonto,
   options,
@@ -478,7 +485,7 @@ function OpcionCombustible({
 }) {
   const fuel = FUELS.find((item) => item.key === opcion.fuelKey);
   const consumo = consumoNumero(consumoTexto, opcion.consumoBase);
-  const precio = precioDeFila(opcion.fuelKey, opcion.stops, catalogo);
+  const precio = precioDeFila(opcion.fuelKey, opcion.stops, catalogo, overrides);
   const costo =
     opcion.kmRuta != null
       ? costoDe({
@@ -488,15 +495,14 @@ function OpcionCombustible({
           fuelKey: opcion.fuelKey,
           stops: opcion.stops,
           catalogo,
-          corte,
+          overrides,
         })
       : null;
-  const idaKey = `${opcion.id}:ida`;
-  const vueltaKey = `${opcion.id}:vuelta`;
-  const listo = costo && !costo.pendiente && !costo.errorCorte && costo.ida;
-  const idaValor = editados[idaKey] != null ? editados[idaKey] : enteroInicial(listo ? costo.ida.total : null);
-  const vueltaValor =
-    editados[vueltaKey] != null ? editados[vueltaKey] : enteroInicial(listo ? costo.vueltaTotal : null);
+  const listo = Boolean(costo?.costo);
+  const montoValor =
+    editados[opcion.id] != null
+      ? editados[opcion.id]
+      : enteroInicial(listo ? (costo.total ?? costo.costo.total) : null);
   const unidad = fuel?.unidad || "L";
 
   return (
@@ -510,7 +516,7 @@ function OpcionCombustible({
               value={opcion.fuelKey}
               onChange={(event) => onFuel(event.target.value)}
               aria-label={`Combustible de ${opcion.nombre}`}
-              className="h-8 min-w-[10.5rem] rounded-md border border-slate-300 bg-white px-2 text-xs font-medium text-slate-800"
+              className="h-8 min-w-[16.5rem] rounded-md border border-slate-300 bg-white px-2 text-xs font-medium text-slate-800"
             >
               {FUELS.map((item) => (
                 <option key={item.key} value={item.key}>
@@ -547,48 +553,24 @@ function OpcionCombustible({
           />
         )}
         {opcion.aviso ? <p className="mt-0.5 text-[11px] text-slate-400">{opcion.aviso}</p> : null}
-        {costo?.pendiente ? (
-          <p className="mt-0.5 text-[11px] text-slate-400">Estamos ubicando hasta dónde llega la ida.</p>
-        ) : null}
-        {costo?.errorCorte ? (
-          <p className="mt-0.5 text-[11px] text-slate-400">No se pudo ubicar el corte de la ida.</p>
-        ) : null}
-        {listo && costo.circuito ? (
-          <>
-            <p className="mt-0.5 text-[11px] leading-snug text-slate-700">
-              Ida hasta {costo.ciudad || "la parada más lejos"}
-              {" · "}
-              {formatKm(costo.kmIdaRuta)}
-              {costo.kmInternos > 0 ? ` + ${costo.kmInternos} internos` : ""}
-            </p>
-            <p className="text-[11px] leading-snug tabular-nums text-slate-600">
-              Circuito {formatKm(costo.kmCircuito)}
-              {" · "}
-              {formatCantidad(costo.ida.cantidad, unidad)} ida
-              {" · "}
-              {formatCantidad(costo.litrosVuelta, unidad)} vuelta
-            </p>
-          </>
-        ) : null}
-        {listo && !costo.circuito ? (
+        {listo ? (
           <p className="mt-0.5 text-[11px] leading-snug tabular-nums text-slate-600">
+            {costo.circuito ? "Circuito " : ""}
             {costo.kmInternos > 0
               ? `${formatKm(costo.kmRuta)} + ${Math.round(costo.kmInternos)} internos = ${formatKm(costo.km)}`
               : formatKm(costo.km)}
             {" · "}
-            {formatCantidad(costo.ida.cantidad, unidad)} ida
-            {" · "}
-            {formatCantidadVuelta(costo.ida.cantidad, unidad)} vuelta
+            {formatCantidad(costo.costo.cantidad, unidad)}
           </p>
         ) : null}
       </div>
       {opcion.fuelKey ? (
-        <CampoNumero etiqueta="Consumo" unidad={`km/${unidad}`}>
+        <CampoNumero etiqueta="Consumo" unidad={unidadConsumo || `km/${unidad}`}>
           <input
             type="number"
-            min="0.1"
+            min="0"
             step="0.1"
-            value={consumoTexto}
+            value={consumoVistaTexto ?? consumoTexto}
             onChange={(event) => onConsumo(event.target.value)}
             onBlur={onConsumoBlur}
             aria-label={`Consumo de ${opcion.nombre}`}
@@ -618,20 +600,12 @@ function OpcionCombustible({
         </CampoNumero>
       )}
       {listo ? (
-        <div className="flex w-full flex-col gap-1">
-          <FilaMonto
-            etiqueta="Ida"
-            valor={idaValor}
-            copiar={idaValor}
-            onChange={(value) => onMonto(idaKey, value)}
-          />
-          <FilaMonto
-            etiqueta="Vuelta"
-            valor={vueltaValor}
-            copiar={vueltaValor}
-            onChange={(value) => onMonto(vueltaKey, value)}
-          />
-        </div>
+        <FilaMonto
+          nombre={opcion.nombre}
+          valor={montoValor}
+          copiar={montoValor}
+          onChange={(value) => onMonto(opcion.id, value)}
+        />
       ) : (
         <span />
       )}
@@ -668,7 +642,6 @@ export function BotonCalculadoraCombustible({ grupos, combustible }) {
 }
 
 export default function CalculadoraCombustibleModal({ grupos, combustible, onClose }) {
-  const catalogo = combustible?.catalogo;
   const consumos = combustible?.consumos || {};
   const porId = combustible?.porId || {};
 
@@ -678,9 +651,14 @@ export default function CalculadoraCombustibleModal({ grupos, combustible, onClo
   const [rutaArmada, setRutaArmada] = useState(null);
   const [calculando, setCalculando] = useState(false);
   const [consumosTexto, setConsumosTexto] = useState({});
+  const [consumoVistaTexto, setConsumoVistaTexto] = useState({});
+  const [consumoVistaUnidad, setConsumoVistaUnidad] = useConsumoUnidadVista();
+  const [pestana, setPestana] = useState("calculadora");
+  const [catalogoPorId, setCatalogoPorId] = useState({});
+  const [filaPrecios, setFilaPrecios] = useState(null);
+  const [overridesPrecios, setOverridesPrecios] = useState(() => leerOverridesPrecios());
   const [kmFila, setKmFila] = useState({});
   const [editados, setEditados] = useState({});
-  const [cortes, setCortes] = useState({});
   const [tiposFila, setTiposFila] = useState({});
   const [abiertas, setAbiertas] = useState({});
   const [kmPares, setKmPares] = useState({});
@@ -697,7 +675,6 @@ export default function CalculadoraCombustibleModal({ grupos, combustible, onClo
     }
     return init;
   });
-  const cortesVistos = useRef({});
   const calcSeq = useRef({});
   const paresPedidos = useRef(new Set());
   const localidadesRef = useRef(localidades);
@@ -717,6 +694,41 @@ export default function CalculadoraCombustibleModal({ grupos, combustible, onClo
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const { data, error } = await supabase
+        .from("transportes")
+        .select("id, nombre, patente, tipo_combustible, km_por_unidad, icon");
+      if (cancelled || error) return;
+      const mapa = {};
+      for (const row of data || []) {
+        mapa[Number(row.id)] = row;
+      }
+      setCatalogoPorId(mapa);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    leerFilaPrecios()
+      .then((row) => {
+        if (!cancelled && row?.nacional) setFilaPrecios(row);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const catalogo = useMemo(
+    () => aplicarAjustesManuales(filaPrecios) || combustible?.catalogo || PRECIOS_REFERENCIA,
+    [filaPrecios, combustible?.catalogo],
+  );
 
   useEffect(() => {
     const onKey = (event) => {
@@ -789,8 +801,6 @@ export default function CalculadoraCombustibleModal({ grupos, combustible, onClo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [localidades]);
 
-  const stopsDeGrupo = (grupoId) => stopsDeFila(sesionFilas[grupoId], porId[grupoId]);
-
   const rutaClara = useMemo(() => {
     const listas = (grupos || [])
       .map((grupo) => porId[grupo.id])
@@ -838,15 +848,43 @@ export default function CalculadoraCombustibleModal({ grupos, combustible, onClo
     return undefined;
   }, [localidades, paradas, grupos, abiertas, sesionFilas]);
 
-  const opcionesTransporte = (grupos || []).map((grupo) => {
+  const gruposCatalogo = (grupos || []).map((grupo) => {
+    const idVehiculo = Number(grupo.idVehiculo);
+    const row = Number.isInteger(idVehiculo) ? catalogoPorId[idVehiculo] : null;
+    if (!row) return grupo;
+    return {
+      ...grupo,
+      nombre: row.nombre || grupo.nombre,
+      nombreVehiculo: row.nombre || grupo.nombreVehiculo,
+      icon: row.icon || grupo.icon,
+      kmCatalogo:
+        row.km_por_unidad == null || row.km_por_unidad === ""
+          ? null
+          : Number(row.km_por_unidad),
+      tipoCombustible: row.tipo_combustible || null,
+    };
+  });
+
+  const opcionesTransporte = gruposCatalogo.map((grupo) => {
     const entrada = porId[grupo.id];
     const sesion = sesionFilas[grupo.id];
-    const perfil = entrada?.perfil || perfilCombustibleDeVehiculo(grupo.nombre, grupo.icon);
-    const nombre = String(grupo.detalle || grupo.nombre || "Transporte").trim();
+    const perfil = perfilCombustibleDeCatalogo(
+      grupo.nombre,
+      grupo.icon,
+      grupo.tipoCombustible,
+    );
+    const nombreTransporte = String(grupo.detalle || "").trim();
+    const nombreVehiculoCatalogo = String(grupo.nombreVehiculo || "").trim();
+    const nombre = nombreTransporte || nombreVehiculoCatalogo || "Transporte";
+    const nombreVehiculo =
+      nombreVehiculoCatalogo && nombreVehiculoCatalogo !== nombre
+        ? nombreVehiculoCatalogo
+        : "";
     if (!perfil) {
       return {
         id: `t-${grupo.id}`,
         nombre,
+        nombreVehiculo,
         fuelKey: null,
         aviso: "Este vehículo no se estima por ruta.",
         consumoBase: null,
@@ -860,7 +898,8 @@ export default function CalculadoraCombustibleModal({ grupos, combustible, onClo
     }
     const fuelOriginal = perfil.fuelKey;
     const fuelKey = tiposFila[`t-${grupo.id}`] || fuelOriginal;
-    const consumoBase = consumoParaFuel(fuelKey, perfil, consumos, grupo.kmPorUnidad);
+    const consumoPropio = consumoPropioTransporte(grupo.kmPorUnidad, grupo.kmCatalogo);
+    const consumoBase = consumoParaFuel(fuelKey, perfil, consumos, consumoPropio);
     const status = sesion?.status || entrada?.status;
     const stops = stopsDeFila(sesion, entrada);
     let aviso = "";
@@ -875,6 +914,7 @@ export default function CalculadoraCombustibleModal({ grupos, combustible, onClo
       id: `t-${grupo.id}`,
       transporteId: grupo.id,
       nombre,
+      nombreVehiculo,
       fuelKey,
       fuelOriginal,
       perfil,
@@ -916,11 +956,16 @@ export default function CalculadoraCombustibleModal({ grupos, combustible, onClo
   const textoConsumo = (opcion) =>
     consumosTexto[opcion.id] != null ? consumosTexto[opcion.id] : String(opcion.consumoBase ?? "");
 
+  const textoConsumoVisible = (opcion) => {
+    if (consumoVistaTexto[opcion.id] != null) return consumoVistaTexto[opcion.id];
+    return textoConsumoVista(textoConsumo(opcion), consumoVistaUnidad);
+  };
+
   const soltarMontos = (id) => {
     setEditados((prev) => {
+      if (prev[id] == null) return prev;
       const next = { ...prev };
-      delete next[`${id}:ida`];
-      delete next[`${id}:vuelta`];
+      delete next[id];
       return next;
     });
   };
@@ -933,7 +978,18 @@ export default function CalculadoraCombustibleModal({ grupos, combustible, onClo
   };
 
   const cambiarConsumo = (opcion, value) => {
-    setConsumosTexto((prev) => ({ ...prev, [opcion.id]: value }));
+    setConsumoVistaTexto((prev) => ({ ...prev, [opcion.id]: value }));
+    if (String(value ?? "").trim() === "") {
+      setConsumosTexto((prev) => ({ ...prev, [opcion.id]: "" }));
+      soltarMontos(opcion.id);
+      return;
+    }
+    const km = kmPorUnidadDesdeVista(value, consumoVistaUnidad, textoConsumo(opcion));
+    if (km == null) {
+      soltarMontos(opcion.id);
+      return;
+    }
+    setConsumosTexto((prev) => ({ ...prev, [opcion.id]: String(km) }));
     soltarMontos(opcion.id);
   };
 
@@ -946,18 +1002,25 @@ export default function CalculadoraCombustibleModal({ grupos, combustible, onClo
   const cambiarTipo = (opcion, fuelKey) => {
     if (!FUELS.some((item) => item.key === fuelKey)) return;
     setTiposFila((prev) => ({ ...prev, [opcion.id]: fuelKey }));
+    const grupoFila = opcion.esTransporte
+      ? gruposCatalogo.find((grupo) => grupo.id === opcion.transporteId)
+      : null;
     const consumo = consumoParaFuel(
       fuelKey,
       opcion.perfil,
       consumos,
-      opcion.esTransporte
-        ? (grupos || []).find((grupo) => grupo.id === opcion.transporteId)?.kmPorUnidad
-        : null,
+      grupoFila ? consumoPropioTransporte(grupoFila.kmPorUnidad, grupoFila.kmCatalogo) : null,
     );
     setConsumosTexto((prev) => ({
       ...prev,
       [opcion.id]: consumo != null ? String(consumo) : "",
     }));
+    setConsumoVistaTexto((prev) => {
+      if (prev[opcion.id] == null) return prev;
+      const next = { ...prev };
+      delete next[opcion.id];
+      return next;
+    });
     soltarMontos(opcion.id);
   };
 
@@ -1037,90 +1100,13 @@ export default function CalculadoraCombustibleModal({ grupos, combustible, onClo
     recalcularFila(grupoId, nuevasParadas);
   };
 
-  const firmaCortes = useMemo(() => {
-    const claves = [];
-    const sumar = (stops) => {
-      if (!recorridoEsCircuito(stops)) return;
-      claves.push(claveParadas(stops));
-    };
-    for (const grupo of grupos || []) {
-      const sesion = sesionFilas[grupo.id];
-      const status = sesion?.status || porId[grupo.id]?.status;
-      if (status === "listo") sumar(stopsDeGrupo(grupo.id));
-    }
-    if (rutaClara?.stops) sumar(rutaClara.stops);
-    if (rutaArmada?.stops) sumar(rutaArmada.stops);
-    return [...new Set(claves)].sort().join("|");
-  }, [grupos, porId, rutaClara, rutaArmada, sesionFilas]);
-
-  useEffect(() => {
-    if (!firmaCortes) return undefined;
-    let cancelled = false;
-    const rutas = new Map();
-    const sumar = (stops) => {
-      if (!recorridoEsCircuito(stops)) return;
-      const clave = claveParadas(stops);
-      if (!rutas.has(clave)) rutas.set(clave, stops);
-    };
-    for (const grupo of grupos || []) {
-      const sesion = sesionFilas[grupo.id];
-      const status = sesion?.status || porId[grupo.id]?.status;
-      if (status === "listo") sumar(stopsDeFila(sesion, porId[grupo.id]));
-    }
-    if (rutaClara?.stops) sumar(rutaClara.stops);
-    if (rutaArmada?.stops) sumar(rutaArmada.stops);
-
-    const idsDe = (clave) => {
-      const ids = [];
-      for (const grupo of grupos || []) {
-        const sesion = sesionFilas[grupo.id];
-        const status = sesion?.status || porId[grupo.id]?.status;
-        const stops = stopsDeFila(sesion, porId[grupo.id]);
-        if (status === "listo" && claveParadas(stops) === clave) {
-          ids.push(`t-${grupo.id}`);
-        }
-      }
-      const base = rutaArmada?.stops || rutaClara?.stops;
-      if (base && claveParadas(base) === clave) {
-        for (const vehiculo of VEHICULOS) ids.push(`std-${vehiculo.id}`);
-      }
-      return ids;
-    };
-
-    for (const [clave, stops] of rutas) {
-      setCortes((prev) =>
-        prev[clave]?.status === "listo" ? prev : { ...prev, [clave]: { status: "calculando" } },
-      );
-      kmTramosDeRecorrido(stops).then((legs) => {
-        if (cancelled) return;
-        const corte = legs ? corteDeIda(stops, legs) : null;
-        const firma = corte ? `${corte.ciudad}|${Math.round(corte.kmIda * 10)}` : "error";
-        const cambio = cortesVistos.current[clave] !== firma;
-        cortesVistos.current[clave] = firma;
-        setCortes((prev) => ({
-          ...prev,
-          [clave]: corte
-            ? { status: "listo", ciudad: corte.ciudad, kmIda: corte.kmIda }
-            : { status: "error" },
-        }));
-        if (!cambio) return;
-        const ids = idsDe(clave);
-        setEditados((prev) => {
-          const next = { ...prev };
-          for (const id of ids) {
-            delete next[`${id}:ida`];
-            delete next[`${id}:vuelta`];
-          }
-          return next;
-        });
-      });
-    }
-    return () => {
-      cancelled = true;
-    };
-  }, [firmaCortes, grupos, porId, rutaClara, rutaArmada, sesionFilas]);
-
   const guardarConsumo = async (opcion) => {
+    setConsumoVistaTexto((prev) => {
+      if (prev[opcion.id] == null) return prev;
+      const next = { ...prev };
+      delete next[opcion.id];
+      return next;
+    });
     if (!opcion.persistir || opcion.transporteId == null) return;
     const texto = textoConsumo(opcion);
     const n = Number(String(texto).replace(",", "."));
@@ -1186,8 +1172,85 @@ export default function CalculadoraCombustibleModal({ grupos, combustible, onClo
           <div>
             <h3 className="text-base font-bold text-slate-900">Calculadora de combustible</h3>
             <p className="mt-0.5 text-xs text-slate-500">
-              Cada vehículo arranca cerrado: nombre, kilómetros e ida y vuelta. Abrilo para cambiar paradas, combustible y pesos. Esos cambios valen solo para esta cuenta. Copiá el peso si hace falta. No se carga solo en el viático de cada persona.
+              {pestana === "transportes"
+                ? "Catálogo de Datos → Transporte: combustible estándar y consumo promedio de cada vehículo. El toggle cambia solo cómo ves y editás el consumo."
+                : pestana === "precios"
+                  ? "Precios por litro o m³ del recorrido y catálogo nacional. Guardar escribe la fila compartida que ven todos."
+                  : "Cada vehículo arranca cerrado: nombre, kilómetros y el monto del recorrido. Abrilo para cambiar paradas, combustible y pesos. Esos cambios valen solo para esta cuenta. Copiá el peso si hace falta. No se carga solo en el viático de cada persona."}
             </p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <div
+                className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5"
+                role="tablist"
+                aria-label="Secciones de la calculadora"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={pestana === "calculadora"}
+                  onClick={() => setPestana("calculadora")}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-bold ${
+                    pestana === "calculadora"
+                      ? "bg-white text-slate-800 shadow-sm"
+                      : "text-slate-400 hover:text-slate-600"
+                  }`}
+                >
+                  <IconCalculator size={14} />
+                  Calculadora
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={pestana === "transportes"}
+                  onClick={() => setPestana("transportes")}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-bold ${
+                    pestana === "transportes"
+                      ? "bg-white text-slate-800 shadow-sm"
+                      : "text-slate-400 hover:text-slate-600"
+                  }`}
+                >
+                  <IconBusGrande size={14} />
+                  Transportes
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={pestana === "precios"}
+                  onClick={() => setPestana("precios")}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-bold ${
+                    pestana === "precios"
+                      ? "bg-white text-slate-800 shadow-sm"
+                      : "text-slate-400 hover:text-slate-600"
+                  }`}
+                >
+                  <IconDollarSign size={14} />
+                  Precios
+                </button>
+              </div>
+              {pestana !== "precios" ? (
+                <ConsumoUnidadToggle
+                  value={consumoVistaUnidad}
+                  onChange={(next) => {
+                    setConsumoVistaUnidad(next);
+                    setConsumoVistaTexto({});
+                  }}
+                />
+              ) : null}
+              <Link
+                to="/management/combustible"
+                onClick={onClose}
+                className="text-[11px] font-semibold text-slate-400 underline-offset-2 hover:text-slate-600 hover:underline"
+              >
+                Abrir Gestión → Combustible
+              </Link>
+              <Link
+                to="/?tab=datos&tabla=transportes"
+                onClick={onClose}
+                className="text-[11px] font-semibold text-slate-400 underline-offset-2 hover:text-slate-600 hover:underline"
+              >
+                Abrir Datos → Transporte
+              </Link>
+            </div>
           </div>
           <button
             type="button"
@@ -1200,6 +1263,60 @@ export default function CalculadoraCombustibleModal({ grupos, combustible, onClo
         </div>
 
         <div className="max-h-[75vh] space-y-5 overflow-y-auto px-4 py-4">
+          <div className={pestana === "precios" ? "" : "hidden"}>
+            <PreciosCombustibleBloque
+              supabase={supabase}
+              stops={
+                baseEstandar?.stops?.length >= 2
+                  ? baseEstandar.stops
+                  : paradasArmadas
+              }
+              overrides={overridesPrecios}
+              onOverridesChange={(next) => {
+                setOverridesPrecios(next);
+                setEditados({});
+              }}
+              filaPrecios={filaPrecios}
+              onFilaPreciosChange={(row) => {
+                setFilaPrecios(row);
+                setEditados({});
+              }}
+            />
+          </div>
+          <div className={pestana === "transportes" ? "" : "hidden"}>
+            <CatalogoTransportesTab
+              consumoVistaUnidad={consumoVistaUnidad}
+              onCatalogoChange={(row) => {
+                if (!row?.id) return;
+                setCatalogoPorId((prev) => ({ ...prev, [Number(row.id)]: row }));
+                const afectados = (grupos || [])
+                  .filter((grupo) => Number(grupo.idVehiculo) === Number(row.id))
+                  .map((grupo) => `t-${grupo.id}`);
+                if (!afectados.length) return;
+                setConsumosTexto((prev) => {
+                  const next = { ...prev };
+                  for (const id of afectados) delete next[id];
+                  return next;
+                });
+                setConsumoVistaTexto((prev) => {
+                  const next = { ...prev };
+                  for (const id of afectados) delete next[id];
+                  return next;
+                });
+                setTiposFila((prev) => {
+                  const next = { ...prev };
+                  for (const id of afectados) delete next[id];
+                  return next;
+                });
+                setEditados((prev) => {
+                  const next = { ...prev };
+                  for (const id of afectados) delete next[id];
+                  return next;
+                });
+              }}
+            />
+          </div>
+          <div className={pestana === "calculadora" ? "space-y-5" : "hidden"}>
           {bloques.map((bloque) => (
             <section key={bloque.titulo}>
               <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">
@@ -1215,17 +1332,14 @@ export default function CalculadoraCombustibleModal({ grupos, combustible, onClo
                   <EncabezadoLista />
                   {bloque.items.map((opcion) => {
                     const kmInternosFila = opcion.esTransporte ? kmDeFila(opcion.id) : opcion.kmInternos;
-                    const corteFila = recorridoEsCircuito(opcion.stops)
-                      ? cortes[claveParadas(opcion.stops)] || { status: "calculando" }
-                      : null;
                     const abierta = Boolean(abiertas[opcion.id]);
                     return (
                       <div key={opcion.id}>
                         <FilaColapsada
                           opcion={opcion}
                           kmInternos={kmInternosFila}
-                          corte={corteFila}
                           catalogo={catalogo}
+                          overrides={overridesPrecios}
                           consumoTexto={textoConsumo(opcion)}
                           editados={editados}
                           abierta={abierta}
@@ -1237,7 +1351,13 @@ export default function CalculadoraCombustibleModal({ grupos, combustible, onClo
                           <OpcionCombustible
                             opcion={opcion}
                             catalogo={catalogo}
+                            overrides={overridesPrecios}
                             consumoTexto={textoConsumo(opcion)}
+                            consumoVistaTexto={textoConsumoVisible(opcion)}
+                            unidadConsumo={etiquetaConsumoVista(
+                              consumoVistaUnidad,
+                              unidadCombustibleDeTipo(opcion.fuelKey),
+                            )}
                             onConsumo={(value) => cambiarConsumo(opcion, value)}
                             onConsumoBlur={() => guardarConsumo(opcion)}
                             kmTexto={
@@ -1245,7 +1365,6 @@ export default function CalculadoraCombustibleModal({ grupos, combustible, onClo
                             }
                             onKm={opcion.esTransporte ? (value) => cambiarKmFila(opcion, value) : null}
                             kmInternos={kmInternosFila}
-                            corte={corteFila}
                             editados={editados}
                             onMonto={(key, value) =>
                               setEditados((prev) => ({ ...prev, [key]: value }))
@@ -1281,7 +1400,7 @@ export default function CalculadoraCombustibleModal({ grupos, combustible, onClo
                         : "Recorrido calculado ahora."
                       : "Mismo recorrido de los transportes de la gira."}{" "}
                     El consumo es el de Gestión. Si lo cambiás acá, no pisa el catálogo: solo esta cuenta.
-                    Si el recorrido vuelve al origen, la vuelta es el circuito completo. Si no, es el peso de la ida por dos.
+                    El monto es el del recorrido cargado, con los km internos. Si vuelve al origen, ese km ya es el circuito completo.
                   </p>
                 </div>
               ) : null}
@@ -1335,6 +1454,7 @@ export default function CalculadoraCombustibleModal({ grupos, combustible, onClo
               ) : null}
             </div>
           </section>
+          </div>
         </div>
       </div>
     </div>,

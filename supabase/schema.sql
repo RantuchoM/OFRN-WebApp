@@ -1512,7 +1512,14 @@ CREATE TABLE public.transportes (
   patente text,
   icon text DEFAULT 'IconBus'::text,
   es_oficial boolean NOT NULL DEFAULT false,
-  CONSTRAINT transportes_pkey PRIMARY KEY (id)
+  km_por_unidad numeric(6,2),
+  tipo_combustible text,
+  CONSTRAINT transportes_pkey PRIMARY KEY (id),
+  CONSTRAINT transportes_km_por_unidad_pos CHECK (km_por_unidad IS NULL OR km_por_unidad > 0),
+  CONSTRAINT transportes_tipo_combustible_ok CHECK (
+    tipo_combustible IS NULL
+    OR tipo_combustible IN ('super', 'premium', 'gasoil2', 'gasoil3', 'gnc')
+  )
 );
 CREATE TABLE public.user_ui_settings (
   user_id bigint NOT NULL,

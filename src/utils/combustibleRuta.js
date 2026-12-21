@@ -5,11 +5,11 @@ export const FALLBACK_KMH = 75;
 export const MIN_MUESTRAS_PROVINCIA = 5;
 
 export const FUELS = [
-  { key: "super", label: "Nafta súper", unidad: "L" },
-  { key: "premium", label: "Nafta premium", unidad: "L" },
-  { key: "gasoil2", label: "Gasoil grado 2", unidad: "L" },
-  { key: "gasoil3", label: "Gasoil grado 3", unidad: "L" },
-  { key: "gnc", label: "GNC", unidad: "m³" },
+  { key: "super", label: "Nafta súper (Nafta SUPER)", unidad: "L" },
+  { key: "premium", label: "Nafta premium (INFINIA)", unidad: "L" },
+  { key: "gasoil2", label: "Gasoil grado 2 (Diesel 500)", unidad: "L" },
+  { key: "gasoil3", label: "Gasoil grado 3 (INFINIA Diesel)", unidad: "L" },
+  { key: "gnc", label: "GNC (GNC)", unidad: "m³" },
 ];
 
 /** Consumo de referencia, editable en la pantalla. km por litro o por m³. */
@@ -199,27 +199,6 @@ export function formatCantidad(value, unidad) {
   })} ${unidad}`;
 }
 
-/** Cifra de litros o m³ tal como la muestra la columna Ida. */
-export function cantidadVisible(value) {
-  if (!Number.isFinite(value)) return null;
-  const digits = value >= 100 ? 0 : 1;
-  const factor = 10 ** digits;
-  return Math.round(value * factor) / factor;
-}
-
-/** Vuelta = cantidad visible de la ida ×2. Conserva el decimal si el doble no es entero. */
-export function formatCantidadVuelta(cantidadIda, unidad) {
-  const visible = cantidadVisible(cantidadIda);
-  if (visible == null) return "—";
-  const vuelta = visible * 2;
-  const entero = Math.abs(vuelta - Math.round(vuelta)) < 1e-6;
-  if (entero) return formatCantidad(Math.round(vuelta), unidad);
-  return `${vuelta.toLocaleString("es-AR", {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  })} ${unidad}`;
-}
-
 function promedio(values) {
   if (!values.length) return null;
   return values.reduce((sum, n) => sum + n, 0) / values.length;
@@ -276,8 +255,8 @@ export function costoViaje(km, kmPorUnidad, precioPorUnidad) {
 
 /**
  * El catálogo oficial vive en `combustible_precios`. Los números que Gestión
- * corrigió quedan en `ajustes_manuales.nacional` y pisan solo el promedio
- * nacional: la cascada (ciudad, provincia, país) no cambia.
+ * corrigió quedan en `ajustes_manuales`: `nacional` pisa el promedio del país
+ * y `ciudades` pisa el precio de esa ciudad. La cascada no cambia.
  */
 export function aplicarAjustesManuales(row) {
   if (!row || typeof row !== "object" || !row.nacional) return null;
@@ -292,7 +271,176 @@ export function aplicarAjustesManuales(row) {
     const prev = nacional[key] && typeof nacional[key] === "object" ? nacional[key] : {};
     nacional[key] = { ...prev, precio };
   }
-  return { ...row, nacional };
+  const ciudades = { ...(row.ciudades && typeof row.ciudades === "object" ? row.ciudades : {}) };
+  for (const [ciudad, fuels] of Object.entries(ajustes.ciudades || {})) {
+    if (!fuels || typeof fuels !== "object") continue;
+    const prev =
+      ciudades[ciudad] && typeof ciudades[ciudad] === "object" ? { ...ciudades[ciudad] } : {};
+    for (const [fuelKey, raw] of Object.entries(fuels)) {
+      const precio = Number(raw);
+      if (precio > 0) prev[fuelKey] = precio;
+    }
+    ciudades[ciudad] = prev;
+  }
+  return { ...row, nacional, ciudades };
+}
+
+/** Precio de un combustible: el override de esta sesión gana; si no, la cascada. */
+export function precioConOverride(fuelKey, stops, catalogo, overrides) {
+  const manual = Number(overrides?.[fuelKey]);
+  if (manual > 0) return { precio: manual, manual: true, origen: null };
+  const sugerido = precioSugerido(fuelKey, stops, catalogo || PRECIOS_REFERENCIA);
+  return sugerido
+    ? {
+        precio: Math.round(sugerido.precio * 10) / 10,
+        manual: false,
+        origen: sugerido.origen,
+      }
+    : { precio: null, manual: false, origen: null };
+}
+
+/** Tipo de combustible del catálogo, o null si no está cargado o no es una clave conocida. */
+export function tipoCombustibleValido(value) {
+  const key = String(value || "").trim();
+  return FUELS.some((item) => item.key === key) ? key : null;
+}
+
+/** Consumo positivo (km por litro o por m³). Null si está vacío o no sirve. */
+export function consumoPositivo(value) {
+  const n = Number(String(value ?? "").replace(",", "."));
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/** Vista interna: km por litro o por m³. Es lo que se guarda. */
+export const CONSUMO_VISTA_KM = "km";
+/** Vista de edición: litros o m³ cada 100 km. Solo cambia cómo se ve y se edita. */
+export const CONSUMO_VISTA_100 = "por100";
+export const CONSUMO_UNIDAD_STORAGE_KEY = "ofrn-consumo-unidad-vista";
+const CONSUMO_UNIDAD_EVENT = "ofrn-consumo-unidad";
+
+export function unidadCombustibleDeTipo(tipo) {
+  return String(tipo || "").trim() === "gnc" ? "m³" : "L";
+}
+
+export function etiquetaConsumoVista(vista, unidadCombustible = "L") {
+  const u = unidadCombustible || "L";
+  if (vista === CONSUMO_VISTA_100) return `${u}/100 km`;
+  return `km/${u}`;
+}
+
+export function leerConsumoUnidadVista() {
+  try {
+    const raw = localStorage.getItem(CONSUMO_UNIDAD_STORAGE_KEY);
+    return raw === CONSUMO_VISTA_100 ? CONSUMO_VISTA_100 : CONSUMO_VISTA_KM;
+  } catch {
+    return CONSUMO_VISTA_KM;
+  }
+}
+
+export function guardarConsumoUnidadVista(vista) {
+  const next = vista === CONSUMO_VISTA_100 ? CONSUMO_VISTA_100 : CONSUMO_VISTA_KM;
+  try {
+    localStorage.setItem(CONSUMO_UNIDAD_STORAGE_KEY, next);
+  } catch {
+    /* ignore quota */
+  }
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(CONSUMO_UNIDAD_EVENT, { detail: next }));
+  }
+  return next;
+}
+
+export function escucharConsumoUnidadVista(onChange) {
+  if (typeof window === "undefined") return () => {};
+  const sync = (event) => {
+    if (event?.type === "storage" && event.key && event.key !== CONSUMO_UNIDAD_STORAGE_KEY) {
+      return;
+    }
+    onChange(leerConsumoUnidadVista());
+  };
+  window.addEventListener("storage", sync);
+  window.addEventListener(CONSUMO_UNIDAD_EVENT, sync);
+  return () => {
+    window.removeEventListener("storage", sync);
+    window.removeEventListener(CONSUMO_UNIDAD_EVENT, sync);
+  };
+}
+
+function parseNumeroConsumo(value) {
+  if (value == null || String(value).trim() === "") return null;
+  const n = Number(String(value).replace(",", "."));
+  return Number.isFinite(n) ? n : null;
+}
+
+function mismoNumeroConsumo(a, b) {
+  const na = parseNumeroConsumo(a);
+  const nb = parseNumeroConsumo(b);
+  if (na == null || nb == null) return false;
+  return Math.abs(na - nb) < 1e-9;
+}
+
+/** Redondeo de vista: hasta 2 decimales. No se usa para persistir. */
+export function redondearConsumoVista(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return null;
+  return Math.round(n * 100) / 100;
+}
+
+/**
+ * L/100 km = 100 / (km/L). Null si el valor está vacío.
+ * Si es 0, no divide y devuelve 0.
+ */
+export function kmPorUnidadAConsumo100(kmPorUnidad) {
+  if (kmPorUnidad == null || String(kmPorUnidad).trim() === "") return null;
+  const n = parseNumeroConsumo(kmPorUnidad);
+  if (n == null) return null;
+  if (n === 0) return 0;
+  return 100 / n;
+}
+
+/**
+ * km/L = 100 / (L/100 km). Null si el valor está vacío.
+ * Si es 0, no divide y devuelve 0.
+ */
+export function consumo100AKmPorUnidad(por100) {
+  if (por100 == null || String(por100).trim() === "") return null;
+  const n = parseNumeroConsumo(por100);
+  if (n == null) return null;
+  if (n === 0) return 0;
+  return 100 / n;
+}
+
+/** Texto del input: km/L tal cual, o L/100 km redondeado a 2 decimales. */
+export function textoConsumoVista(kmPorUnidad, vista) {
+  if (kmPorUnidad == null || String(kmPorUnidad).trim() === "") return "";
+  if (vista !== CONSUMO_VISTA_100) return String(kmPorUnidad);
+  const convertido = kmPorUnidadAConsumo100(kmPorUnidad);
+  if (convertido == null) return "";
+  const redondeado = redondearConsumoVista(convertido);
+  return redondeado == null ? "" : String(redondeado);
+}
+
+/**
+ * Pasa lo tipeado en la vista actual a km por unidad.
+ * Si el texto coincide con la vista redondeada del km guardado, devuelve ese km
+ * para no perder precisión al ir y volver (8 ↔ 12,5).
+ */
+export function kmPorUnidadDesdeVista(valorVista, vista, kmGuardado) {
+  if (valorVista == null || String(valorVista).trim() === "") return null;
+  if (vista !== CONSUMO_VISTA_100) return parseNumeroConsumo(valorVista);
+  const mostrado = textoConsumoVista(kmGuardado, vista);
+  if (mostrado !== "" && mismoNumeroConsumo(valorVista, mostrado)) {
+    return parseNumeroConsumo(kmGuardado);
+  }
+  return consumo100AKmPorUnidad(valorVista);
+}
+
+/**
+ * Consumo propio de un transporte de gira: el override de la gira gana;
+ * si está vacío, el del vehículo de catálogo. Null = caer al perfil compartido.
+ */
+export function consumoPropioTransporte(kmGira, kmCatalogo) {
+  return consumoPositivo(kmGira) ?? consumoPositivo(kmCatalogo);
 }
 
 /** Perfil de consumo del catálogo de vehículos. Null = no se estima por ruta (avión). */
@@ -317,6 +465,22 @@ export function perfilCombustibleDeVehiculo(nombre, icon) {
     return VEHICULOS.find((v) => v.id === "auto_super") || null;
   }
   return VEHICULOS.find((v) => v.id === "micro") || null;
+}
+
+/**
+ * Perfil de un vehículo de catálogo. Si `tipoCatalogo` está cargado, ese tipo
+ * es el combustible de arranque; el consumo de respaldo sigue siendo el del
+ * perfil compartido cuando el catálogo no tiene km_por_unidad.
+ */
+export function perfilCombustibleDeCatalogo(nombre, icon, tipoCatalogo) {
+  const inferido = perfilCombustibleDeVehiculo(nombre, icon);
+  if (!inferido) return null;
+  const tipo = tipoCombustibleValido(tipoCatalogo);
+  if (!tipo || tipo === inferido.fuelKey) return inferido;
+  return (
+    VEHICULOS.find((item) => item.vehiculo === inferido.vehiculo && item.fuelKey === tipo) ||
+    VEHICULOS.find((item) => item.fuelKey === tipo) || { ...inferido, fuelKey: tipo }
+  );
 }
 
 /** Paradas del vehículo en orden de viaje, sin repetir la misma localidad seguida. */
@@ -345,7 +509,8 @@ export function paradasCombustibleDeEventos(eventos, porId) {
 
 /**
  * Km que entra a `costoViaje`: el de la ruta ya redondeado, más los internos.
- * La vuelta no usa otro camino: es el total de esa ida ×2.
+ * Un solo monto: el del recorrido cargado. Si ya vuelve al origen, ese km
+ * es el circuito. Si no, es el de las paradas. No se multiplica por 2.
  */
 export function armarCostoCombustible({ kmRuta, kmInternos, kmPorUnidad, precio }) {
   const base = Math.round(Number(kmRuta));
@@ -354,9 +519,9 @@ export function armarCostoCombustible({ kmRuta, kmInternos, kmPorUnidad, precio 
   const extra = Number.isFinite(extraRaw) && extraRaw > 0 ? extraRaw : 0;
   const km = base + extra;
   if (!(km > 0)) return null;
-  const ida = costoViaje(km, Number(kmPorUnidad), Number(precio));
-  const vueltaTotal = ida?.total != null ? Math.round(ida.total) * 2 : null;
-  return { kmRuta: base, kmInternos: extra, km, ida, vueltaTotal };
+  const costo = costoViaje(km, Number(kmPorUnidad), Number(precio));
+  const total = costo?.total != null ? Math.round(costo.total) : null;
+  return { kmRuta: base, kmInternos: extra, km, costo, total };
 }
 
 /** La primera y la última parada son la misma localidad: el km guardado ya es el circuito. */
@@ -369,31 +534,4 @@ export function recorridoEsCircuito(stops) {
   const a = nombre(stops[0]);
   const b = nombre(stops[stops.length - 1]);
   return a.length > 0 && a === b;
-}
-
-/**
- * Fin de la ida en un circuito: la parada intermedia con más km acumulados
- * desde el origen. `kmTramos[i]` es el tramo stops[i] → stops[i + 1].
- */
-export function corteDeIda(stops, kmTramos) {
-  if (!recorridoEsCircuito(stops)) return null;
-  if (!Array.isArray(kmTramos) || kmTramos.length !== stops.length - 1) return null;
-  let acc = 0;
-  let bestI = -1;
-  let bestAcc = -1;
-  for (let i = 1; i <= stops.length - 2; i += 1) {
-    const leg = Number(kmTramos[i - 1]);
-    if (!Number.isFinite(leg) || leg < 0) return null;
-    acc += leg;
-    if (acc >= bestAcc) {
-      bestAcc = acc;
-      bestI = i;
-    }
-  }
-  if (bestI < 1 || !(bestAcc > 0)) return null;
-  return {
-    ciudad: String(stops[bestI]?.localidad || "").trim(),
-    kmIda: bestAcc,
-    indice: bestI,
-  };
 }

@@ -6,7 +6,8 @@ import {
   armarCostoCombustible,
   formatArs,
   formatKm,
-  perfilCombustibleDeVehiculo,
+  consumoPropioTransporte,
+  perfilCombustibleDeCatalogo,
   precioSugerido,
 } from "../../../utils/combustibleRuta";
 import { guardarConsumoTransporte } from "../../../services/combustibleRutaService";
@@ -76,12 +77,19 @@ export function BotonCopiarMonto({ valor, className = "" }) {
   );
 }
 
-export function montoCombustibleDe({ entrada, catalogo, consumos, kmInternos, kmPorUnidad }) {
+export function montoCombustibleDe({
+  entrada,
+  catalogo,
+  consumos,
+  kmInternos,
+  kmPorUnidad,
+  kmCatalogo,
+}) {
   if (!entrada || entrada.status !== "listo" || !entrada.perfil) return null;
   const fuel = FUELS.find((item) => item.key === entrada.perfil.fuelKey);
-  const propio = Number(kmPorUnidad);
+  const propio = consumoPropioTransporte(kmPorUnidad, kmCatalogo);
   const consumo =
-    Number.isFinite(propio) && propio > 0
+    propio != null
       ? propio
       : Number(consumos?.[entrada.perfil.id] ?? entrada.perfil.kmPorUnidad);
   const sugerido = precioSugerido(entrada.perfil.fuelKey, entrada.stops, catalogo);
@@ -92,7 +100,7 @@ export function montoCombustibleDe({ entrada, catalogo, consumos, kmInternos, km
     kmPorUnidad: consumo,
     precio,
   });
-  if (!costo?.ida) return null;
+  if (!costo?.costo) return null;
   return { ...costo, fuel, perfil: entrada.perfil, precio };
 }
 
@@ -102,6 +110,7 @@ export default function CombustibleMontoLinea({
   consumos,
   kmInternos = 0,
   kmPorUnidad,
+  kmCatalogo,
   compact = false,
 }) {
   if (!entrada || entrada.status === "calculando" || entrada.status == null) {
@@ -129,7 +138,14 @@ export default function CombustibleMontoLinea({
     );
   }
 
-  const monto = montoCombustibleDe({ entrada, catalogo, consumos, kmInternos, kmPorUnidad });
+  const monto = montoCombustibleDe({
+    entrada,
+    catalogo,
+    consumos,
+    kmInternos,
+    kmPorUnidad,
+    kmCatalogo,
+  });
   if (!monto) {
     return <p className="text-[10px] text-slate-400">Sin precio para este combustible.</p>;
   }
@@ -145,11 +161,7 @@ export default function CombustibleMontoLinea({
       title="Estimado del vehículo para el recorrido. No se carga solo en el reintegro por persona."
     >
       <span className="font-semibold text-slate-800">
-        Ida {formatArs(monto.ida.total)}
-      </span>
-      <span className="text-slate-400"> · </span>
-      <span className="font-semibold text-slate-800">
-        Vuelta {monto.vueltaTotal != null ? formatArs(monto.vueltaTotal) : "—"}
+        {monto.total != null ? formatArs(monto.total) : "—"}
       </span>
       <span className="text-slate-400">
         {" "}
@@ -159,15 +171,17 @@ export default function CombustibleMontoLinea({
   );
 }
 
-/** Consumo propio del vehículo en la gira. Vacío usa el compartido del perfil. */
+/** Consumo propio del vehículo en la gira. Vacío usa el catálogo y, si no hay, el perfil. */
 export function CampoConsumoTransporte({ transporte, consumos, onGuardado }) {
-  const perfil = perfilCombustibleDeVehiculo(
+  const perfil = perfilCombustibleDeCatalogo(
     transporte.transportes?.nombre || transporte.nombre || transporte.detalle,
     transporte.transportes?.icon || transporte.icon,
+    transporte.transportes?.tipo_combustible,
   );
   if (!perfil) return null;
   const fuel = FUELS.find((item) => item.key === perfil.fuelKey);
-  const compartido = Number(consumos?.[perfil.id] ?? perfil.kmPorUnidad);
+  const catalogo = consumoPropioTransporte(null, transporte.transportes?.km_por_unidad);
+  const compartido = catalogo ?? Number(consumos?.[perfil.id] ?? perfil.kmPorUnidad);
   const guardado =
     transporte.km_por_unidad == null || transporte.km_por_unidad === ""
       ? null
@@ -183,7 +197,7 @@ export function CampoConsumoTransporte({ transporte, consumos, onGuardado }) {
         min="0.1"
         step="0.1"
         defaultValue={Number.isFinite(inicial) ? inicial : ""}
-        title="Km por litro o m³ de este vehículo. Se guarda en la gira."
+        title="Km por litro o m³ de este vehículo en la gira. Vacío usa el catálogo o el perfil."
         onBlur={async (event) => {
           const texto = String(event.target.value || "").trim().replace(",", ".");
           const n = Number(texto);

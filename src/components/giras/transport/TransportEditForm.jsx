@@ -1,7 +1,15 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { IconCheck, IconX } from "../../ui/Icons";
+import ConsumoUnidadToggle from "../../ui/ConsumoUnidadToggle";
 import TransporteOficialBadge from "./TransporteOficialBadge";
 import CombustibleMontoLinea from "./CombustibleMontoLinea";
+import { useConsumoUnidadVista } from "../../../hooks/useConsumoUnidadVista";
+import {
+  etiquetaConsumoVista,
+  kmPorUnidadDesdeVista,
+  textoConsumoVista,
+  unidadCombustibleDeTipo,
+} from "../../../utils/combustibleRuta";
 
 const EDIT_CATEGORIA_OPTIONS = [
   { key: "PASAJEROS", label: "Pasajeros", activeClass: "text-slate-800" },
@@ -19,6 +27,39 @@ export default function TransportEditForm({
   onCancel,
   combustible,
 }) {
+  const [consumoVistaUnidad, setConsumoVistaUnidad] = useConsumoUnidadVista();
+  const [consumoVistaTexto, setConsumoVistaTexto] = useState("");
+  const [editandoConsumo, setEditandoConsumo] = useState(false);
+  const vehiculoCatalogo = catalog.find(
+    (c) =>
+      String(c.id) ===
+      String(editFormData.id_transporte || defaultTransporteId),
+  );
+  const unidadFuel = unidadCombustibleDeTipo(vehiculoCatalogo?.tipo_combustible);
+  const unidadConsumo = etiquetaConsumoVista(consumoVistaUnidad, unidadFuel);
+
+  useEffect(() => {
+    if (editandoConsumo) return;
+    setConsumoVistaTexto(
+      textoConsumoVista(editFormData.km_por_unidad, consumoVistaUnidad),
+    );
+  }, [editFormData.km_por_unidad, consumoVistaUnidad, editandoConsumo]);
+
+  const aplicarConsumoVista = (raw) => {
+    setConsumoVistaTexto(raw);
+    if (String(raw ?? "").trim() === "") {
+      setEditFormData({ ...editFormData, km_por_unidad: "" });
+      return;
+    }
+    const km = kmPorUnidadDesdeVista(
+      raw,
+      consumoVistaUnidad,
+      editFormData.km_por_unidad,
+    );
+    if (km == null) return;
+    setEditFormData({ ...editFormData, km_por_unidad: String(km) });
+  };
+
   return (
     <div className="flex-1 min-w-0 space-y-3" onClick={(e) => e.stopPropagation()}>
       <div className="grid grid-cols-1 sm:grid-cols-[10rem_1fr] gap-2 sm:gap-3">
@@ -120,22 +161,36 @@ export default function TransportEditForm({
             title="Se suman al kilómetro de la ruta antes de calcular litros y pesos"
           />
         </div>
-        <div>
+        <div className="col-span-2">
           <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1 block">
             Consumo
           </label>
-          <input
-            type="number"
-            min="0.1"
-            step="0.1"
-            value={editFormData.km_por_unidad ?? ""}
-            onChange={(e) =>
-              setEditFormData({ ...editFormData, km_por_unidad: e.target.value })
-            }
-            className="w-full border border-indigo-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-200 outline-none"
-            placeholder="km/L o m³"
-            title="Km por litro o m³ de este vehículo. Vacío usa el consumo compartido."
-          />
+          <div className="flex items-center gap-2">
+            <input
+              type="number"
+              min="0"
+              step="0.1"
+              value={consumoVistaTexto}
+              onFocus={() => setEditandoConsumo(true)}
+              onChange={(e) => aplicarConsumoVista(e.target.value)}
+              onBlur={() => setEditandoConsumo(false)}
+              className="w-full min-w-0 border border-indigo-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-200 outline-none"
+              placeholder={unidadConsumo}
+              title="Consumo de este vehículo en la gira. Vacío usa el catálogo o el perfil."
+            />
+            <span className="shrink-0 text-[10px] font-semibold text-slate-500 whitespace-nowrap">
+              {unidadConsumo}
+            </span>
+          </div>
+          <div className="mt-1.5">
+            <ConsumoUnidadToggle
+              value={consumoVistaUnidad}
+              onChange={(next) => {
+                setEditandoConsumo(false);
+                setConsumoVistaUnidad(next);
+              }}
+            />
+          </div>
         </div>
         <div>
           <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1 block">
@@ -181,6 +236,7 @@ export default function TransportEditForm({
           consumos={combustible.consumos}
           kmInternos={editFormData.km_internos}
           kmPorUnidad={editFormData.km_por_unidad}
+          kmCatalogo={vehiculoCatalogo?.km_por_unidad}
         />
       ) : null}
 

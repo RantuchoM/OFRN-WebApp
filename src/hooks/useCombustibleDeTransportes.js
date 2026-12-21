@@ -3,7 +3,7 @@ import {
   PRECIOS_REFERENCIA,
   aplicarAjustesManuales,
   paradasCombustibleDeEventos,
-  perfilCombustibleDeVehiculo,
+  perfilCombustibleDeCatalogo,
 } from "../utils/combustibleRuta";
 import { estimarRuta, leerLocalidadesCombustible } from "../services/combustibleRutaService";
 import { supabase } from "../services/supabase";
@@ -31,7 +31,10 @@ export function useCombustibleDeTransportes(grupos) {
   const firma = useMemo(
     () =>
       (grupos || [])
-        .map((grupo) => `${grupo.id}|${grupo.nombre || ""}|${grupo.icon || ""}|${firmaEventos(grupo.eventos)}`)
+        .map(
+          (grupo) =>
+            `${grupo.id}|${grupo.nombre || ""}|${grupo.icon || ""}|${grupo.tipoCombustible || ""}|${firmaEventos(grupo.eventos)}`,
+        )
         .join("||"),
     [grupos],
   );
@@ -86,7 +89,11 @@ export function useCombustibleDeTransportes(grupos) {
     (async () => {
       await Promise.all(actuales.map(async (grupo) => {
         const id = grupo.id;
-        const perfil = perfilCombustibleDeVehiculo(grupo.nombre, grupo.icon);
+        const perfil = perfilCombustibleDeCatalogo(
+          grupo.nombre,
+          grupo.icon,
+          grupo.tipoCombustible,
+        );
         if (!perfil) {
           if (!cancelled) {
             setPorId((prev) => ({ ...prev, [id]: { status: "aereo" } }));
