@@ -49,6 +49,25 @@ export function formatTramoTitle(idx, fechaDesde, fechaHasta) {
   return range ? `${prefix} (${range})` : prefix;
 }
 
+/**
+ * Título de pestaña de tramo en la Matriz de Comidas.
+ * El primer tramo no cierra el inicio y el último no cierra el fin,
+ * para cubrir comidas/reglas fuera de fecha_desde / fecha_hasta.
+ */
+export function formatMealTramoTitle(idx, fechaDesde, fechaHasta, segmentCount) {
+  const i = Number(idx) || 0;
+  const count = Number(segmentCount) || 0;
+  const isFirst = i === 0;
+  const isLast = count > 0 && i === count - 1;
+  const desdeLabel = isFirst ? "…" : formatIsoDateDDMM(fechaDesde);
+  const hastaLabel = isLast ? "…" : formatIsoDateDDMM(fechaHasta);
+  const prefix = formatTramoLabel(i);
+  if (desdeLabel && hastaLabel) {
+    return `${prefix} (${desdeLabel} – ${hastaLabel})`;
+  }
+  return prefix;
+}
+
 /** Instant comparable: YYYY-MM-DDTHH:MM */
 export function toInstantKey(fecha, hora, { endOfDay = false } = {}) {
   if (!fecha) return null;
@@ -422,6 +441,10 @@ export function isLocalInTramo(
 /**
  * ¿El slot de comida cae dentro del tramo? Respeta `instant_desde` / `instant_hasta`
  * (hora de corte). Usa `hora_inicio` del evento; si falta, hora representativa del servicio.
+ *
+ * El primer tramo tiene el inicio abierto y el último el fin abierto: una regla o
+ * comida anterior a `fecha_desde` (o posterior a `fecha_hasta`) sigue viéndose en
+ * la pestaña correspondiente. Los cortes internos siguen cerrados.
  */
 export function mealBelongsToSegment(
   meal,
@@ -439,6 +462,14 @@ export function mealBelongsToSegment(
   const instant = toInstantKey(day, slotHora);
   if (!instant) return false;
 
+  const idx =
+    tramoIndice != null && !Number.isNaN(Number(tramoIndice))
+      ? Number(tramoIndice)
+      : Number(segment.indice ?? 0);
+  const segmentCount = segments?.length || 1;
+  const isFirst = idx === 0;
+  const isLast = idx === segmentCount - 1;
+
   const start = segment.instant_desde;
   const end = segment.instant_hasta;
   if (!start || !end) {
@@ -449,23 +480,18 @@ export function mealBelongsToSegment(
       ? String(segment.fecha_hasta).slice(0, 10)
       : null;
     if (desde && hasta) {
-      return day >= desde && day <= hasta;
+      const afterStart = isFirst || day >= desde;
+      const beforeEnd = isLast || day <= hasta;
+      return afterStart && beforeEnd;
     }
     return true;
   }
 
-  const idx =
-    tramoIndice != null && !Number.isNaN(Number(tramoIndice))
-      ? Number(tramoIndice)
-      : Number(segment.indice ?? 0);
-  const isLast = idx === (segments?.length ?? 1) - 1;
+  const afterStart = isFirst || compareInstantKeys(instant, start) >= 0;
+  // Último tramo: el fin queda abierto (incluye el día de fecha_hasta y posteriores).
+  const beforeEnd = isLast || compareInstantKeys(instant, end) < 0;
 
-  return (
-    compareInstantKeys(instant, start) >= 0 &&
-    (isLast
-      ? compareInstantKeys(instant, end) <= 0
-      : compareInstantKeys(instant, end) < 0)
-  );
+  return afterStart && beforeEnd;
 }
 
 /** ¿La noche (YYYY-MM-DD) cae dentro del tramo indicado? */
