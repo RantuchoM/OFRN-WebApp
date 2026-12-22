@@ -109,6 +109,22 @@ export function countTransportOccupancySeats(passengers = []) {
   return { people, instruments, butacas: people + instruments };
 }
 
+/** Ausentes y bajas siguen visibles en nómina, pero no ocupan butaca. */
+export function isRosterOccupancyPassenger(person) {
+  const estado = person?.estado_gira;
+  return estado !== "ausente" && estado !== "baja";
+}
+
+/**
+ * Chip de butacas del roster filtrado: personas presentes + plaza_extra.
+ * Misma fórmula que transportes; ignora ausentes/bajas aunque estén en la lista.
+ */
+export function countRosterOccupancySeats(roster = []) {
+  return countTransportOccupancySeats(
+    (roster || []).filter(isRosterOccupancyPassenger),
+  );
+}
+
 export function formatTransportOccupancyLabel(
   { people, instruments, butacas },
   { maxCap = 0, compact = false } = {},

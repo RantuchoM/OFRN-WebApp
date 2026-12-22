@@ -77,6 +77,11 @@ Distinta de `funcion = reemplazo`. El ausente manda a otra persona **sin abonar*
 ## 5.3 Columnas visibles
 - Menú **Columnas**: Contacto (on por defecto), Alimentación, Localidad, Hoteles, Ensambles, Género. Destildar **Contacto** oculta teléfono/mail de la tabla (desktop).
 
+## 5.4 Chip de butacas
+- Junto a **Grupos**, el chip cuenta ocupación del roster **filtrado**: personas presentes + instrumentos con `plaza_extra`.
+- `estado_gira === 'ausente'` no suma (ni persona ni plaza extra), aunque la fila siga visible al final de la tabla. Vacantes presentes sí cuentan.
+- Fórmula: `countRosterOccupancySeats` en `src/utils/transportOccupancy.js` (misma cuenta de asientos que transportes).
+
 ## 6. Alta, autor e historial
 
 - Cada fila de `giras_integrantes` guarda `created_at` (alta de esa fila) y `creado_por` (integrante que la dio de alta). Ediciones de rol, instrumento o motivo no pisan esos campos.
