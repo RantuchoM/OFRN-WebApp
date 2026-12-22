@@ -21,6 +21,16 @@ Se **eliminan** `id_evento_comida_inicio` e `id_evento_comida_fin`.
 
 La elegibilidad (`isPersonEligibleForMealSlot` / `mealSlotKey`) no cambia: sigue comparando fecha+servicio. Catering sigue por día calendario dentro de inicio..fin.
 
+## Matriz de Comidas y tramos
+
+La grilla arma el rango con las fechas de las reglas y de las comidas sueltas, también fuera de `fecha_desde` / `fecha_hasta`. Con cortes, `mealBelongsToSegment` asigna cada slot a una pestaña.
+
+- Primer tramo: inicio **abierto**. Una regla o comida el día anterior a `fecha_desde` aparece en Tramo 1.
+- Último tramo: fin **abierto**. Una regla o comida posterior a `fecha_hasta` aparece en el último tramo.
+- Cortes internos siguen cerrados (hora del corte).
+- Las pestañas muestran `…` en el extremo abierto (`Tramo 1 (… – 17/04)`).
+- Rooming, hotel y localía de tramo siguen usando `fecha_desde` / `fecha_hasta` de la gira.
+
 ## UI (Logística)
 
 Picker de slot: chips D/A/M/C + calendario **sin tope de mes** (producción a veces viaja antes/después). Los días de `fecha_desde`…`fecha_hasta` se destacan; el resto es seleccionable. Abre en el mes del slot o del inicio de gira.
@@ -43,3 +53,4 @@ Al mover o duplicar, `comida_*_fecha` se desplaza el mismo delta que el resto de
 - [x] `manage-gira` move/duplicate desplaza fechas de slot
 - [x] Matriz Comidas usa fechas de regla para el rango
 - [x] Migración aplicada en remoto (`20260910134517`) + `manage-gira` deploy
+- [x] Pestañas de tramo de la Matriz: primer inicio y último fin abiertos (comidas/reglas fuera de `fecha_desde`/`fecha_hasta`)

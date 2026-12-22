@@ -86,7 +86,7 @@ import { useGiraSegmentos } from "../../hooks/useGiraSegmentos";
 import { useConfirmDialog } from "../../hooks/useConfirmDialog";
 import {
   buildSegmentSpecs,
-  formatTramoTitle,
+  formatMealTramoTitle,
   isLocalAt,
   mealBelongsToSegment,
 } from "../../utils/giraTramos";
@@ -4010,7 +4010,12 @@ export default function MealsManager({
             const spec = segmentSpecs[idx];
             const label =
               spec?.fecha_desde && spec?.fecha_hasta
-                ? formatTramoTitle(idx, spec.fecha_desde, spec.fecha_hasta)
+                ? formatMealTramoTitle(
+                    idx,
+                    spec.fecha_desde,
+                    spec.fecha_hasta,
+                    segmentRows.length,
+                  )
                 : `Tramo ${idx + 1}`;
             const segment = segments[idx] ?? null;
             const rowCount = filteredGrid.filter((row) =>
