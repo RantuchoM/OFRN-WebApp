@@ -421,12 +421,20 @@ function conTope(promise, ms) {
 }
 
 export function mensajeActualizacionPrecios(data, error) {
-  if (data?.error) return String(data.error).slice(0, 160);
+  if (data?.error) return String(data.error).slice(0, 180);
   const name = error?.name || "";
   const message = error?.message || "";
-  if (name === "AbortError" || /abort|timed out|timeout/i.test(message)) {
-    return "Energía no respondió a tiempo. Siguen los precios anteriores.";
+  const status = Number(error?.context?.status || error?.status);
+  if (status === 404) {
+    return "La función de precios no está disponible (404). Siguen los precios anteriores.";
   }
+  if (name === "AbortError" || /abort|timed out|timeout/i.test(message)) {
+    return "La actualización cortó por tiempo de espera. Siguen los precios anteriores.";
+  }
+  if (/cors|failed to fetch|networkerror|load failed/i.test(message)) {
+    return "No se pudo contactar el servicio de precios (red o CORS). Siguen los precios anteriores.";
+  }
+  if (message) return `${String(message).slice(0, 140)} Siguen los precios anteriores.`;
   return "No se pudo actualizar. Siguen los precios anteriores.";
 }
 
@@ -543,12 +551,20 @@ export async function actualizarPreciosEnergia() {
     supabase.functions.invoke("precios-combustible", {
       body: {},
       region: "sa-east-1",
-      timeout: 18000,
+      timeout: 20000,
     }),
-    20000,
+    22000,
   );
   if (error || !data?.ok) {
-    const fail = new Error(mensajeActualizacionPrecios(data, error));
+    let payload = data;
+    if (!payload?.error && error?.context && typeof error.context.json === "function") {
+      try {
+        payload = await error.context.json();
+      } catch {
+        payload = data;
+      }
+    }
+    const fail = new Error(mensajeActualizacionPrecios(payload, error));
     fail.cause = error;
     throw fail;
   }

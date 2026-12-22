@@ -28,6 +28,7 @@ function formatDia(value) {
 export default function PreciosCombustibleBloque({
   supabase,
   stops = [],
+  rotuloRecorrido = "",
   overrides,
   onOverridesChange,
   filaPrecios,
@@ -37,6 +38,7 @@ export default function PreciosCombustibleBloque({
   const [overridesLocal, setOverridesLocal] = useState(() => overrides || leerOverridesPrecios());
   const [borradorNacional, setBorradorNacional] = useState({});
   const [actualizandoPrecios, setActualizandoPrecios] = useState(false);
+  const [progresoPrecios, setProgresoPrecios] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [precioError, setPrecioError] = useState("");
 
@@ -151,12 +153,18 @@ export default function PreciosCombustibleBloque({
   const actualizarPrecios = async () => {
     setActualizandoPrecios(true);
     setPrecioError("");
+    setProgresoPrecios("Consultando el archivo de Energía…");
+    const aviso = setTimeout(() => {
+      setProgresoPrecios("Sigue la consulta. Si Energía no responde, se corta sola.");
+    }, 4000);
     try {
       const row = await actualizarPreciosEnergia();
       setFila(row);
     } catch (error) {
       setPrecioError(error?.message || mensajeActualizacionPrecios(null, error));
     } finally {
+      clearTimeout(aviso);
+      setProgresoPrecios("");
       setActualizandoPrecios(false);
     }
   };
@@ -165,7 +173,7 @@ export default function PreciosCombustibleBloque({
     <section className="rounded-xl border border-slate-200 bg-white p-4">
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="text-sm font-bold text-slate-800">Precios por litro o m³</h3>
+          <h3 className="text-sm font-bold text-slate-800">Precios zona fría</h3>
           <p className="mt-0.5 max-w-xl text-xs text-slate-500">
             {`Promedio recortado del archivo de la Secretaría de Energía${
               fechaArchivo ? ` del ${fechaArchivo}` : ""
@@ -173,6 +181,14 @@ export default function PreciosCombustibleBloque({
               fechaCorte ? ` (precios diurnos vigentes desde el ${fechaCorte})` : ""
             }. Con paradas cargadas se usa el promedio de esas ciudades cuando hay dato. Si el surtidor cambió, corregí el número de este cálculo: queda en este navegador hasta Restaurar. Guardar lo escribe en el catálogo compartido.`}
           </p>
+          {rotuloRecorrido ? (
+            <p className="mt-1 max-w-xl text-xs font-semibold text-slate-600">
+              {rotuloRecorrido}
+            </p>
+          ) : null}
+          {progresoPrecios ? (
+            <p className="mt-1 max-w-xl text-xs font-semibold text-slate-600">{progresoPrecios}</p>
+          ) : null}
           {precioError ? (
             <p className="mt-1 max-w-xl text-xs font-semibold text-red-600">{precioError}</p>
           ) : null}

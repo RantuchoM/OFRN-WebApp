@@ -17,9 +17,11 @@ const FALLBACK_CSV =
   "https://datos.energia.gob.ar/dataset/ae44cdea-0226-4a9d-8821-b32e719de6af/resource/3805dd67-4b26-456f-8d9f-261ccd37bb4a/download/precios_en_surtidor_resolucion_3142016_237.csv";
 
 const VIGENCIA_DIAS = 120;
-const BUDGET_MS = 12000;
+const BUDGET_MS = 18000;
+const HEAD_MS = 7000;
 const MAX_CSV_BYTES = 30_000_000;
 const UA = { "User-Agent": "OFRN-WebApp/1.0 (precios-combustible)" };
+const SIGUEN = "Siguen los precios anteriores.";
 
 const FUENTE =
   "Secretaría de Energía, precios en surtidor (Res. 314/2016). Promedio recortado, horario diurno, vigencia reciente.";
@@ -206,6 +208,32 @@ function aggregate(rows: string[][]) {
   };
 }
 
+function isTimeout(error: unknown) {
+  return error instanceof Error &&
+    (error.name === "TimeoutError" || error.name === "AbortError");
+}
+
+async function resolveCsvUrl(leftMs: number) {
+  if (leftMs < 1500) return FALLBACK_CSV;
+  try {
+    const meta = await fetch(PACKAGE_URL, {
+      headers: UA,
+      signal: AbortSignal.timeout(Math.min(4000, leftMs)),
+    });
+    if (!meta.ok) return FALLBACK_CSV;
+    const data = await meta.json();
+    const resources = data?.result?.resources;
+    if (!Array.isArray(resources)) return FALLBACK_CSV;
+    const hit = resources.find((resource) => {
+      const url = String(resource?.url || "");
+      return /precios_en_surtidor/i.test(url) && !/historico/i.test(url);
+    });
+    return hit?.url ? String(hit.url) : FALLBACK_CSV;
+  } catch {
+    return FALLBACK_CSV;
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -213,53 +241,122 @@ Deno.serve(async (req) => {
 
   const started = Date.now();
   const leftMs = () => BUDGET_MS - (Date.now() - started);
-  const fail = (error: string) => json({ ok: false, error });
+  const fail = (error: string, causa: string) => json({ ok: false, error, causa });
 
   try {
     let csvUrl = FALLBACK_CSV;
-    if (leftMs() > 1500) {
-      try {
-        const meta = await fetch(PACKAGE_URL, {
-          headers: UA,
-          signal: AbortSignal.timeout(Math.min(4000, leftMs())),
-        });
-        if (meta.ok) {
-          const data = await meta.json();
-          const resources = data?.result?.resources;
-          if (Array.isArray(resources)) {
-            const hit = resources.find((resource) => {
-              const url = String(resource?.url || "");
-              return /precios_en_surtidor/i.test(url) && !/historico/i.test(url);
-            });
-            if (hit?.url) csvUrl = String(hit.url);
+    let head: Response | null = null;
+    try {
+      head = await fetch(csvUrl, {
+        method: "HEAD",
+        headers: UA,
+        signal: AbortSignal.timeout(Math.min(HEAD_MS, Math.max(1000, leftMs()))),
+      });
+    } catch (error) {
+      if (isTimeout(error)) {
+        console.error("precios-combustible head timeout", Date.now() - started);
+        return fail(
+          `Energía no completó la conexión a tiempo. ${SIGUEN}`,
+          "timeout-conexion",
+        );
+      }
+      console.error("precios-combustible head:", error);
+      return fail(`No se pudo conectar con Energía. ${SIGUEN}`, "conexion");
+    }
+
+    if (head.status === 404) {
+      csvUrl = await resolveCsvUrl(leftMs());
+      if (csvUrl !== FALLBACK_CSV) {
+        try {
+          head = await fetch(csvUrl, {
+            method: "HEAD",
+            headers: UA,
+            signal: AbortSignal.timeout(Math.min(HEAD_MS, Math.max(1000, leftMs()))),
+          });
+        } catch (error) {
+          if (isTimeout(error)) {
+            return fail(
+              `Energía no completó la conexión a tiempo. ${SIGUEN}`,
+              "timeout-conexion",
+            );
           }
+          return fail(`No se pudo conectar con Energía. ${SIGUEN}`, "conexion");
         }
-      } catch {
-        /* el CSV de respaldo es el recurso vigente conocido */
       }
     }
 
-    if (leftMs() < 1000) {
-      return fail("Energía no respondió a tiempo. Siguen los precios anteriores.");
+    if (head.status === 404) {
+      return fail(`El archivo de Energía respondió 404. ${SIGUEN}`, "http-404");
+    }
+    if (!head.ok && head.status !== 405 && head.status !== 501) {
+      return fail(
+        `El archivo de Energía respondió ${head.status}. ${SIGUEN}`,
+        `http-${head.status}`,
+      );
     }
 
-    const res = await fetch(csvUrl, {
-      headers: UA,
-      signal: AbortSignal.timeout(leftMs()),
-    });
+    const bytesHead = Number(head.headers.get("content-length"));
+    if (Number.isFinite(bytesHead) && bytesHead > MAX_CSV_BYTES) {
+      return fail(`El archivo de Energía es demasiado grande. ${SIGUEN}`, "archivo-grande");
+    }
+
+    if (leftMs() < 1000) {
+      return fail(`Energía no terminó de enviar el archivo a tiempo. ${SIGUEN}`, "timeout-descarga");
+    }
+
+    let res: Response;
+    try {
+      res = await fetch(csvUrl, {
+        headers: UA,
+        signal: AbortSignal.timeout(leftMs()),
+      });
+    } catch (error) {
+      if (isTimeout(error)) {
+        console.error("precios-combustible csv timeout", Date.now() - started);
+        return fail(
+          `Energía no terminó de enviar el archivo a tiempo. ${SIGUEN}`,
+          "timeout-descarga",
+        );
+      }
+      console.error("precios-combustible csv:", error);
+      return fail(`No se pudo bajar el archivo de Energía. ${SIGUEN}`, "descarga");
+    }
+
     if (!res.ok) {
-      return fail(`El archivo de Energía respondió ${res.status}. Siguen los precios anteriores.`);
+      return fail(
+        `El archivo de Energía respondió ${res.status}. ${SIGUEN}`,
+        `http-${res.status}`,
+      );
     }
     const bytes = Number(res.headers.get("content-length"));
     if (Number.isFinite(bytes) && bytes > MAX_CSV_BYTES) {
-      return fail("El archivo de Energía es demasiado grande. Siguen los precios anteriores.");
+      return fail(`El archivo de Energía es demasiado grande. ${SIGUEN}`, "archivo-grande");
     }
 
-    const actualizadoHeader = res.headers.get("last-modified");
-    const text = await res.text();
-    const agregado = aggregate(parseCsv(text));
+    const actualizadoHeader = res.headers.get("last-modified") ||
+      head.headers.get("last-modified");
+    let text = "";
+    try {
+      text = await res.text();
+    } catch (error) {
+      if (isTimeout(error)) {
+        return fail(
+          `Energía no terminó de enviar el archivo a tiempo. ${SIGUEN}`,
+          "timeout-descarga",
+        );
+      }
+      return fail(`No se pudo leer el archivo de Energía. ${SIGUEN}`, "lectura");
+    }
+
+    let agregado;
+    try {
+      agregado = aggregate(parseCsv(text));
+    } catch (error) {
+      console.error("precios-combustible parse:", error);
+      return fail(`No se pudo interpretar el CSV de Energía. ${SIGUEN}`, "parseo");
+    }
     if (!agregado || !Object.keys(agregado.nacional).length || !agregado.corte) {
-      return fail("El archivo de Energía no traía precios diurnos. Siguen los precios anteriores.");
+      return fail(`El archivo de Energía no traía precios diurnos. ${SIGUEN}`, "parseo");
     }
 
     let actualizado = agregado.maxFecha ? `${agregado.maxFecha}T00:00:00.000Z` : new Date().toISOString();
@@ -271,7 +368,7 @@ Deno.serve(async (req) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!supabaseUrl || !serviceKey) {
-      return fail("No se pudo guardar. Siguen los precios anteriores.");
+      return fail(`No se pudo guardar. ${SIGUEN}`, "guardar");
     }
 
     const admin = createClient(supabaseUrl, serviceKey, {
@@ -294,7 +391,7 @@ Deno.serve(async (req) => {
     );
     if (error) {
       console.error("precios-combustible upsert", error.message);
-      return fail("No se pudo guardar. Siguen los precios anteriores.");
+      return fail(`No se pudo guardar. ${SIGUEN}`, "guardar");
     }
 
     return json({
@@ -304,12 +401,10 @@ Deno.serve(async (req) => {
       nacional: agregado.nacional,
     });
   } catch (error) {
-    const timedOut = error instanceof Error &&
-      (error.name === "TimeoutError" || error.name === "AbortError");
-    if (timedOut) {
-      return fail("Energía no respondió a tiempo. Siguen los precios anteriores.");
+    if (isTimeout(error)) {
+      return fail(`Energía no respondió a tiempo. ${SIGUEN}`, "timeout");
     }
     console.error("precios-combustible:", error);
-    return fail("No se pudo actualizar. Siguen los precios anteriores.");
+    return fail(`No se pudo actualizar. ${SIGUEN}`, "error");
   }
 });

@@ -181,8 +181,9 @@ enabled = true
 verify_jwt = true
 entrypoint = "./functions/precios-combustible/index.ts"
 # Promedios recortados del CSV de precios en surtidor (Secretaría de Energía).
-# Lo llama Gestión → Combustible de ruta, con región sa-east-1 y corte a los 12 s.
-# Si Energía no responde, no pisa combustible_precios. El navegador no baja el CSV (CORS).
+# Lo llama Gestión → Combustible de ruta, con región sa-east-1 y tope ~18 s.
+# HEAD primero: si Energía no completa la conexión, corta y no pisa combustible_precios.
+# El navegador no baja el CSV (CORS). ajustes_manuales no se pisan.
 
 [functions.imslp-youtube-daily-cron]
 enabled = true

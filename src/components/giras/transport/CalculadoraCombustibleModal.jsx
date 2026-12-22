@@ -154,6 +154,45 @@ function precioDeFila(fuelKey, stops, catalogo, overrides) {
   return info.precio;
 }
 
+function stopsConLocalidad(stops) {
+  return (stops || []).filter((stop) => stop?.localidad);
+}
+
+function textoRecorridoPrecios(stops, nombre) {
+  const ciudades = stopsConLocalidad(stops)
+    .map((stop) => stop.localidad)
+    .filter(Boolean);
+  if (ciudades.length < 2) return "";
+  const camino = ciudades.join(" → ");
+  return nombre ? `${nombre}: ${camino}` : camino;
+}
+
+/**
+ * Paradas del bloque Precios zona fría: el transporte expandido, si no el
+ * primero con recorrido, si no el recorrido armado. No promedia transportes.
+ */
+function recorridoParaPrecios({ opcionesTransporte, abiertas, rutaArmada, paradasArmadas }) {
+  const conParadas = (opcionesTransporte || []).filter(
+    (opcion) => stopsConLocalidad(opcion.stops).length >= 2,
+  );
+  const expandido = conParadas.find((opcion) => abiertas?.[opcion.id]);
+  const elegido = expandido || conParadas[0] || null;
+  if (elegido) {
+    return {
+      stops: elegido.stops,
+      rotulo: textoRecorridoPrecios(elegido.stops, elegido.nombre),
+    };
+  }
+  const armado = rutaArmada?.stops?.length >= 2 ? rutaArmada.stops : paradasArmadas;
+  return {
+    stops: armado || [],
+    rotulo:
+      stopsConLocalidad(armado).length >= 2
+        ? textoRecorridoPrecios(armado, "Recorrido armado")
+        : "",
+  };
+}
+
 function costoDe({ kmRuta, kmInternos, kmPorUnidad, fuelKey, stops, catalogo, overrides }) {
   if (kmRuta == null) return null;
   const precio = precioDeFila(fuelKey, stops, catalogo, overrides);
@@ -1156,6 +1195,13 @@ export default function CalculadoraCombustibleModal({ grupos, combustible, onClo
     { titulo: "Vehículos de referencia", items: opcionesEstandar },
   ];
 
+  const recorridoPrecios = recorridoParaPrecios({
+    opcionesTransporte,
+    abiertas,
+    rutaArmada,
+    paradasArmadas,
+  });
+
   return createPortal(
     <div
       className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4"
@@ -1175,7 +1221,7 @@ export default function CalculadoraCombustibleModal({ grupos, combustible, onClo
               {pestana === "transportes"
                 ? "Catálogo de Datos → Transporte: combustible estándar y consumo promedio de cada vehículo. El toggle cambia solo cómo ves y editás el consumo."
                 : pestana === "precios"
-                  ? "Precios por litro o m³ del recorrido y catálogo nacional. Guardar escribe la fila compartida que ven todos."
+                  ? "Precios zona fría del recorrido y catálogo nacional. Guardar escribe la fila compartida que ven todos."
                   : "Cada vehículo arranca cerrado: nombre, kilómetros y el monto del recorrido. Abrilo para cambiar paradas, combustible y pesos. Esos cambios valen solo para esta cuenta. Copiá el peso si hace falta. No se carga solo en el viático de cada persona."}
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -1266,11 +1312,8 @@ export default function CalculadoraCombustibleModal({ grupos, combustible, onClo
           <div className={pestana === "precios" ? "" : "hidden"}>
             <PreciosCombustibleBloque
               supabase={supabase}
-              stops={
-                baseEstandar?.stops?.length >= 2
-                  ? baseEstandar.stops
-                  : paradasArmadas
-              }
+              stops={recorridoPrecios.stops}
+              rotuloRecorrido={recorridoPrecios.rotulo}
               overrides={overridesPrecios}
               onOverridesChange={(next) => {
                 setOverridesPrecios(next);

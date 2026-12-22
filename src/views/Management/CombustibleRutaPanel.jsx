@@ -384,6 +384,11 @@ export default function CombustibleRutaPanel({ supabase }) {
       <PreciosCombustibleBloque
         supabase={supabase}
         stops={seleccion}
+        rotuloRecorrido={
+          seleccion.length >= 2
+            ? `Recorrido: ${seleccion.map((row) => row.localidad).filter(Boolean).join(" → ")}`
+            : ""
+        }
         overrides={overrides}
         onOverridesChange={(next) => {
           setOverrides(next);
