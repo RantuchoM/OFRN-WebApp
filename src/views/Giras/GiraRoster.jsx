@@ -110,6 +110,7 @@ import {
   isForeignKeyViolation,
 } from "../../utils/integranteIds";
 import { sendConvocatoriaNotificationTasks } from "../../utils/convocatoriaNotificationSend";
+import { countRosterOccupancySeats } from "../../utils/transportOccupancy";
 import {
   hasNotifiableMail,
   notifiableMailOf,
@@ -604,18 +605,11 @@ export default function GiraRoster({
     [giraGrupos, rawRoster],
   );
 
-  /** Ocupación del roster filtrado (misma lógica que butacas en transportes). */
-  const filteredOccupancy = useMemo(() => {
-    const people = localRoster.length;
-    const instruments = localRoster.filter((m) =>
-      Boolean(m.instrumentos?.plaza_extra),
-    ).length;
-    return {
-      people,
-      instruments,
-      butacas: people + instruments,
-    };
-  }, [localRoster]);
+  /** Ocupación del roster filtrado (misma lógica que butacas en transportes; sin ausentes). */
+  const filteredOccupancy = useMemo(
+    () => countRosterOccupancySeats(localRoster),
+    [localRoster],
+  );
 
   /** Personas reales (sin vacantes) para el indicador de documentación. */
   const rosterDocPassengers = useMemo(
@@ -3868,7 +3862,7 @@ export default function GiraRoster({
             />
             <span
               className="inline-flex items-center min-h-5 px-2 py-0.5 rounded-md border text-[10px] font-bold tabular-nums leading-tight text-indigo-600 bg-indigo-50 border-indigo-100 max-w-full sm:max-w-none"
-              title={`${occupancyLabelDesktop} (personas filtradas del roster)`}
+              title={`${occupancyLabelDesktop} (personas presentes del roster filtrado; sin ausentes)`}
             >
               <span className="sm:hidden truncate">{occupancyLabelMobile}</span>
               <span className="hidden sm:inline whitespace-nowrap">
