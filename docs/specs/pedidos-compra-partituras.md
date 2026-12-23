@@ -57,6 +57,7 @@ Transiciones: pendiente→aprobado, pendiente→rechazado, aprobado→comprado. 
 - El total USD suma todos los `presupuesto_usd`. El total ARS suma `presupuesto_ars` solo en filas sin valor en dólares, para no contar dos veces el mismo presupuesto.
 - PDF apaisado A4, cuerpo 10 pt; el título de la obra puede ocupar varias líneas. La columna Link muestra un ícono clicable que abre la URL de compra.
 - Modal de alta/edición y modal de compra en portal `z-[100]`. Iconos de `Icons.jsx`.
+- Junto al título de cada obra hay un `IconEdit` que abre el `WorkForm` de esa obra en portal `z-[100]`. Al cerrar se recarga el listado.
 
 ## Ejemplos
 

@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import {
   IconAlertTriangle,
+  IconEdit,
   IconExternalLink,
   IconFileExcel,
   IconFileText,
@@ -51,6 +52,9 @@ import {
 } from "../../services/pedidosPartituraService";
 import { seatingApellidoNombre } from "../../utils/integranteDisplayName";
 import { matchesMultiTokenSearch } from "../../utils/sanitize";
+import { supabase } from "../../services/supabase";
+
+const WorkForm = lazy(() => import("../Repertoire/WorkForm"));
 
 function money(n) {
   if (n == null || n === "") return "—";
@@ -175,9 +179,10 @@ export default function PedidosPartituraHub() {
   const [denyMotivo, setDenyMotivo] = useState("");
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [busyId, setBusyId] = useState(null);
+  const [workFormObraId, setWorkFormObraId] = useState(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     try {
       const [p, o, i, c, f, cu, ex] = await Promise.all([
         listPedidosPartitura(),
@@ -199,9 +204,14 @@ export default function PedidosPartituraHub() {
       console.error("[PedidosPartituraHub]", err);
       toast.error(err?.message || "No se pudieron cargar los pedidos");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
+
+  const closeWorkForm = useCallback(async () => {
+    setWorkFormObraId(null);
+    await load({ silent: true });
+  }, [load]);
 
   useEffect(() => {
     load();
@@ -632,6 +642,7 @@ export default function PedidosPartituraHub() {
                       pedido={r}
                       busy={busyId === r.id}
                       onEdit={() => openEdit(r)}
+                      onEditObra={() => setWorkFormObraId(r.id_obra || r.obras?.id)}
                       onAprobar={() => handleAprobar(r)}
                       onRechazar={() => {
                         setDenyPedido(r);
@@ -651,6 +662,7 @@ export default function PedidosPartituraHub() {
                   pedido={r}
                   busy={busyId === r.id}
                   onEdit={() => openEdit(r)}
+                  onEditObra={() => setWorkFormObraId(r.id_obra || r.obras?.id)}
                   onAprobar={() => handleAprobar(r)}
                   onRechazar={() => {
                     setDenyPedido(r);
@@ -1042,6 +1054,35 @@ export default function PedidosPartituraHub() {
         confirmClassName="px-4 py-2.5 sm:py-2 text-sm font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-lg"
         confirmLoading={busyId === deleteTarget?.id}
       />
+
+      {workFormObraId != null &&
+        createPortal(
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+            <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto overflow-x-hidden rounded-xl bg-white p-2 shadow-2xl sm:p-3">
+              <Suspense
+                fallback={
+                  <div className="flex items-center justify-center gap-2 px-6 py-10 text-sm font-medium text-slate-500">
+                    <IconLoader size={18} className="text-indigo-500" />
+                    Cargando ficha…
+                  </div>
+                }
+              >
+                <WorkForm
+                  key={`pedido-obra-${workFormObraId}`}
+                  supabase={supabase}
+                  formData={{ id: workFormObraId }}
+                  onCancel={closeWorkForm}
+                  onSave={(_savedId, shouldClose) => {
+                    if (shouldClose !== false) closeWorkForm();
+                  }}
+                  catalogoInstrumentos={[]}
+                  context="archive"
+                />
+              </Suspense>
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
@@ -1123,12 +1164,29 @@ function PedidoActions({ pedido, busy, onEdit, onAprobar, onRechazar, onComprar,
   );
 }
 
-function PedidoRow({ pedido, busy, onEdit, onAprobar, onRechazar, onComprar, onDelete }) {
+function ObraEditButton({ onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="mt-0.5 shrink-0 rounded p-1 text-slate-400 hover:bg-indigo-50 hover:text-indigo-600"
+      title="Editar obra"
+      aria-label="Editar obra"
+    >
+      <IconEdit size={13} />
+    </button>
+  );
+}
+
+function PedidoRow({ pedido, busy, onEdit, onEditObra, onAprobar, onRechazar, onComprar, onDelete }) {
   const faltaGasto = pedido.estado === "comprado" && !pedido.id_pago_gasto;
   return (
     <tr className="border-t border-slate-100 align-top">
       <td className="px-3 py-2">
-        <div className="font-bold text-slate-800">{obraTituloPlain(pedido.obras)}</div>
+        <div className="flex items-start gap-1">
+          <div className="font-bold text-slate-800">{obraTituloPlain(pedido.obras)}</div>
+          <ObraEditButton onClick={onEditObra} />
+        </div>
         <div className="text-[11px] text-slate-500">
           {[obraCompositorLabel(pedido.obras), obraArregladorLabel(pedido.obras), pedido.obras?.estado]
             .filter(Boolean)
@@ -1185,13 +1243,16 @@ function PedidoRow({ pedido, busy, onEdit, onAprobar, onRechazar, onComprar, onD
   );
 }
 
-function PedidoCard({ pedido, busy, onEdit, onAprobar, onRechazar, onComprar, onDelete }) {
+function PedidoCard({ pedido, busy, onEdit, onEditObra, onAprobar, onRechazar, onComprar, onDelete }) {
   const faltaGasto = pedido.estado === "comprado" && !pedido.id_pago_gasto;
   return (
     <div className="rounded-xl border border-slate-200 p-3">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <div className="text-sm font-bold text-slate-800">{obraTituloPlain(pedido.obras)}</div>
+          <div className="flex items-start gap-1">
+            <div className="text-sm font-bold text-slate-800">{obraTituloPlain(pedido.obras)}</div>
+            <ObraEditButton onClick={onEditObra} />
+          </div>
           <div className="text-[11px] text-slate-500">
             {[obraCompositorLabel(pedido.obras), seatingApellidoNombre(pedido.solicitante)]
               .filter(Boolean)
