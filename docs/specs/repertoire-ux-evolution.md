@@ -200,6 +200,7 @@ https://drive.google.com/drive/folders/ID,Gira Cuyo 2019,2019-05-12,2019-05-18,S
 
 ### Encargo «Para arreglar» (`WorkForm`)
 - Al pasar a `Para arreglar` o cambiar el integrante asignado, se asigna `id_integrante_arreglador` (default `4340365` si vacío) **y** ese integrante queda como arreglador visible de la obra (`id_arreglador` + `obras_compositores.rol = 'arreglador'`). Helper: `src/utils/syncObraArreglador.js`. Mismo sync en fila rápida del dashboard de arreglos.
+- **Compositor y arreglador pueden ser la misma persona (2026-12-23):** `obras_compositores` unique `(id_obra, id_compositor, rol)`. Antes el unique era solo `(id_obra, id_compositor)` y el alta de un arreglo propio (p. ej. «Río Negro» de Lema) fallaba con `duplicate key ... obras_compositores_id_obra_id_compositor_key`. Migración `20261223025322_obras_compositores_unique_obra_compositor_rol.sql` (también repone filas `rol = arreglador` faltantes cuando `id_arreglador` ya estaba cargado).
 - Al pasar a `Para arreglar`, el guardado de estado + integrante es único — evita error de validación por estado React desactualizado tras crear un arreglo nuevo.
 - El mail `encargo_arreglo` **no** se dispara automáticamente al cambiar estado ni al crear la obra.
 - UI: fecha estimada + botón **«Enviar mail de asignación»** (habilitado solo con fecha y obra persistida). Tras envío exitoso: `obras.encargo_arreglo_mail_enviado_at`; reenvío con `ConfirmDialog`.
