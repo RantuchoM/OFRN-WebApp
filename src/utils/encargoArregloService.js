@@ -163,24 +163,32 @@ export async function createEncargoArregloObra({
   const obraId = data?.id;
   if (!obraId) throw new Error("No se obtuvo id de la obra creada.");
 
-  const { error: relError } = await supabase.from("obras_compositores").insert([
-    {
-      id_obra: obraId,
-      id_compositor: Number(compositorId),
-      rol: "compositor",
-    },
-  ]);
-  if (relError) throw relError;
+  try {
+    const { error: relError } = await supabase.from("obras_compositores").insert([
+      {
+        id_obra: obraId,
+        id_compositor: Number(compositorId),
+        rol: "compositor",
+      },
+    ]);
+    if (relError) throw relError;
 
-  await syncObraArregladorFromIntegrante(supabase, obraId, arregladorId);
+    await syncObraArregladorFromIntegrante(supabase, obraId, arregladorId);
 
-  if (sourceObraId) {
-    await seedArregloReferenciaObraOrigen(
-      supabase,
-      obraId,
-      sourceObraId,
-      sourceObraTitulo,
-    );
+    if (sourceObraId) {
+      await seedArregloReferenciaObraOrigen(
+        supabase,
+        obraId,
+        sourceObraId,
+        sourceObraTitulo,
+      );
+    }
+  } catch (creditErr) {
+    const { error: cleanupErr } = await supabase.from("obras").delete().eq("id", obraId);
+    if (cleanupErr) {
+      console.error("createEncargoArregloObra cleanup:", cleanupErr.message);
+    }
+    throw creditErr;
   }
 
   let mailSent = false;

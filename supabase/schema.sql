@@ -1031,6 +1031,7 @@ CREATE TABLE public.obras_compositores (
   id_compositor bigint,
   rol text DEFAULT 'compositor'::text,
   CONSTRAINT obras_compositores_pkey PRIMARY KEY (id),
+  CONSTRAINT obras_compositores_id_obra_id_compositor_rol_key UNIQUE (id_obra, id_compositor, rol),
   CONSTRAINT obras_compositores_id_compositor_fkey FOREIGN KEY (id_compositor) REFERENCES public.compositores(id),
   CONSTRAINT obras_compositores_id_obra_fkey FOREIGN KEY (id_obra) REFERENCES public.obras(id)
 );

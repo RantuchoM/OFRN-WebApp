@@ -1637,22 +1637,30 @@ export default function WorkForm({
   const updateComposerRelations = async (type, ids) => {
     if (!formData.id) return;
     setSaveStatus("saving");
-    await supabase
-      .from("obras_compositores")
-      .delete()
-      .eq("id_obra", formData.id)
-      .eq("rol", type);
-    if (ids.length > 0) {
-      await supabase.from("obras_compositores").insert(
-        ids.map((id) => ({
-          id_obra: formData.id,
-          id_compositor: id,
-          rol: type,
-        })),
-      );
+    try {
+      const { error: delErr } = await supabase
+        .from("obras_compositores")
+        .delete()
+        .eq("id_obra", formData.id)
+        .eq("rol", type);
+      if (delErr) throw delErr;
+      if (ids.length > 0) {
+        const { error: insErr } = await supabase.from("obras_compositores").insert(
+          ids.map((id) => ({
+            id_obra: formData.id,
+            id_compositor: id,
+            rol: type,
+          })),
+        );
+        if (insErr) throw insErr;
+      }
+      setSaveStatus("saved");
+      if (onSave) onSave(formData.id, false);
+    } catch (err) {
+      console.error("updateComposerRelations:", err);
+      setSaveStatus("error");
+      toast.error(err?.message || "No se pudieron guardar compositor/arreglador.");
     }
-    setSaveStatus("saved");
-    if (onSave) onSave(formData.id, false);
   };
 
   const updateTagRelations = async (ids) => {
@@ -1880,7 +1888,10 @@ export default function WorkForm({
         ];
 
         if (relations.length > 0) {
-          await supabase.from("obras_compositores").insert(relations);
+          const { error: relError } = await supabase
+            .from("obras_compositores")
+            .insert(relations);
+          if (relError) throw relError;
         }
 
         if (assignIntegrante) {

@@ -1300,14 +1300,15 @@ function QuickWorkRow({
           rol: "compositor",
         },
       ];
-      if (selectedArranger?.id && selectedArranger.id !== composerId) {
+      if (selectedArranger?.id) {
         relaciones.push({
           id_obra: newWorkId,
           id_compositor: selectedArranger.id,
           rol: "arreglador",
         });
       }
-      await supabase.from("obras_compositores").insert(relaciones);
+      const { error: relError } = await supabase.from("obras_compositores").insert(relaciones);
+      if (relError) throw relError;
 
       const insertedRepObra = await addWorkToBlock(newWorkId, rep.id);
 

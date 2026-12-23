@@ -95,6 +95,7 @@ export async function syncObraArregladorFromIntegrante(
     .eq("rol", "arreglador");
   if (delErr) throw delErr;
 
+  // Unique (id_obra, id_compositor, rol): la misma persona puede ser compositor y arreglador.
   const { error: insErr } = await supabase.from("obras_compositores").insert([
     {
       id_obra: obraId,
