@@ -93,6 +93,18 @@ export const MANAGEMENT_PALETTE_ENTRIES = [
     ],
   },
   {
+    slug: "pedidos_partituras",
+    id: "mgmt-pedidos-partituras",
+    label: "Gestión: Pedidos de partituras",
+    section: "Informes de Gestión",
+    aliases: [
+      "partituras",
+      "compra de partituras",
+      "pedidos de compra",
+      "presupuesto partituras",
+    ],
+  },
+  {
     slug: "constancias",
     id: "mgmt-constancias",
     label: "Gestión: Constancias",

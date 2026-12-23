@@ -25,6 +25,7 @@ import {
   IconMail,
   IconHotel,
   IconCar,
+  IconBookOpen,
 } from "../../components/ui/Icons";
 import { VenuesManager } from "../../components/management/VenuesManager";
 import SeatingReports from "./SeatingReports";
@@ -41,6 +42,7 @@ import ConstanciasHub from "./ConstanciasHub";
 import MailPlantillasHub from "./MailPlantillasHub";
 import LogisticaReglasModelosHub from "./LogisticaReglasModelosHub";
 import CombustibleRutaPanel from "./CombustibleRutaPanel";
+import PedidosPartituraHub from "./PedidosPartituraHub";
 import ManagementSectionCard from "./ManagementSectionCard";
 import ConvocatoriasGruposGrid from "./ConvocatoriasGruposGrid";
 import { requestConvocatoriasGruposLeave } from "../../utils/convocatoriasGruposLeaveGuard";
@@ -58,6 +60,7 @@ const DEFAULT_SECTIONS = [
   "audiencia",
   "viaticos_seguimiento",
   "contrataciones",
+  "pedidos_partituras",
   "constancias",
   "plantillas_mails",
   "modelos_logistica",
@@ -110,6 +113,7 @@ const SECTION_ORDER = [
   "audiencia",
   "viaticos_seguimiento",
   "contrataciones",
+  "pedidos_partituras",
   "constancias",
   "plantillas_mails",
   "modelos_logistica",
@@ -311,6 +315,19 @@ const SECTION_CONFIG = {
     iconClasses:
       "bg-teal-50 text-teal-600 group-hover:bg-teal-600 group-hover:text-white",
     titleClasses: "text-teal-900 group-hover:text-teal-700",
+  },
+  pedidos_partituras: {
+    title: "Pedidos de partituras",
+    tabLabel: "Partituras",
+    subtitle: "Pedidos de compra, aprobación y gasto",
+    description:
+      "Cargá pedidos de compra de partituras, aprobalos o rechazalos, y al marcar comprado registrá el gasto con fondo.",
+    icon: IconBookOpen,
+    cardClasses:
+      "border-amber-100 hover:border-amber-300 hover:shadow-md focus-visible:ring-amber-300",
+    iconClasses:
+      "bg-amber-50 text-amber-700 group-hover:bg-amber-600 group-hover:text-white",
+    titleClasses: "text-amber-900 group-hover:text-amber-800",
   },
   combustible: {
     title: "Combustible de ruta",
@@ -674,6 +691,12 @@ export default function ManagementView({
           enabledSections.has("contrataciones") && (
             <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
               <ContratacionesHub />
+            </div>
+          )}
+        {activeTab === "pedidos_partituras" &&
+          enabledSections.has("pedidos_partituras") && (
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+              <PedidosPartituraHub />
             </div>
           )}
         {activeTab === "constancias" &&

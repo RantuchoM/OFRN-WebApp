@@ -48,7 +48,7 @@ Constantes: `FONDOS_MODALIDAD_EXTERNA`, `FONDOS_CAJA`, `isFondoModalidadExterna`
 
 - Contratación anclada a `giras_integrantes` (no `integrantes`).
 - Expediente agrupa 0..N contrataciones + 0..N pagos + 0..N gastos. Un aéreo de Juan puede vivir en el mismo expediente que el cachet de Pedro: el aéreo es un **gasto**.
-- **Pago** = liquidación/desembolso del expediente. **Gasto** = costo operativo (aéreo, extras).
+- **Pago** = liquidación/desembolso del expediente. **Gasto** = costo operativo (aéreo, extras, compra de partituras). Un pedido de partitura marcado comprado crea un gasto (`clase='gasto'`) con fondo; el expediente es opcional. Spec: `docs/specs/pedidos-compra-partituras.md`.
 - Si el fondo del pago/gasto es **reemplazos**, hay que elegir la **cuenta** (Leo/Carla/…); el selector muestra el **saldo actual**. Ese monto resta del saldo de la cuenta.
 - Si el expediente/pago usa **factura** o **690**, no se genera deuda de caja: solo cambia el estado pendiente → pagado al cargar `fecha_pago_efectuado`.
 - Bruto sugerido: `bruto_base = neto_ars / 0.85`; comisión sugerida = 10% de `bruto_base`; bruto factura = `bruto_base + miscelaneo`. Comisión editable; alerta si &lt; 10% del bruto.

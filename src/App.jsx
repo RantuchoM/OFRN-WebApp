@@ -1126,6 +1126,7 @@ const ProtectedApp = ({ initialTab }) => {
               "audiencia",
               "viaticos_seguimiento",
               "contrataciones",
+              "pedidos_partituras",
               "constancias",
               "plantillas_mails",
               "modelos_logistica",
