@@ -24,7 +24,7 @@ const OBRAS_STORE = "obras";
 const IMSLP_STORE = "imslp";
 
 /** Subir cuando cambie el shape del select cacheado (invalida IDB). */
-export const CACHE_SCHEMA = 3;
+export const CACHE_SCHEMA = 4;
 
 /**
  * Caducidad larga opcional (full refresh). `0` / null = desactivada.

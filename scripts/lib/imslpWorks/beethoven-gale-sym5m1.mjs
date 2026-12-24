@@ -29,7 +29,7 @@ export default {
   SELECT ${id}, c.id, 'arreglador'
   FROM compositores c
   WHERE c.apellido = 'Gale' AND c.nombre = 'Jack'
-  ON CONFLICT (id_obra, id_compositor) DO NOTHING;`,
+  ON CONFLICT (id_obra, id_compositor, rol) DO NOTHING;`,
   /** Ya bajado desde Drive; sin fetch IMSLP. */
   downloads: [],
   splits: [

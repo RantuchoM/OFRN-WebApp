@@ -53,10 +53,10 @@ import {
   fetchFichaImslp,
   mismaFichaImslp,
   partituraImslpDesdeSeleccion,
-  resumenPartituraImslp,
   seleccionDesdePartituraImslp,
   verificarDrivePartitura,
 } from "../../utils/concertoPartitura";
+import { EdicionImslpResumen, SelectorEdicionImslp } from "../../components/repertoire/ImslpEdicion";
 import { DriveLink, ObraBloque, organicoDe } from "./ConcertoParticipantesTable";
 import { ConcertoModal } from "./ConcertoModals";
 import {
@@ -129,101 +129,6 @@ function AudicionCampo({ conOrquesta, duracion, value, onChange, disabled }) {
         rows={3}
         aria-describedby={`${id}-duracion ${id}-compases`}
       />
-    </div>
-  );
-}
-
-function ListaVersiones({ nombre, versiones, valor, onChange, disabled }) {
-  if (!versiones?.length) {
-    return <p className="text-xs font-normal normal-case text-slate-500">No hay versiones en esta ficha.</p>;
-  }
-  return (
-    <div className="mt-1 max-h-48 space-y-1 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2">
-      {versiones.map((version) => (
-        <label key={version.id} className="flex cursor-pointer items-start gap-2 text-xs font-normal normal-case text-slate-700">
-          <input
-            type="radio"
-            className="mt-0.5"
-            name={nombre}
-            checked={valor === version.id}
-            disabled={disabled}
-            onChange={() => onChange(version.id)}
-          />
-          <span>{version.label}</span>
-        </label>
-      ))}
-    </div>
-  );
-}
-
-/** Score y una versión por grupo de partes de la ficha IMSLP. */
-function SelectorEdicionImslp({ ficha, seleccion, disabled, onElegirScore, onElegirPartes, nombre = "concerto-imslp" }) {
-  return (
-    <>
-      <div>
-        <p className="text-[11px] font-semibold uppercase text-slate-500">Score</p>
-        <ListaVersiones
-          nombre={`${nombre}-score`}
-          versiones={ficha.scores}
-          valor={seleccion?.scoreId}
-          disabled={disabled}
-          onChange={onElegirScore}
-        />
-      </div>
-      {(ficha.gruposPartes || []).map((grupo) => (
-        <div key={grupo.id}>
-          <p className="text-[11px] font-semibold uppercase text-slate-500">Partes · {grupo.label}</p>
-          <ListaVersiones
-            nombre={`${nombre}-${grupo.id}`}
-            versiones={grupo.versiones}
-            valor={seleccion?.partes?.[grupo.id]}
-            disabled={disabled}
-            onChange={(id) => onElegirPartes(grupo.id, id)}
-          />
-        </div>
-      ))}
-    </>
-  );
-}
-
-/** Edición IMSLP guardada: editor (y año si IMSLP lo informa) de score y partes, con link a la ficha. */
-function EdicionImslpResumen({ value, compacta = false }) {
-  if (!value) return null;
-  const versiones = [
-    value.score ? { clave: "score", titulo: "Score", version: value.score } : null,
-    ...(value.partes || []).map((parte, index) => ({
-      clave: `partes-${index}`,
-      titulo: parte.grupo && parte.grupo !== "Partes" ? `Partes · ${parte.grupo}` : "Partes",
-      version: parte,
-    })),
-  ].filter(Boolean);
-  if (compacta) {
-    return (
-      <span className="block text-xs text-slate-600">
-        {resumenPartituraImslp(value)}
-        {value.ficha_url ? (
-          <>
-            {" "}
-            <EnlaceExterno href={value.ficha_url}>IMSLP</EnlaceExterno>
-          </>
-        ) : null}
-      </span>
-    );
-  }
-  return (
-    <div className="space-y-1 text-xs font-normal normal-case text-slate-700">
-      {versiones.map(({ clave, titulo, version }) => (
-        <p key={clave}>
-          <span className="font-semibold text-slate-600">{titulo}:</span>{" "}
-          {[version.editor, version.anio].filter(Boolean).join(", ") || version.label}
-          {version.label && version.label !== version.editor ? (
-            <span className="block text-[11px] text-slate-500">{version.label}</span>
-          ) : null}
-        </p>
-      ))}
-      {value.ficha_url ? (
-        <EnlaceExterno href={value.ficha_url}>{value.titulo || "Ver la ficha en IMSLP"}</EnlaceExterno>
-      ) : null}
     </div>
   );
 }
@@ -1441,7 +1346,7 @@ function EdicionImslpModal({ supabase, viewerId, row, onClose, onSaved }) {
   };
 
   return (
-    <ConcertoModal title="Edición IMSLP" onClose={onClose}>
+    <ConcertoModal title="Edición IMSLP" onClose={onClose} wide>
       <form onSubmit={guardar} className="space-y-3">
         <p className="text-xs text-slate-600">
           {formatParticipanteNombres(row.integrantes) || "Propuesta"}

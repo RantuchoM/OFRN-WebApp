@@ -353,10 +353,102 @@ function seguirRedirect(wikitext: string): string | null {
   return match ? match[1].trim() : null;
 }
 
+function expandirPlantilla(inner: string) {
+  const parts = inner.split("|").map((part) => part.trim());
+  const name = parts[0] || "";
+  const args = parts.slice(1);
+  if (/^(LinkEd|LinkArr|LinkCo|LinkTr)$/i.test(name)) {
+    const nombre = args[1] && !/^\d/.test(args[1]) ? `${args[0]} ${args[1]}`.trim() : args[0] || "";
+    const vida =
+      args[2] && (/^\d{3,4}$/.test(args[2]) || /^\d{2}\?\?$/.test(args[2]))
+        ? ` (${args[2]}${args[3] ? `–${args[3]}` : ""})`
+        : "";
+    return `${nombre}${vida}`.trim();
+  }
+  if (/^FE$/i.test(name)) return "First edition";
+  if (/^P$/i.test(name)) {
+    const editorial = args[1] || args[0] || "";
+    const ciudad = args[2] || "";
+    const anio = args[3] || "";
+    const numero = args[5] || "";
+    const plate = args[6] || "";
+    const cabeza = ciudad && editorial ? `${ciudad}: ${editorial}` : editorial || ciudad;
+    return [cabeza, numero ? `No. ${numero}` : "", anio, plate ? `Plate ${plate}` : ""]
+      .filter(Boolean)
+      .join(", ");
+  }
+  if (/^BeethovenHenle$/i.test(name)) {
+    const year = args.find((arg) => /^(?:1[6-9]|20)\d{2}$/.test(arg)) || "";
+    const plate = args.find((arg) => /^\d{3,5}$/.test(arg) && arg !== year) || "";
+    const abteilung = args[0] || "";
+    const band = args[1] || "";
+    const paginas = args.find((arg) => /^\d+-\d+$/.test(arg)) || "";
+    const serie = abteilung && band ? `Beethoven Werke, Abteilung ${abteilung}, Band ${band} [${abteilung}/${band}]` : "";
+    return [
+      serie,
+      paginas ? `(pp.${paginas})` : "",
+      "Munich: G. Henle Verlag",
+      year,
+      plate ? `Plate HN ${plate}` : "",
+      "URTEXT EDITION",
+    ]
+      .filter(Boolean)
+      .join(", ");
+  }
+  if (/^BeethovenComplete$/i.test(name)) {
+    const serie = args[0] || "";
+    const numero = args[1] || "";
+    const year = args[2] || "";
+    return [
+      serie ? `Ludwig van Beethovens Werke, Serie ${serie}` : "",
+      numero ? `No.${numero}` : "",
+      "Leipzig: Breitkopf und Härtel",
+      year ? `n.d.[${year}]` : "",
+      numero ? `Plate B.${numero}` : "",
+    ]
+      .filter(Boolean)
+      .join(", ");
+  }
+  if (/^MssAu$/i.test(name)) {
+    const year = `${args[0] || ""}${args[1] || ""}`;
+    return year ? `Holograph manuscript, ${year}` : "Holograph manuscript";
+  }
+  if (/^Gutenberg$/i.test(name)) return "Project Gutenberg";
+  if (/^SibleyProject$/i.test(name)) return "Sibley Mirroring Project";
+  if (/^SubmissionProject$/i.test(name)) return "Submission Project";
+  if (/^Röder$|^Roder$/i.test(name)) return "Leipzig: C.G. Röder";
+  if (/^Hathi$/i.test(name)) return "HathiTrust";
+  if (/^SibleyScan$/i.test(name)) return "US-R";
+  if (/^SBB$/i.test(name)) return "D-B";
+  if (/^JagU$/i.test(name)) return "PL-Kj";
+  if (/^ULmuslib$/i.test(name)) return "US-LOu";
+  if (/^BeethBonn$/i.test(name)) return "D-BNba";
+  if (/^IArchS$/i.test(name)) {
+    const lib = [...args].reverse().find((arg) => /^[A-Z]{1,2}-[A-Za-z0-9]+$/.test(arg));
+    return lib || "Internet Archive";
+  }
+  if (/^MiscLib$/i.test(name)) {
+    const codigo = args[0] || "";
+    const sigla = codigo.replace(/^([A-Z]{1,2})([A-Za-z].*)$/, "$1-$2");
+    const shelf = args.filter(Boolean).slice(-1)[0] || "";
+    return [sigla, shelf && shelf !== codigo ? shelf : ""].filter(Boolean).join(": ");
+  }
+  if (/^User:/i.test(name)) return args[0] || name.replace(/^User:/i, "");
+  return args.filter(Boolean).slice(-1)[0] || args[0] || "";
+}
+
+function expandirPlantillas(value: string) {
+  let texto = String(value || "");
+  for (let i = 0; i < 8; i++) {
+    const next = texto.replace(/\{\{([^{}]+)\}\}/g, (_m, inner) => expandirPlantilla(inner));
+    if (next === texto) break;
+    texto = next;
+  }
+  return texto;
+}
+
 function stripWiki(value: string) {
-  return String(value || "")
-    .replace(/\{\{P\|([^}|]+)(?:\|([^}|]+))?[^}]*\}\}/gi, (_m, a, b) => b || a)
-    .replace(/\{\{[^}]+\}\}/g, " ")
+  return expandirPlantillas(value)
     .replace(/\[\[(?:[^|\]]+\|)?([^\]]+)\]\]/g, "$1")
     .replace(/'{2,}/g, "")
     .replace(/<br\s*\/?>/gi, " ")
@@ -366,8 +458,51 @@ function stripWiki(value: string) {
     .trim();
 }
 
-type ArchivoImslp = { nombre: string; url: string | null };
-type VersionImslp = { id: string; label: string; archivos: ArchivoImslp[] };
+function anioDe(texto: string) {
+  const match = String(texto || "").match(/\b((?:1[6-9]|20)\d{2})\b/);
+  return match ? Number(match[1]) : null;
+}
+
+function httpsUrl(raw: string | null | undefined) {
+  if (!raw) return null;
+  return raw.startsWith("//") ? `https:${raw}` : raw.replace(/^http:\/\//i, "https://");
+}
+
+type ArchivoImslp = {
+  nombre: string;
+  url: string | null;
+  miniatura?: string | null;
+  tamano?: number | null;
+  imslp_id?: string | null;
+  paginas?: number | null;
+  descargas?: number | null;
+  region?: string | null;
+};
+type VersionImslp = {
+  id: string;
+  label: string;
+  descripcion: string | null;
+  editor: string | null;
+  editorial: string | null;
+  anio: number | null;
+  copyright: string | null;
+  notas: string | null;
+  reprint: string | null;
+  tipo: string | null;
+  grabador: string | null;
+  arreglista: string | null;
+  escaner: string | null;
+  uploader: string | null;
+  fecha: string | null;
+  imslp_id: string | null;
+  paginas: number | null;
+  tamano: number | null;
+  descargas: number | null;
+  region: string | null;
+  miniatura: string | null;
+  thumb_filename: string | null;
+  archivos: ArchivoImslp[];
+};
 type GrupoPartes = { id: string; label: string; versiones: VersionImslp[] };
 
 function parseBloque(block: string, index: number, prefijo: string): VersionImslp | null {
@@ -376,22 +511,65 @@ function parseBloque(block: string, index: number, prefijo: string): VersionImsl
     fields[match[1].trim()] = match[2].trim();
   }
   const nombres: string[] = [];
+  const descripciones: string[] = [];
+  const escaneres: string[] = [];
   for (let i = 1; i <= 40; i++) {
     const nombre = fields[`File Name ${i}`];
     if (nombre) nombres.push(nombre);
+    const desc = stripWiki(fields[`File Description ${i}`] || "");
+    if (desc) descripciones.push(desc);
+    const escaner = stripWiki(fields[`Scanner ${i}`] || fields.Scanner || "");
+    if (nombre) escaneres.push(escaner);
   }
   if (!nombres.length) return null;
-  const editor = stripWiki(fields.Editor || "");
-  const publisher = stripWiki(fields["Publisher Information"] || "");
-  const copyright = stripWiki(fields.Copyright || "");
-  const descripcion = stripWiki(fields["File Description 1"] || "");
-  const base = editor || publisher.split(",")[0] || descripcion || nombres[0];
-  const corto = nombres[0].replace(/^PMLP0*/i, "").replace(/\.pdf$/i, "").replace(/_/g, " ").slice(0, 90);
-  const extra = [copyright, nombres.length > 1 ? `${nombres.length} archivos` : null, corto].filter(Boolean);
+  const editor = stripWiki(fields.Editor || "") || null;
+  const editorial = stripWiki(fields["Publisher Information"] || "") || null;
+  const copyright = stripWiki(fields.Copyright || "") || null;
+  const descripcion = descripciones[0] || stripWiki(fields["File Description 1"] || "") || null;
+  const notas = stripWiki(fields["Misc. Notes"] || "").slice(0, 280) || null;
+  const reprint = stripWiki(fields.Reprint || "") || null;
+  const tipo = stripWiki(fields["Image Type"] || "") || null;
+  const grabador = stripWiki(fields.Engraver || "") || null;
+  const arreglista = stripWiki(fields.Arranger || fields.Transcriber || "") || null;
+  const escaner = escaneres.find(Boolean) || stripWiki(fields.Scanner || "") || null;
+  const uploader = stripWiki(fields["Uploader 1"] || fields.Uploader || "") || null;
+  const fecha = stripWiki(fields["Date Submitted 1"] || fields["Date Submitted"] || "") || null;
+  const anio = anioDe(editorial || "") || anioDe(reprint || "");
+  const base = editor || editorial || descripcion || nombres[0];
+  const extra = [copyright, nombres.length > 1 ? `${nombres.length} archivos` : null].filter(Boolean);
   return {
     id: `${prefijo}-${index}`,
     label: `${base}${extra.length ? ` · ${extra.join(" · ")}` : ""}`.slice(0, 260),
-    archivos: nombres.map((nombre) => ({ nombre, url: null })),
+    descripcion,
+    editor,
+    editorial,
+    anio,
+    copyright,
+    notas,
+    reprint,
+    tipo,
+    grabador,
+    arreglista,
+    escaner,
+    uploader,
+    fecha,
+    imslp_id: null,
+    paginas: null,
+    tamano: null,
+    descargas: null,
+    region: null,
+    miniatura: null,
+    thumb_filename: fields["Thumb Filename"] || null,
+    archivos: nombres.map((nombre) => ({
+      nombre,
+      url: null,
+      miniatura: null,
+      tamano: null,
+      imslp_id: null,
+      paginas: null,
+      descargas: null,
+      region: null,
+    })),
   };
 }
 
@@ -405,6 +583,32 @@ function seccion(wikitext: string, titulo: string) {
   const rest = wikitext.slice(start);
   const next = rest.slice(1).search(/^===[^=]/m);
   return next < 0 ? rest : rest.slice(0, next + 1);
+}
+
+/** Corta la región en el primer encabezado de 3 `=` o marca que coincida. */
+function cortarAntes(texto: string, patrones: RegExp[]) {
+  let region = texto;
+  for (const patron of patrones) {
+    const i = region.search(patron);
+    if (i >= 0) region = region.slice(0, i);
+  }
+  return region;
+}
+
+/**
+ * Scores de la ficha: `===Full Scores===`, `===Scores===`, `===Scores and Parts===`
+ * y también los Complete Score sueltos bajo FILES (cuartetos, sonatas) antes de Parts.
+ */
+function regionScores(wikitext: string) {
+  const filesIdx = wikitext.search(/\|\s*\*{5}FILES\*{5}\s*=/i);
+  const desdeFiles = filesIdx >= 0 ? wikitext.slice(filesIdx) : wikitext;
+  return cortarAntes(desdeFiles, [
+    /\n===+\s*Parts\s*===/i,
+    /\n===+\s*Arrangements/i,
+    /\n===+\s*Synthesized/i,
+    /\n===+\s*Braille/i,
+    /\n\|\s*\*{5}WORK INFO/i,
+  ]);
 }
 
 function versionesDe(section: string, prefijo: string): VersionImslp[] {
@@ -435,31 +639,112 @@ function gruposDePartes(partsSection: string): GrupoPartes[] {
   return grupos;
 }
 
+type InfoArchivo = { url: string | null; miniatura: string | null; tamano: number | null };
+
+function claveArchivo(nombre: string) {
+  return String(nombre || "").replace(/_/g, " ").toLowerCase();
+}
+
 async function resolverUrls(versiones: VersionImslp[]) {
-  const nombres = [...new Set(versiones.flatMap((version) => version.archivos.map((archivo) => archivo.nombre)))];
-  const urls = new Map<string, string>();
+  const nombres = [
+    ...new Set(
+      versiones.flatMap((version) => [
+        ...version.archivos.map((archivo) => archivo.nombre),
+        version.thumb_filename,
+      ].filter(Boolean) as string[]),
+    ),
+  ];
+  const infos = new Map<string, InfoArchivo>();
   for (let i = 0; i < nombres.length; i += 20) {
     const lote = nombres.slice(i, i + 20);
     const data = await imslpJson({
       action: "query",
       titles: lote.map((nombre) => `File:${nombre}`).join("|"),
       prop: "imageinfo",
-      iiprop: "url",
+      iiprop: "url|size",
+      iiurlwidth: "160",
     });
     const pages = data?.query?.pages || {};
-    for (const page of Object.values(pages) as Array<{ title?: string; imageinfo?: Array<{ url?: string }> }>) {
+    for (const page of Object.values(pages) as Array<{
+      title?: string;
+      imageinfo?: Array<{ url?: string; thumburl?: string; size?: number }>;
+    }>) {
+      const info = page.imageinfo?.[0];
+      if (!info) continue;
+      const fila: InfoArchivo = {
+        url: httpsUrl(info.url),
+        miniatura: httpsUrl(info.thumburl),
+        tamano: typeof info.size === "number" ? info.size : null,
+      };
       const title = String(page.title || "").replace(/^File:/i, "");
-      const raw = page.imageinfo?.[0]?.url;
-      if (!raw) continue;
-      const href = raw.startsWith("//") ? `https:${raw}` : raw;
-      urls.set(title, href);
-      urls.set(title.replace(/ /g, "_"), href);
+      infos.set(claveArchivo(title), fila);
     }
   }
+  const infoDe = (nombre: string | null) => (nombre ? infos.get(claveArchivo(nombre)) || null : null);
   for (const version of versiones) {
     for (const archivo of version.archivos) {
-      archivo.url = urls.get(archivo.nombre) || urls.get(archivo.nombre.replace(/_/g, " ")) || null;
+      const info = infoDe(archivo.nombre);
+      archivo.url = info?.url || null;
+      archivo.miniatura = info?.miniatura || null;
+      archivo.tamano = info?.tamano ?? null;
     }
+    const thumb = infoDe(version.thumb_filename);
+    version.miniatura = thumb?.miniatura || version.archivos[0]?.miniatura || null;
+    const tamanos = version.archivos.map((archivo) => archivo.tamano).filter((n): n is number => typeof n === "number");
+    version.tamano = tamanos.length ? tamanos.reduce((suma, n) => suma + n, 0) : null;
+  }
+}
+
+type InfoHtmlArchivo = {
+  imslp_id: string;
+  paginas: number | null;
+  descargas: number | null;
+  region: string | null;
+};
+
+function extraerArchivosHtml(html: string) {
+  const infos = new Map<string, InfoHtmlArchivo>();
+  const bloquesHtml = html.split(/<div id="IMSLP(\d+)"/);
+  for (let i = 1; i < bloquesHtml.length; i += 2) {
+    const imslpId = bloquesHtml[i];
+    const chunk = bloquesHtml[i + 1] || "";
+    const file = chunk.match(/title="File:([^"]+)"/);
+    if (!file) continue;
+    const paginas = chunk.match(/,\s*(\d+)\s*pp\./);
+    const descargas = chunk.match(/Total number of downloads:\s*(\d+)/);
+    const region = /\(EU\)/.test(chunk.slice(0, 500)) ? "EU" : null;
+    infos.set(claveArchivo(file[1]), {
+      imslp_id: imslpId,
+      paginas: paginas ? Number(paginas[1]) : null,
+      descargas: descargas ? Number(descargas[1]) : null,
+      region,
+    });
+  }
+  return infos;
+}
+
+async function completarDesdeHtml(titulo: string, versiones: VersionImslp[]) {
+  const data = await imslpJson({ action: "parse", page: titulo, prop: "text" });
+  const html = data?.parse?.text?.["*"] || (typeof data?.parse?.text === "string" ? data.parse.text : "");
+  if (!html) return;
+  const infos = extraerArchivosHtml(html);
+  for (const version of versiones) {
+    for (const archivo of version.archivos) {
+      const info = infos.get(claveArchivo(archivo.nombre));
+      if (!info) continue;
+      archivo.imslp_id = info.imslp_id;
+      archivo.paginas = info.paginas;
+      archivo.descargas = info.descargas;
+      archivo.region = info.region;
+    }
+    const primero = version.archivos[0];
+    version.imslp_id = primero?.imslp_id || null;
+    version.paginas = version.archivos.reduce((suma, archivo) => suma + (archivo.paginas || 0), 0) || primero?.paginas || null;
+    version.region = version.archivos.find((archivo) => archivo.region)?.region || null;
+    const descargas = version.archivos
+      .map((archivo) => archivo.descargas)
+      .filter((n): n is number => typeof n === "number");
+    version.descargas = descargas.length ? descargas.reduce((suma, n) => suma + n, 0) : null;
   }
 }
 
@@ -469,7 +754,7 @@ async function fichaImslp(url: string) {
   }
   let pagina = paginaDesdeUrl(url);
   if (!pagina) return { ok: false, error: "Pegá la ficha de la obra en IMSLP (imslp.org/wiki/…)." };
-  if (/^File:/i.test(pagina) || /\/images\//i.test(url)) {
+  if (/^(File|Special):/i.test(pagina) || /\/images\//i.test(url)) {
     return { ok: false, error: "Pegá la ficha de la obra en IMSLP, no un PDF suelto, para elegir score y partes." };
   }
 
@@ -486,10 +771,7 @@ async function fichaImslp(url: string) {
   }
   if (!wikitext || wikitext.length < 40) return { ok: false, error: "No se pudo leer la ficha de IMSLP." };
 
-  const scores = [
-    ...versionesDe(seccion(wikitext, "Full Scores"), "score"),
-    ...versionesDe(seccion(wikitext, "Scores and Parts"), "score-partes"),
-  ].slice(0, MAX_VERSIONES);
+  const scores = versionesDe(regionScores(wikitext), "score").slice(0, MAX_VERSIONES);
   const grupos = gruposDePartes(seccion(wikitext, "Parts"));
   const empaquetadas = versionesDe(seccion(wikitext, "Scores and Parts"), "partes-juntas");
   if (empaquetadas.length && !grupos.length) {
@@ -499,7 +781,9 @@ async function fichaImslp(url: string) {
     return { ok: false, error: "Esa ficha de IMSLP no tiene score ni partes para elegir." };
   }
 
-  await resolverUrls([...scores, ...grupos.flatMap((grupo) => grupo.versiones)]);
+  const todas = [...scores, ...grupos.flatMap((grupo) => grupo.versiones)];
+  await resolverUrls(todas);
+  await completarDesdeHtml(titulo, todas);
   return {
     ok: true,
     titulo,

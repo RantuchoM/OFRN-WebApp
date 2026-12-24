@@ -8,7 +8,7 @@ import { useConfirmDialog } from "../../hooks/useConfirmDialog";
 const fieldClass =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500";
 
-export function ConcertoModal({ title, onClose, children }) {
+export function ConcertoModal({ title, onClose, children, wide = false }) {
   useEffect(() => {
     const onKey = (event) => {
       if (event.key === "Escape") onClose();
@@ -29,7 +29,7 @@ export function ConcertoModal({ title, onClose, children }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="concerto-modal-title"
-        className="relative flex max-h-[92vh] w-full max-w-lg flex-col rounded-t-2xl border border-slate-200 bg-white shadow-2xl sm:rounded-xl"
+        className={`relative flex max-h-[92vh] w-full ${wide ? "max-w-2xl" : "max-w-lg"} flex-col rounded-t-2xl border border-slate-200 bg-white shadow-2xl sm:rounded-xl`}
       >
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
           <h3 id="concerto-modal-title" className="text-sm font-bold text-slate-800">

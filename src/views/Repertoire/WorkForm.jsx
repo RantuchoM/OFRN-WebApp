@@ -36,6 +36,8 @@ import { composerPersonLabel } from "../../utils/composerPersonLabel";
 import { fetchAllComposers } from "../../utils/fetchAllComposers";
 import DriveMatcherModal from "../../components/repertoire/DriveMatcherModal";
 import BowingSetManager from "../../components/repertoire/BowingSetManager";
+import WorkFormImslpEdicion from "../../components/repertoire/WorkFormImslpEdicion";
+import { esFichaImslp, mismaFichaImslp } from "../../utils/imslpFicha";
 import ComposersManager from "./ComposersManager";
 import SearchableSelect from "../../components/ui/SearchableSelect";
 import { toast } from "sonner";
@@ -472,6 +474,7 @@ export default function WorkForm({
     link_drive: "",
     link_youtube: "",
     link_imslp: "",
+    partitura_imslp: null,
     audios: [],
     instrumentacion: "",
     anio: "",
@@ -521,6 +524,7 @@ export default function WorkForm({
   /** Serializa persistencias de particellas: varios `handlePartsChange` en paralelo pueden borrar filas recién insertadas si `activeIds` aún no tiene los `id`. */
   const partsPersistChainRef = useRef(Promise.resolve());
   const partsPendingPersistRef = useRef(0);
+  const imslpEdicionRef = useRef(null);
   const [fieldStatus, setFieldStatus] = useState({
     titulo: "idle",
     anio: "idle",
@@ -687,6 +691,7 @@ export default function WorkForm({
         id_integrante_arreglador: idIntArreglador,
         audios: normalizeObraAudios(data.audios),
         link_imslp: linkImslp,
+        partitura_imslp: data.partitura_imslp || null,
       });
       setSelectedComposers(
         data.obras_compositores
@@ -1612,6 +1617,30 @@ export default function WorkForm({
     if (formData.id) debouncedSave(field, val);
   };
 
+  const persistPartituraImslp = (valor) => {
+    setFormData((prev) => ({ ...prev, partitura_imslp: valor || null }));
+    if (formData.id) saveFieldToDb("partitura_imslp", valor || null);
+  };
+
+  const handleLinkImslpChange = (value) => {
+    const next = String(value ?? "");
+    const trimmed = next.trim();
+    const keep =
+      !!trimmed &&
+      !!formData.partitura_imslp &&
+      esFichaImslp(trimmed) &&
+      mismaFichaImslp(formData.partitura_imslp.ficha_url, trimmed);
+    setFormData((prev) => ({
+      ...prev,
+      link_imslp: next,
+      partitura_imslp: keep ? prev.partitura_imslp : null,
+    }));
+    if (formData.id) {
+      debouncedSave("link_imslp", next);
+      if (!keep && formData.partitura_imslp) saveFieldToDb("partitura_imslp", null);
+    }
+  };
+
   const persistAudios = (next) => {
     const normalized = normalizeObraAudios(next);
     setFormData((prev) => ({ ...prev, audios: normalized }));
@@ -1853,6 +1882,10 @@ export default function WorkForm({
         link_drive: formData.link_drive,
         link_youtube: formData.link_youtube,
         link_imslp: String(formData.link_imslp || "").trim() || null,
+        partitura_imslp:
+          esFichaImslp(formData.link_imslp) && formData.partitura_imslp
+            ? formData.partitura_imslp
+            : null,
         audios: normalizeObraAudios(formData.audios),
         id_usuario_carga: user.id,
       };
@@ -2014,6 +2047,7 @@ export default function WorkForm({
           String(source.link_imslp || "").trim() ||
           extractImslpUrlFromObservaciones(source.observaciones) ||
           "",
+        partitura_imslp: source.partitura_imslp || null,
         link_drive: "",
         audios: [],
         instrumentacion: source.instrumentacion || "",
@@ -3173,11 +3207,17 @@ export default function WorkForm({
                 );
               })()}
             </div>
-            <div className="mb-1 flex shrink-0 items-center gap-1">
+            <div className="mb-1 flex shrink-0 flex-col">
+              <div className="flex items-center gap-1">
               <input
                 type="url"
                 value={formData.link_imslp ?? ""}
-                onChange={(e) => updateField("link_imslp", e.target.value)}
+                onChange={(e) => handleLinkImslpChange(e.target.value)}
+                onBlur={() => {
+                  if (esFichaImslp(formData.link_imslp) && !formData.partitura_imslp?.completa) {
+                    imslpEdicionRef.current?.revisarYElegir();
+                  }
+                }}
                 placeholder="Link de IMSLP (opcional)"
                 className="min-w-0 flex-1 rounded border border-slate-200 bg-white/80 px-2 py-1 text-[11px] text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500"
                 title="Página IMSLP asociada a la obra. Al solicitar desde el catálogo se completa sola; Buscar sugerencias usa esta ficha"
@@ -3195,7 +3235,7 @@ export default function WorkForm({
                   </a>
                   <button
                     type="button"
-                    onClick={() => updateField("link_imslp", "")}
+                    onClick={() => handleLinkImslpChange("")}
                     className="shrink-0 rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
                     title="Quitar link y volver a la búsqueda automática"
                   >
@@ -3203,6 +3243,14 @@ export default function WorkForm({
                   </button>
                 </>
               ) : null}
+              </div>
+              <WorkFormImslpEdicion
+                ref={imslpEdicionRef}
+                supabase={supabase}
+                link={formData.link_imslp}
+                partitura={formData.partitura_imslp}
+                onChange={persistPartituraImslp}
+              />
             </div>
             <div className="min-h-0 flex-1 flex flex-col">
               <WysiwygEditor

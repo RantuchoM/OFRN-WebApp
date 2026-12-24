@@ -78,7 +78,7 @@ Permitir mover obras dentro del mismo bloque y entre bloques con feedback visual
 - **Chips de un clic:** Solo cuerdas, Quinteto de maderas, Quinteto de metales, Vientos (sin cuerdas), Solo percusión
 - **Percusión binaria (2026-12-09):** panel Indif. / Lleva / No lleva (`percussionFilter`); Timbal cuenta como percusión. **Sin** regla numérica Extra de Percusión/Timbal (ni en defaults de gira: sin Tim+Perc → No lleva; con → Indif.).
 - **Comportamiento:** al elegir un preset se aplican `stringsFilter`, `percussionFilter`, `strictMode` y reglas de instrumentos; el botón Orgánico muestra el nombre del preset activo
-- **Modal Agregar Obra:** un preset o filtro de orgánico activo dispara la carga de la biblioteca sin exigir texto en compositor/obra/arreglador. **(2026-12-05)** La biblioteca sale del IndexedDB (`repertoireDailyCache` / `ensureObrasCache`), el mismo que Archivo, IMSLP y CommandPalette: filtro cliente + paginación local; reentrada = solo delta `updated_at > last_sync` (sin full por día; invalidación logout / schema / TTL largo). **(2026-12-06)** Botón **Explorar IMSLP** abre el catálogo embebido; **Elegir** con la misma estética del picker; **Agregar** solicita y agrega el lote junto; ver `docs/specs/imslp-catalog-repertorio.md`.
+- **Modal Agregar Obra:** un preset o filtro de orgánico activo dispara la carga de la biblioteca sin exigir texto en compositor/obra/arreglador. **(2026-12-05)** La biblioteca sale del IndexedDB (`repertoireDailyCache` / `ensureObrasCache`), el mismo que Archivo, IMSLP y CommandPalette: filtro cliente + paginación local; reentrada = solo delta `updated_at > last_sync` (sin full por día; invalidación logout / schema / TTL largo). **(2026-12-24)** El delta también cubre cambios de repertorio de gira: triggers en `repertorio_obras`, `programas_repertorios`, `programas` y `obras_repertorios_legacy` tocan `obras.updated_at` (`20261224230852`). `CACHE_SCHEMA = 4` invalida caches que todavía mostraban una gira ya sacada (Brotons 3892 / FIMBA). **(2026-12-06)** Botón **Explorar IMSLP** abre el catálogo embebido; **Elegir** con la misma estética del picker; **Agregar** solicita y agrega el lote junto; ver `docs/specs/imslp-catalog-repertorio.md`.
 - **Búsqueda por compositor/arreglador (2026-11-02):** el picker resuelve IDs en `compositores` + `obras_compositores` en servidor (mismo criterio multi-token que el resto de la app). Antes filtraba en cliente sobre las primeras ~2000 obras ordenadas por título, así que por compositor faltaban obras que sí aparecían buscando por título (`ilike` en DB). Con persona, se trae el set completo de obras ligadas (tope 2000 links); el orgánico sigue filtrándose en cliente.
 - **Orden por columna (2026-11-02):** en la tabla desktop del picker, clic en el header (Compositor, Obra, Arreglador, Duración, Orgánico, Año, Drive, Audio, Notas) ordena asc/desc sobre el resultado filtrado en cliente (mismo patrón que `RepertoireView`). Default: obra asc.
 - **Columna Audio (2026-11-02):** el picker muestra enlace a `obras.link_youtube` (Audio / Video) junto a Drive, en tabla y tarjetas móviles; ordena por presencia del link.
@@ -476,6 +476,14 @@ Optimizar `src/views/Repertoire/RepertoireView.jsx` en pantallas móviles para m
 - `solicitarImslpCatalogRow` siempre escribe `link_imslp` junto con observaciones.
 - WorkForm: campo «Link de IMSLP» persistido (ya no es solo estado local para Buscar sugerencias); al acomodar los seeds deben setear/conservar `link_imslp`.
 
+### Edición IMSLP en WorkForm (`obras.partitura_imslp`, 2026-12-24)
+- [x] Al pegar una ficha `imslp.org/wiki/…` en WorkForm, se lee la ficha (misma edge `concerto-partitura` / `imslp_ficha` que la inscripción a Concerto) y se elige versión de score y de cada grupo de partes. Al salir del campo, si falta elegir, se abre el selector.
+- [x] Los scores salen de `===Full Scores===`, `===Scores===`, `===Scores and Parts===` y también de los Complete Score sueltos bajo FILES (p. ej. cuartetos sin encabezado Full Scores). No entran arreglos, MIDI ni partes.
+- [x] La selección se guarda en `obras.partitura_imslp` (jsonb, mismo formato que `concerto_participantes.partitura_imslp`). Migración `20261224104500`. Si hay una sola versión, queda marcada. Un PDF suelto o `Special:ImagefromIndex` pide la ficha de la obra.
+- [x] El resumen muestra editor, label y los PDF en un desplegable. «Cambiar edición» reabre el selector. Si el link deja de ser esa ficha (otra obra, PDF suelto o vacío), se limpia la edición.
+- [x] Cada versión muestra lo mismo que la ficha IMSLP: miniatura, descripción (Complete Score / Violin 1…), número IMSLP, tamaño, páginas, **cantidad de descargas**, escaneo/tipografía, escaneador, uploader y fecha, editor, arreglista, grabador, editorial (con plate), año, copyright, reprint y notas. `imslp_ficha` expande plantillas (`LinkEd`, `P`, `FE`, Henle) , resuelve el thumb (`Thumb Filename` o primera página del PDF) y lee del HTML de la ficha el `#`, las páginas y las descargas de cada archivo. En una edición de varios PDF, las descargas y las páginas se suman. Esos campos se guardan en `partitura_imslp`.
+- [x] Selector y resumen compartidos: `src/components/repertoire/ImslpEdicion.jsx` + `src/utils/imslpFicha.js`. WorkForm: `WorkFormImslpEdicion.jsx`.
+
 ### Backfill `url_archivo` alta masiva 2025-12-06 (fase 1, 2026-12-14)
 - Stubs de la importación del 2025-12-06: obras Oficiales con `link_drive` y particellas sin URL (~774 obras / ~9.2k partes).
 - Script: `scripts/backfill-bulk20251206-particella-urls.mjs` (`--dry-run` / `--apply` / `--ids=` / `--limit=`). Reusa `getMatchScore` de `drivePartMatcher` (mismo motor que «Vincular sugerencias»).
@@ -505,7 +513,7 @@ Optimizar `src/views/Repertoire/RepertoireView.jsx` en pantallas móviles para m
 - Muchas obras de la alta 2025-12-06 tenían PDF `SCORE*` en Drive pero **no** fila `obras_particellas` Director (`id_instrumento = 50`).
 - Script: `scripts/backfill-bulk20251206-score-rows.mjs` (`--dry-run` / genera SQL). Criterio: obra Oficial del bulk con `link_drive`, sin fila Score/Director, con al menos un PDF cuyo nombre empieza por SCORE / Director / Partitura.
 - Apply: **722** inserts idempotentes (`WHERE NOT EXISTS`) → `supabase/.temp/backfill_bulk20251206_score_rows.sql` + report. Bulk con score: **781** (59 previas + 722). Restan ~65 sin PDF SCORE en carpeta.
-- UI: tag ámbar **Sin score** cuando falta la fila (`SinScoreTag` + `obraScorePresence.js`) en Archivo (`RepertoireView`), programa (`RepertoireManager`) y picker (`RepertoireWorkPickerModal`). Filtro **Sin score** en `RepertoireView` (desktop + móvil + chip). Cache de obras: `CACHE_SCHEMA = 3` incluye `id_instrumento` en `obras_particellas`.
+- UI: tag ámbar **Sin score** cuando falta la fila (`SinScoreTag` + `obraScorePresence.js`) en Archivo (`RepertoireView`), programa (`RepertoireManager`) y picker (`RepertoireWorkPickerModal`). Filtro **Sin score** en `RepertoireView` (desktop + móvil + chip). Cache de obras: `CACHE_SCHEMA = 3` incluye `id_instrumento` en `obras_particellas`. **(2026-12-24)** `CACHE_SCHEMA = 4` para forzar full tras el arreglo del delta de repertorio de gira.
 - [x] Backfill SCORE aplicado en linked
 - [x] Tag + filtro Sin score
 
@@ -522,8 +530,38 @@ Optimizar `src/views/Repertoire/RepertoireView.jsx` en pantallas móviles para m
 ### Pipeline unificado de solicitudes IMSLP (2026-12-11)
 - Deuda saldada: el trío `fetch-*.py` / `process-*-local.mjs` / `generate-*-sync.mjs` por obra (casi idéntico en cada solicitud) se reemplazó por **un CLI**: `node scripts/imslp-work.mjs <list|fetch|process|generate|archive|run> <slug>` (`scripts/lib/imslpWorkRunner.mjs`). Cada obra es solo un catálogo declarativo en `scripts/lib/imslpWorks/<slug>.mjs` (`downloads`, `wholes`, `splits`, `instrumentacion`, `catalogMatch`, `extraSql`, `archiveFolder`, `driveFolderId`).
 - `fetch` en Node (sin Python): resuelve la ficha `ImagefromIndex`, prueba CDN `data-id`, luego `imslp.eu` → `imslp.org` → `s9.imslp.org` → disclaimer; valida `%PDF-`. `generate` imprime aviso si `calculateInstrumentation` difiere del orgánico del catálogo, y siempre vincula `obras_compositores` (idempotente). `archive` mueve la carpeta según `archiveFolder` una vez cargado el seed. `--dir` opera sobre una carpeta ya archivada.
-- Migradas: Farrenc Sym 2 (3940), Schoenberg (3941), Beethoven Sinfonía 1 (4033), Boccherini G.341 (4035), Reicha Op.88/2 (4036), Beethoven Op.71 Stark (4037), Beethoven/Gale Sym5 Mov1 (4038), Beethoven Egmont quinteto (4042), Liszt Orpheus S.98 (4043), Farrenc Obertura Op.24 (4044). Verificado: el seed regenerado es idéntico al anterior (salvo el insert idempotente del compositor). Pendiente: migrar las obras con `crops`/`merges` (Elgar, Dvořák Suite Checa, etc.) y los ~140 scripts legacy cuando se vuelvan a tocar.
+- Migradas: Farrenc Sym 2 (3940), Schoenberg (3941), Beethoven Sinfonía 1 (4033), Boccherini G.341 (4035), Reicha Op.88/2 (4036), Beethoven Op.71 Stark (4037), Beethoven/Gale Sym5 Mov1 (4038), Beethoven Egmont quinteto (4042), Liszt Orpheus S.98 (4043), Farrenc Obertura Op.24 (4044), Beethoven Cuarteto Op.74 (4060), Mozart Cuarteto K. 465 (4061), Beethoven Trío Op. 9 Nro. 1 (4063). Verificado: el seed regenerado es idéntico al anterior (salvo el insert idempotente del compositor). Pendiente: migrar las obras con `crops`/`merges` (Elgar, Dvořák Suite Checa, etc.) y los ~140 scripts legacy cuando se vuelvan a tocar.
 - Fix (2026-12-13): `unescapeHtml` en `imslpWorkRunner.mjs` ahora decodifica entidades numéricas (`&#58;` → `:`) en `data-id` del CDN; sin eso fallaba el fetch en hosts `ks15.imslp.org`.
+- Fix (2026-12-24): el `INSERT` de `obras_compositores` usa `ON CONFLICT (id_obra, id_compositor, rol)`, que es el unique real de la tabla.
+
+### Skalkottas — Cinco danzas griegas, AK 11b (2026-12-24)
+- Obra existente **4075** (Solicitud, P10 y P17) completada; no se creó otra fila. Compositor **Nikos Skalkottas** (2716); arreglador **Walter Goehr** (3639).
+- IMSLP solo publica el arreglo para cuerdas de Goehr. Se cargó la edición tipografiada Pablo Borzone 2022 (CC BY-NC 4.0): score **#786805** + partes **#786800–#786804** (incluye contrabajo). Los PDF están en Petrucci Music Library Canada (`petruccimusiclibrary.ca/files/imglnks/caimg/...`); el CDN `imslp.org` devolvió 404.
+- Carpeta [Drive](https://drive.google.com/open?id=14SBGRPbjKwicvpTkZIzURdX-BnodHutG) → `CUERDAS\Skalkottas, N. - Cinco danzas griegas, AK 11b`: **6 particellas** (SCORE + Violín 1/2, Viola, Violoncello, Contrabajo). Portada de cada PDF excluida.
+- Orgánico `Str`. Título con 5 danzas IMSLP; `duracion_segundos` 660 (Average Duration 10–12 min); YouTube Kypros Markou / Sinfonietta Cracovia (`21-6ZgK4XwQ`); `link_imslp` ficha wiki.
+- Catálogo: `scripts/lib/imslpWorks/skalkottas-greek-dances-ak11b.mjs` → `supabase/seed_skalkottas_greek_dances_ak11b_sync.sql`.
+- [x] PDFs canónicos, seed ejecutado (Oficial) y carpeta movida a `CUERDAS`
+
+### Beethoven — Trío de cuerdas en Sol mayor, Op. 9 Nro. 1 (2026-12-24)
+- Solicitud **obra 4063** completada con las ediciones guardadas en `obras.partitura_imslp`: score Breitkopf und Härtel 1862 **#51934** (D-Mbs) y **#974105** (M.kowalski49, 2025); partes Hofmeister ca.1808 (Sibley, extracto No. 1) **#475810–#475812**.
+- Carpeta [Drive](https://drive.google.com/open?id=1_sqvfuTm3g55_DwA-3SYW4KNgEUOuzYf) → `CUERDAS\Beethoven, L. - Trío de cuerdas en Sol mayor, Op. 9 Nro. 1`: **5 PDFs → 4 particellas** (SCORE con los dos scans B&H + Violín, Viola, Violoncello). Del Violín se sacaron portada Hofmeister y hoja en blanco (pp. 1–2). Viola y violoncello empiezan en música. Scores B&H empiezan en música.
+- Orgánico `Str`. `obras.titulo` con 4 movimientos IMSLP; `duracion_segundos` 1680 (28′ Average Duration); YouTube CMS Lincoln Center / Chen, Neubauer, Requiro 2022 (`i50HuiophPg`); `link_imslp` ficha wiki.
+- Catálogo: `scripts/lib/imslpWorks/beethoven-strio-op9n1.mjs` → `supabase/seed_beethoven_strio_op9n1_sync.sql`.
+- [x] PDFs canónicos, seed ejecutado (Oficial) y carpeta movida a `CUERDAS`
+
+### Mozart — Cuarteto de cuerdas Nro. 19 en Do mayor, K. 465 (2026-12-24)
+- Solicitud **obra 4061** completada con las ediciones guardadas en `obras.partitura_imslp`: score NMA scan (Finscher / Bärenreiter 1962) **#482556** y partes Bärenreiter 1962 **#251346–#251349**.
+- Carpeta [Drive](https://drive.google.com/open?id=1ud0bIn3cTNRZwh5m0j40tfv_uPnMRNXV) → `CUERDAS\Mozart, W.A. - Cuarteto de cuerdas Nro. 19, K. 465`: **5 particellas** (SCORE + Violín 1/2, Viola, Violoncello). Score y partes empiezan en música (sin portada).
+- Orgánico `Str`. `obras.titulo` con 4 movimientos IMSLP; `duracion_segundos` 1784 (Gewandhaus Quartet 29:44; IMSLP sin Average Duration); YouTube Gewandhaus Quartet / DW Classical Music (`f3oK4XVMARs`); `link_imslp` ficha wiki. Op. 10 Nro. 6 en observaciones.
+- Catálogo: `scripts/lib/imslpWorks/mozart-sq19-k465.mjs` → `supabase/seed_mozart_sq19_k465_sync.sql`.
+- [x] PDFs canónicos, seed ejecutado (Oficial) y carpeta movida a `CUERDAS`
+
+### Beethoven — Cuarteto de cuerdas Nro. 10 en Mib mayor, Op. 74 (2026-12-24)
+- Solicitud **obra 4060** completada con las ediciones guardadas en `obras.partitura_imslp`: score Henle 1968 (Paul Mies) **#886260** y partes Schott ca.1867 (Sibley) **#182354–#182357**.
+- Carpeta [Drive](https://drive.google.com/open?id=1oYr2RAq9HZQRraUM3ap98jj2KsmwL7aN) → `CUERDAS\Beethoven, L. - Cuarteto de cuerdas Nro. 10, Op. 74`: **5 particellas** (SCORE + Violín 1/2, Viola, Violoncello). Score Henle sin portada (empieza en música). De Violín 1 se sacó la portada Schott; de Violín 2 y Viola, la primera página en blanco.
+- Orgánico `Str`. `obras.titulo` con 4 movimientos IMSLP; `duracion_segundos` 1800 (30′ Average Duration); YouTube Danish String Quartet / Festival Wissembourg 2014 (`exMaWKVcCEs`); `link_imslp` ficha wiki.
+- Catálogo: `scripts/lib/imslpWorks/beethoven-sq10-op74.mjs` → `supabase/seed_beethoven_sq10_op74_sync.sql`.
+- [x] PDFs canónicos, seed ejecutado (Oficial) y carpeta movida a `CUERDAS`
 
 ### Farrenc — Obertura Nro. 2 en Mib mayor, Op. 24 (2026-12-14)
 - Solicitud **obra 4044** (catálogo IMSLP; edición preferida Robert Samuel Jones). Partes Jones (CC0) #979325–#979341 + timp/cuerdas; Score tipográfico Renioult #980816 (Versión A MS–8062 BnF; Jones no publicó score).
@@ -664,6 +702,7 @@ Optimizar `src/views/Repertoire/RepertoireView.jsx` en pantallas móviles para m
 - [x] El archivo no muestra «Tradicional, null»: `composerPersonLabel` omite el nombre cuando está vacío (`RepertoireView`, `WorkForm`).
 - [x] Abuelita Lorenza: compositor corregido a Edmundo Nicolás "Pimpe" González (2026-11-06). Pastorcita sigue como Tradicional.
 - [x] Gira **137** *Recorriendo Nuestras Raíces (sexta edición)*, bloque **Repertorio** (`programas_repertorios` **111**): 3880–3883 al final, después de Nostalgias (orden 10). Órdenes 11–14. Seed `supabase/seed_gira_137_cuerdas_folklore.sql`.
+- [x] (2026-12-24) Unificadas **Nostalgias**: se conservó **3705** (`Nostalgias [CPAT]`, Oficial, arr. Lema, Drive + 7 particellas + audio). La solicitud **3706** (sin materiales; compositor erróneo Hugo del Carril) se absorbió: `repertorio_obras` **713** de la gira 137 pasó a `id_obra` 3705 y se eliminó 3706. Distinta de **3751** (`Nostalgias, arr. San Carlos`).
 
 ### Silva — Marcha de San Lorenzo [cuerdas] (2026-06-22)
 - Carpeta [Para acomodar](https://drive.google.com/drive/folders/1jBCHMNcerv3K9aoq17q9V_ekoCxhFAry): 1 PDF combinado → **5 particellas** (SCORE + 4 cuerdas).
@@ -2036,9 +2075,40 @@ Fuente: planilla *Programas Sinfónicos y de Cámara 2027* (col. Contexto) y PDF
 | 211 | Beethoven, dos siglos después | Programa 13 · Beethoven, dos siglos después; Programa 14 · El otoño de los adioses |
 | 215 | La alegría de estar juntos | Programa 18 |
 | 216 | La fiesta de las voces | Programa 19 |
-| 312 | La tierra que suena | Programa 17 · La tierra que suena; Programa 17b · De boca en boca |
+| 312 | De boca en boca | Programa 17 |
 
 - [x] Nombres de gira y bloques aplicados en linked (`20261223193000`, `20261223194500`)
+
+### Completado (2026-12-24) — Schreker: material entregado por Jorge Lhez
+
+Mail de Martín Fraile Milstein (24/12/2026): el material del Scherzo para cuerdas de Franz Schreker (programas 10 y 17) lo entregará Jorge Lhez. En WorkForm eso va en **Comentarios (Internos)** = `obras.comentarios`.
+
+- [x] Obra de catálogo en `Solicitud` (compositor 2615) con esa nota interna (`20261224153000`)
+- [x] En el repertorio de P10 (orden 1) y de P17 (orden 1) (`20261224200000`)
+
+### Completado (2026-12-24) — Entregado → Oficial: Christmas Festival [bronces] y Río Negro [orgánico 4231]
+
+Dos obras en `Entregado` (arreglador Lema). PDFs ya separados, sin split/crop. `link_drive` = carpeta original (id estable). Distintas de las versiones ya Oficiales.
+
+| ID | Título | Partes | Orgánico | Destino | Drive |
+|----|--------|-------:|----------|---------|-------|
+| **3930** | A Christmas Festival [bronces] (Anderson / Lema) | 6 | `0.0.0.0 - 1.2.1.1` | `VIENTOS\BRONCES` | [1-W2a…](https://drive.google.com/open?id=1-W2aJ-UMlsERBBhlyqNec9PsxPbyLxb5) |
+| **4051** | Río Negro [orgánico 4231] (Lema) | 15 | `0.0.0.0 - 4.2.3.1 - Perc.x2 - Key + Saxofón` | `BIG BAND` | [1My8…](https://drive.google.com/open?id=1My8MCHG3lOkk-kSuu3Zc8MmcNwTVorqk) |
+
+- **3930**: SCORE + Tpt Bb 1/2, Corno F, Tbn, Tuba. Distinta de orquesta **1999** y sexteto **3929**. Duración **304 s** (MP3 de la carpeta). YouTube Fiedler / Boston Pops `kB9OTFqMCs4`. Tags Navidad + Académico. `link_imslp` ya cargado.
+- **4051**: SCORE + Saxo Alto, 2 Tpt Bb, 4 Cor F, Tbn 1/2/Bajo, Tuba, Órgano, Perc Batería, Perc Congas. Distinta de **3049** y **3050**. Duración **276 s** (demo MP3). Sin grabación identificable en YouTube (`link_youtube` NULL). Tags Popular + Jazz.
+- Audio con prefijo `AUDIO - …`. `.musx` se deja en la carpeta.
+- Fix `pdfPartsRenaming`: `\bcongas?\b` → `Perc Congas` (antes caía en `Percusión` genérico).
+
+| Script | Rol |
+|--------|-----|
+| `scripts/lib/entregado20261224Catalog.mjs` | Metadata + mapa de renombrado |
+| `scripts/process-entregado-20261224-local.mjs` | Rename local + `--archive` |
+| `scripts/generate-entregado-20261224-sync.mjs` | Seed `supabase/seed_entregado_20261224_sync.sql` |
+
+- [x] PDFs canónicos + audio `AUDIO -`
+- [x] Seed aplicado linked → Oficial con URLs
+- [x] Carpetas movidas (id Drive estable)
 
 ## 12. Ciclo de Cámara II — Nueva Música Argentina (2026-12-10)
 

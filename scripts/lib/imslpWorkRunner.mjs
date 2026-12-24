@@ -316,7 +316,7 @@ BEGIN
   SELECT ${id}, c.id, 'compositor'
   FROM compositores c
   WHERE c.apellido = '${sqlEscape(work.compositor.apellido)}' AND c.nombre = '${sqlEscape(work.compositor.nombre)}'
-  ON CONFLICT (id_obra, id_compositor) DO NOTHING;
+  ON CONFLICT (id_obra, id_compositor, rol) DO NOTHING;
 `;
   }
   if (work.extraSql) sql += `\n${work.extraSql(id)}\n`;

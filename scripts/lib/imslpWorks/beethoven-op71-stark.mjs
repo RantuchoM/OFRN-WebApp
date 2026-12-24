@@ -35,7 +35,7 @@ export default {
   SELECT ${id}, c.id, 'arreglador'
   FROM compositores c
   WHERE c.apellido = 'Stark' AND c.nombre = 'Robert'
-  ON CONFLICT (id_obra, id_compositor) DO NOTHING;`,
+  ON CONFLICT (id_obra, id_compositor, rol) DO NOTHING;`,
   downloads: [{ id: 487097, file: "IMSLP487097-Parts.pdf" }],
   /** OCR headers: Fl 1–4, Ob 5–8, Cl Bb 9–12, Fg 13–16, Cor Eb 17–20. */
   splits: [

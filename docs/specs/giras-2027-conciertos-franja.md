@@ -28,6 +28,16 @@ Tras `20261123192550_sync_giras_sinfonico_camara_2027_desde_sheets`, las franjas
 - [x] P18 ya no conserva el nombre viejo «Beethoven — Novena Sinfonía» como subtítulo
 - [x] P15 `nombre_gira` sin espacio final
 
+## Mails 24/12/2026 (Fraile) — revisión y nota de material
+Fuente: tres mails de Martín Fraile Milstein del 24/12/2026 y PDFs actualizados ese día (P10, FIMBA, P17, general).
+- [x] Alta de catálogo `Scherzo para cuerdas` (Schreker) en `Solicitud`, con comentario interno: el material lo entregará Jorge Lhez (`20261224153000`)
+- [x] P10: sale Holst; orden Schreker 4077 · Carreño 4078 · Loudet 4006 · Vasks 4074 · Skalkottas 4075 (`20261224200000`)
+- [x] P17: Schreker · Vasks · Nielsen 2175 · Warlock 2334 · Skalkottas, sin Carreño ni Loudet
+- [x] FIMBA P6: solista Guinga (guitarra, invitado) en lugar de Yamandú Costa; bloque 205 `en_definicion` y sin obras
+- [x] Gira 312: `nombre_gira` «De boca en boca», un solo bloque `Programa 17`; se elimina el bloque vacío 17b (240)
+- [x] Skalkottas **4075** *Cinco danzas griegas, AK 11b* (arr. Goehr) pasó a Oficial con 6 particellas IMSLP; sigue en P10 y P17
+- [x] Brotons **3892** sigue en catálogo (Solicitud) y ya no está en ningún programa; el cache de Archivo podía seguir mostrando FIMBA en «Próxima gira» hasta el arreglo del delta (`20261224230852`, `CACHE_SCHEMA = 4`)
+
 ## Verificación
 ```sql
 SELECT count(*) FROM programas p

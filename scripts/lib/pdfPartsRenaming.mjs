@@ -115,6 +115,7 @@ export function normalizeInstrumentLabel(rawName) {
   if (/\beufonio\s*1\b|\beuphonium\s*1\b/i.test(name)) return "Eufonio 1";
   if (/\beufonio\b|\beuphonium\b/i.test(name)) return "Eufonio";
   if (/\bbater[ií]a\b|\bdrum\s*set\b/i.test(name)) return "Perc Batería";
+  if (/\bcongas?\b/i.test(name)) return "Perc Congas";
   if (/\bkeyboard\b|\bcembalo\b|\bclave\b|\bharpsichord\b|\bklavier\b/i.test(name))
     return "Piano";
   if (/\bpiano\b/i.test(name)) return "Piano";
