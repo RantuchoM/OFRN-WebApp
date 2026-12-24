@@ -40,7 +40,9 @@ Refactorizar el selector de músicos en la vista de Seating para validar contra 
 - [x] **In-memory** (no localStorage): stack por sesión en `useUndoStack` + snapshots en `seatingCuerdasUndo.js` (`cloneCuerdasSnapshot` / `applyCuerdasSnapshot`). Se resetea al cambiar config o programa.
 - [x] **Atajos:** Ctrl+Z deshacer · Ctrl+Y / Ctrl+Shift+Z rehacer (ignorados en inputs/modales de edición).
 - [x] **UI:** botones Deshacer/Rehacer en toolbar de `GlobalStringsManager`; hint «Ctrl+Z deshacer».
-- [x] **Cubre:** drag-and-drop (mover/agregar desde pool), quitar músico, crear/editar/eliminar grupo, grupos base, aplicar sugerencias, reordenar modal, importar disposición.
+- [x] **Cubre:** drag-and-drop (mover/agregar desde pool, insertar encima o intercambiar según zona de drop), quitar músico, crear/editar/eliminar grupo, grupos base, aplicar sugerencias, reordenar modal, importar disposición.
+- [x] **Drop en atriles:** zona superior = insertar (línea visual); zona media = intercambiar (overlay). Detalle en `docs/strings-ordering-logic.md`.
+- [x] **Feedback de persistencia:** mientras se guardan y recargan atriles, el panel muestra «Actualizando…» y bloquea nuevos drops.
 - [x] **No cubre:** CRUD de configs (crear/duplicar/eliminar/renombrar config de cuerdas).
 - [x] **Persistencia al undo:** restaura contenedores + ítems en Supabase (preserva IDs cuando la DB lo permite) y refresca vía `onUpdate`.
 - **Por qué no localStorage:** evita desfase con la DB, otras pestañas o usuarios; el caso de uso es corregir el último movimiento en la misma sesión (igual que stage plot).

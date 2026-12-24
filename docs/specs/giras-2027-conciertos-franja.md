@@ -20,6 +20,14 @@ Tras `20261123192550_sync_giras_sinfonico_camara_2027_desde_sheets`, las franjas
 - [x] Conciertos 4–7 feb en Viedma / Las Grutas / Sierra Grande / Playas Doradas con locación «A definir»
 - [x] Locaciones placeholder «A definir» creadas/asignadas por localidad del PDF
 
+## Sync planilla/PDF 23/12/2026 (migraciones `20261223193000` y `20261223194500`)
+- [x] Repertorio, horarios, artistas, reactivación de P19 y minigira ECAS Falú (`20261223193000`)
+- [x] Nombres de gira alineados a la columna Contexto / PDF: P2 El viento tiene su propia voz, P10 La música por venir, P13 Beethoven dos siglos después, P17 La tierra que suena, P18 La alegría de estar juntos, P19 La fiesta de las voces
+- [x] Subtítulos: P1 Apertura de temporada; FIMBA 4/5/6; P13/P14 Bariloche Clásica; P17 provisional + 17b; Jazz dic Arbolito; ECAS La Música de Juan Falú
+- [x] Bloques de giras con más de un programa: `Programa n · título artístico` (204, 211, 312)
+- [x] P18 ya no conserva el nombre viejo «Beethoven — Novena Sinfonía» como subtítulo
+- [x] P15 `nombre_gira` sin espacio final
+
 ## Verificación
 ```sql
 SELECT count(*) FROM programas p

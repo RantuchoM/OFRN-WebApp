@@ -1,0 +1,4 @@
+R2: Director  || Orquesta  || Pais  || Mes solicitado || Orgánico solicitado  || Ciudad || Condiciones  || Contrato - pago al director en mano. ||  ||  ||  ||  ||  ||  || 
+R4: Felipe Cunha - Director titular. || Orquesta Filarmónica de Braga || Portugal  || Agosto || Orquesta reducida  ||  || 2000 euros bajo todo concepto, hotel y alimentación, no incluye vuelos. || 2000 euros.  ||  ||  ||  ||  ||  ||  || 
+R5: Alejandro Muñoz - Director titular || Orquesta de Cámara de Cuerdas Antonio Gala / Festival Antonio Gala || España || Mayo || Cuerdas  ||  || 1300 euros caché, 1300 euros para vuelos (tope) hotel comidas completas. || 2600 euros  ||  ||  ||  ||  ||  ||  || 
+R8: Linus lerner || Orquesta Sinfónica de Río Negro || Brasil  ||  || Cuerdas/Full || Viedma ||  ||  ||  ||  ||  ||  ||  ||  || 

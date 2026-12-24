@@ -1,0 +1,23 @@
+R1: Column 1 || Column 9 || Piltri || ES y VN || ECAS || CAV || CPAT || EEC || VS || Pdv || ABRON || BRAT || Trepun
+R2: 1 / Full orquesta || Bariloche  || x || x || x || x || x || x || x || x || x || x || x
+R3: 2 / Orquesta de Vientos || Viedma x 2. Sábado 12:00 ||  ||  ||  ||  ||  ||  || x || x ||  || X || x
+R4: 3 / Full orquesta || Villa Regina - General Roca 12:00 || x || x || x || x || X || X || x || x || x || X || x
+R5: 4 / Full orquesta || Bariloche. FIMBA || x || x || X || x || X || X || x || X || X || X || X
+R6: 5 / Orquesta de Cuerdas || Bariloche y El Bolsón || x || x ||  || X || X || X ||  ||  ||  ||  || 
+R7: 6 / Full orquesta || Viedma x 2. Sábado 12:00 || X || X || X || X || X || X || x || X || X || X || X
+R8: 7 / Full orquesta || Cipolletti, Villa Regina || X || X || x || x || X || X || x || x || x || X || x
+R9: 8 / Orquesta reducida || Choele Choel y SAO ||  ||  || x ||  || x ||  || x ||  ||  ||  || x
+R10: 9 / Orquesta reducida || Viedma x 2. Sábado 12:00 ||  ||  || x || x || X || X || X || X || X || X || x
+R11: 10 / Full orquesta || Cipolletti x 2 sábado 11:00 ||  ||  || x || x || x || x || x || x || x || x || x
+R12: 11 / Full orquesta || Festival Internacional de Música Bariloche  || x || x ||  || x || X || X || x || x || x || X || x
+R13: 12 / Orquesta reducida || G, Roca, Cipolletti || x || x ||  || x || x || x ||  || x || x ||  || x
+R14: 13 / Full orquesta || Viedma x 2. Sábado 12:00 ||  ||  || x || x || x || x || x || x || x || x || x
+R15: 14 / Orquesta de cuerdas || Bariloche x 2 || x || x ||  ||  ||  ||  ||  ||  ||  ||  || 
+R16: 14b / Orquesta de cuerdas || El Bolsón y Ñorquinco || x || x ||  ||  ||  ||  ||  ||  ||  ||  || 
+R17: 15 / Full Orquesta || Bariloche || x || x || x || x || x || x || x || x || x || x || x
+R18: 16 / Filarmonica Jazz Band || Bariloche (Centro Cívico) ||  ||  ||  ||  ||  ||  ||  ||  || x || x || x
+R19: 17 /Orquesta reducida || Viedma x 2. Sábado 12:00 ||  ||  || x ||  ||  || x || x || x ||  || x || x
+R20: 18 / Orquesta reducida || Cipolletti ||  || x ||  || x ||  ||  ||  ||  ||  ||  || 
+R21: TOTAL ||  || 11 || 12 || 11 || 13 || 13 || 13 || 13 || 13 || 12 || 13 || 15
+R22: Afuera de casa ||  || 9.0 || 5.0 || 6.0 || 9.0 || 9.0 || 9.0 || 8.0 || 9.0 || 9.0 || 6.0 || 13.0
+R61:  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || Primera parte (40 min): Haydn, Concierto para trompeta (15 min) y Beethoven, Sinfonía n.º 1 (25 min). Segunda parte: bloque coral (32 min). Sin intervalo. Total estimado: 72 min. Catedral muy reverberante: controlar balance y articulaciones. Para Haydn, confirmar la disponibilidad de dos trompetas orquestales, además del solista. Ver PDF para el programa completo.

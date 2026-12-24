@@ -103,6 +103,18 @@ export function editorMoveWouldChangeJefe(
   return String(before ?? "") !== String(after ?? "");
 }
 
+function normalizeContainerItems(items = []) {
+  return (items || []).map((it, idx) => {
+    const pos = seatingItemMatrixPosition(it, idx);
+    return {
+      ...it,
+      atril_num: pos.atril_num,
+      lado: pos.lado,
+      orden: seatingMatrixToOrder(pos.atril_num, pos.lado),
+    };
+  });
+}
+
 /**
  * Simula un move dentro del mismo contenedor (swap si destino ocupado,
  * o reubicación si vacío) para predecir cambio de jefe.
@@ -113,15 +125,7 @@ export function simulateIntraContainerMove(
   targetAtril,
   targetLado,
 ) {
-  const list = (items || []).map((it, idx) => {
-    const pos = seatingItemMatrixPosition(it, idx);
-    return {
-      ...it,
-      atril_num: pos.atril_num,
-      lado: pos.lado,
-      orden: seatingMatrixToOrder(pos.atril_num, pos.lado),
-    };
-  });
+  const list = normalizeContainerItems(items);
   const moving = list.find((it) => String(it.id) === String(itemId));
   if (!moving) return list;
 
@@ -147,6 +151,59 @@ export function simulateIntraContainerMove(
     moving.orden = seatingMatrixToOrder(moving.atril_num, moving.lado);
   }
   return list;
+}
+
+/**
+ * Simula insertar encima de un asiento ocupado: corre esa línea un atril
+ * hacia abajo (igual que `shift_seating_line`) y coloca al músico ahí.
+ */
+export function simulateIntraContainerInsert(
+  items = [],
+  itemId,
+  targetAtril,
+  targetLado,
+) {
+  const list = normalizeContainerItems(items);
+  const moving = list.find((it) => String(it.id) === String(itemId));
+  if (!moving) return list;
+
+  const occupied = list.some(
+    (it) =>
+      String(it.id) !== String(itemId) &&
+      Number(it.atril_num) === Number(targetAtril) &&
+      Number(it.lado) === Number(targetLado),
+  );
+
+  if (occupied) {
+    list.forEach((it) => {
+      if (
+        Number(it.lado) === Number(targetLado) &&
+        Number(it.atril_num) >= Number(targetAtril)
+      ) {
+        it.atril_num = Number(it.atril_num) + 1;
+        it.orden = seatingMatrixToOrder(it.atril_num, it.lado);
+      }
+    });
+  }
+
+  moving.atril_num = Number(targetAtril);
+  moving.lado = Number(targetLado);
+  moving.orden = seatingMatrixToOrder(moving.atril_num, moving.lado);
+  return list;
+}
+
+/**
+ * Tras un intercambio, el 1a pasa a quien ocupe ese asiento.
+ */
+export function predictJefeMusicianIdAfterEditorSwap(
+  items = [],
+  itemId,
+  targetAtril,
+  targetLado,
+) {
+  return getJefeMusicianId(
+    simulateIntraContainerMove(items, itemId, targetAtril, targetLado),
+  );
 }
 
 export function formatJefeDisplayName(item, rosterById = null) {

@@ -1,0 +1,105 @@
+R1: Fecha || Ciclo || Ensamble || Localidad / Escuela || Venue / Sala || Programa  || Artistas || Observaciones || Estado
+R2: 2027-04-29 || I – Vientos || Alto Bronce || Cipolletti || CCC ||  ||  || Fecha CCC prevista || Propuesto
+R3: 2027-04-29 || I – Vientos || Viento Sur || Viedma ||  ||  ||  ||  || Propuesto
+R4: 2027-04-29 || I – Vientos || Perla del Valle || Villa Regina ||  ||  ||  ||  || Propuesto
+R5: 2027-04-30 || I – Vientos || Bronces del Atlántico || Viedma ||  ||  ||  ||  || Propuesto
+R6: 2027-04-30 || I – Vientos || Alto Bronce || Cinco Saltos ||  ||  ||  ||  || Propuesto
+R7: 2027-04-30 || I – Vientos || Perla del Valle || Ingeniero Huergo ||  ||  ||  ||  || Propuesto
+R8: 2027-05-01 || I – Vientos || Viento Sur || General Conesa ||  ||  ||  ||  || Propuesto
+R9: 2027-05-01 || I – Vientos || Bronces del Atlántico || Sierra Grande ||  ||  ||  ||  || Propuesto
+R10: 2027-05-01 || I – Vientos || Trepún Percusión || General Roca ||  ||  ||  ||  || Propuesto
+R11: 2027-05-02 || I – Vientos || Trepún Percusión || Cipolletti || CCC ||  ||  || Fecha CCC prevista || Propuesto
+R12: 2027-05-06 || I – Cuerdas || ECAS || Viedma ||  || La Música de Juan Falú || Juan Falú (solista) | Martin Fraile Milstein, director || Minigira Juan Falú || Propuesto
+R13: 2027-05-06 || I – Cuerdas || CPAT || General Roca ||  ||  ||  ||  || Propuesto
+R14: 2027-05-06 || I – Cuerdas || CEB || Villa Regina ||  ||  ||  ||  || Propuesto
+R15: 2027-05-06 || I – Cuerdas || CAV || Cipolletti ||  ||  ||  ||  || Propuesto
+R16: 2027-05-06 || I – Cuerdas || Ventisquero Negro || Bariloche ||  ||  ||  ||  || Propuesto
+R17: 2027-05-06 || I – Cuerdas || Piltri Quinteto || El Bolsón ||  ||  ||  ||  || Propuesto
+R18: 2027-05-07 || I – Cuerdas || ECAS || San Antonio Oeste ||  || La Música de Juan Falú || Juan Falú (solista) | Martin Fraile Milstein, director || Minigira Juan Falú || Propuesto
+R19: 2027-05-07 || I – Cuerdas || Ensamble Sur || Bariloche ||  ||  ||  ||  || Propuesto
+R20: 2027-05-07 || I – Cuerdas || CEB || Mainqué ||  ||  ||  ||  || Propuesto
+R21: 2027-05-07 || I – Cuerdas || CAV || Fernández Oro ||  ||  ||  ||  || Propuesto
+R22: 2027-05-07 || I – Cuerdas || CPAT || Allen ||  ||  ||  ||  || Propuesto
+R23: 2027-05-08 || I – Cuerdas || ECAS || Sierra Grande ||  || La Música de Juan Falú || Juan Falú (solista) | Martin Fraile Milstein, director || Minigira Juan Falú || Propuesto
+R24: 2027-05-08 || I – Cuerdas || Ventisquero Negro || Dina Huapi ||  ||  ||  ||  || Propuesto
+R25: 2027-05-08 || I – Cuerdas || Piltri Quinteto || El Manso ||  ||  ||  ||  || Propuesto
+R26: 2027-05-08 || I – Cuerdas || Trepún Percusión || General Roca ||  ||  ||  ||  || Propuesto
+R27: 2027-05-09 || I – Cuerdas || ECAS || Viedma ||  || La Música de Juan Falú || Juan Falú (solista) | Martin Fraile Milstein, director || Minigira Juan Falú || Propuesto
+R28: 2027-05-09 || I – Cuerdas || Ensamble Sur || Comallo ||  ||  ||  ||  || Propuesto
+R29: 2027-05-09 || I – Cuerdas || Trepún Percusión || Cipolletti ||  ||  ||  ||  || Propuesto
+R30: 2027-08-26 || II – Vientos || Viento Sur || Viedma ||  ||  ||  ||  || Propuesto
+R31: 2027-08-26 || II – Vientos || Perla del Valle || Villa Regina ||  ||  ||  ||  || Propuesto
+R32: 2027-08-26 || II – Vientos || Alto Bronce || Cipolletti ||  ||  ||  ||  || Propuesto
+R33: 2027-08-27 || II – Vientos || Bronces del Atlántico || Viedma ||  ||  ||  ||  || Propuesto
+R34: 2027-08-27 || II – Vientos || Perla del Valle || Chichinales ||  ||  ||  ||  || Propuesto
+R35: 2027-08-27 || II – Vientos || Alto Bronce || Catriel ||  ||  ||  ||  || Propuesto
+R36: 2027-08-28 || II – Vientos || Viento Sur || San Antonio Oeste ||  ||  ||  ||  || Propuesto
+R37: 2027-08-28 || II – Vientos || Bronces del Atlántico || Las Grutas ||  ||  ||  ||  || Propuesto
+R38: 2027-08-28 || II – Vientos || Trepún Percusión || General Roca ||  ||  ||  ||  || Propuesto
+R39: 2027-08-29 || II – Vientos || Trepún Percusión || Allen ||  ||  ||  ||  || Propuesto
+R40: 2027-09-02 || II – Cuerdas || CAV || Cipolletti || CCC ||  ||  || Fecha CCC prevista || Propuesto
+R41: 2027-09-02 || II – Cuerdas || ECAS || Viedma ||  ||  ||  ||  || Propuesto
+R42: 2027-09-02 || II – Cuerdas || CPAT || General Roca ||  ||  ||  ||  || Propuesto
+R43: 2027-09-02 || II – Cuerdas || CEB || Villa Regina ||  ||  ||  ||  || Propuesto
+R44: 2027-09-02 || II – Cuerdas || Ventisquero Negro || Bariloche ||  ||  ||  ||  || Propuesto
+R45: 2027-09-02 || II – Cuerdas || Piltri Quinteto || El Bolsón ||  ||  ||  ||  || Propuesto
+R46: 2027-09-03 || II – Cuerdas || Ensamble Sur || Bariloche ||  ||  ||  ||  || Propuesto
+R47: 2027-09-03 || II – Cuerdas || CAV || Cinco Saltos ||  ||  ||  ||  || Propuesto
+R48: 2027-09-03 || II – Cuerdas || CEB || Ingeniero Huergo ||  ||  ||  ||  || Propuesto
+R49: 2027-09-03 || II – Cuerdas || CPAT || Choele Choel ||  ||  ||  ||  || Propuesto
+R50: 2027-09-04 || II – Cuerdas || ECAS || San Antonio Oeste ||  ||  ||  ||  || Propuesto
+R51: 2027-09-04 || II – Cuerdas || Ventisquero Negro || Pilcaniyeu ||  ||  ||  ||  || Propuesto
+R52: 2027-09-04 || II – Cuerdas || Piltri Quinteto || Ñorquincó ||  ||  ||  ||  || Propuesto
+R53: 2027-09-04 || II – Cuerdas || Trepún Percusión || Allen ||  ||  ||  ||  || Propuesto
+R54: 2027-09-05 || II – Cuerdas || Ensamble Sur || Dina Huapi ||  ||  ||  ||  || Propuesto
+R55: 2027-09-05 || II – Cuerdas || Trepún Percusión || Cipolletti || CCC ||  ||  || Fecha CCC prevista || Propuesto
+R56: 20–24/10/2027 || III – Música para crecer || Viento Sur || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 1/4 || Por asignar
+R57: 20–24/10/2027 || III – Música para crecer || Viento Sur || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 2/4 || Por asignar
+R58: 20–24/10/2027 || III – Música para crecer || Viento Sur || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 3/4 || Por asignar
+R59: 20–24/10/2027 || III – Música para crecer || Viento Sur || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 4/4 || Por asignar
+R60: 20–24/10/2027 || III – Música para crecer || Perla del Valle || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 1/4 || Por asignar
+R61: 20–24/10/2027 || III – Música para crecer || Perla del Valle || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 2/4 || Por asignar
+R62: 20–24/10/2027 || III – Música para crecer || Perla del Valle || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 3/4 || Por asignar
+R63: 20–24/10/2027 || III – Música para crecer || Perla del Valle || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 4/4 || Por asignar
+R64: 20–24/10/2027 || III – Música para crecer || Alto Bronce || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 1/4 || Por asignar
+R65: 20–24/10/2027 || III – Música para crecer || Alto Bronce || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 2/4 || Por asignar
+R66: 20–24/10/2027 || III – Música para crecer || Alto Bronce || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 3/4 || Por asignar
+R67: 20–24/10/2027 || III – Música para crecer || Alto Bronce || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 4/4 || Por asignar
+R68: 20–24/10/2027 || III – Música para crecer || Bronces del Atlántico || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 1/4 || Por asignar
+R69: 20–24/10/2027 || III – Música para crecer || Bronces del Atlántico || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 2/4 || Por asignar
+R70: 20–24/10/2027 || III – Música para crecer || Bronces del Atlántico || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 3/4 || Por asignar
+R71: 20–24/10/2027 || III – Música para crecer || Bronces del Atlántico || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 4/4 || Por asignar
+R72: 20–24/10/2027 || III – Música para crecer || Trepún Percusión || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 1/4 || Por asignar
+R73: 20–24/10/2027 || III – Música para crecer || Trepún Percusión || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 2/4 || Por asignar
+R74: 20–24/10/2027 || III – Música para crecer || Trepún Percusión || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 3/4 || Por asignar
+R75: 20–24/10/2027 || III – Música para crecer || Trepún Percusión || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 4/4 || Por asignar
+R76: 20–24/10/2027 || III – Música para crecer || ECAS || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 1/4 || Por asignar
+R77: 20–24/10/2027 || III – Música para crecer || ECAS || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 2/4 || Por asignar
+R78: 20–24/10/2027 || III – Música para crecer || ECAS || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 3/4 || Por asignar
+R79: 20–24/10/2027 || III – Música para crecer || ECAS || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 4/4 || Por asignar
+R80: 20–24/10/2027 || III – Música para crecer || CPAT || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 1/4 || Por asignar
+R81: 20–24/10/2027 || III – Música para crecer || CPAT || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 2/4 || Por asignar
+R82: 20–24/10/2027 || III – Música para crecer || CPAT || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 3/4 || Por asignar
+R83: 20–24/10/2027 || III – Música para crecer || CPAT || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 4/4 || Por asignar
+R84: 20–24/10/2027 || III – Música para crecer || CEB || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 1/4 || Por asignar
+R85: 20–24/10/2027 || III – Música para crecer || CEB || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 2/4 || Por asignar
+R86: 20–24/10/2027 || III – Música para crecer || CEB || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 3/4 || Por asignar
+R87: 20–24/10/2027 || III – Música para crecer || CEB || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 4/4 || Por asignar
+R88: 20–24/10/2027 || III – Música para crecer || CAV || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 1/4 || Por asignar
+R89: 20–24/10/2027 || III – Música para crecer || CAV || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 2/4 || Por asignar
+R90: 20–24/10/2027 || III – Música para crecer || CAV || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 3/4 || Por asignar
+R91: 20–24/10/2027 || III – Música para crecer || CAV || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 4/4 || Por asignar
+R92: 20–24/10/2027 || III – Música para crecer || Ventisquero Negro || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 1/4 || Por asignar
+R93: 20–24/10/2027 || III – Música para crecer || Ventisquero Negro || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 2/4 || Por asignar
+R94: 20–24/10/2027 || III – Música para crecer || Ventisquero Negro || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 3/4 || Por asignar
+R95: 20–24/10/2027 || III – Música para crecer || Ventisquero Negro || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 4/4 || Por asignar
+R96: 20–24/10/2027 || III – Música para crecer || Piltri Quinteto || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 1/4 || Por asignar
+R97: 20–24/10/2027 || III – Música para crecer || Piltri Quinteto || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 2/4 || Por asignar
+R98: 20–24/10/2027 || III – Música para crecer || Piltri Quinteto || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 3/4 || Por asignar
+R99: 20–24/10/2027 || III – Música para crecer || Piltri Quinteto || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 4/4 || Por asignar
+R100: 20–24/10/2027 || III – Música para crecer || Ensamble Sur || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 1/4 || Por asignar
+R101: 20–24/10/2027 || III – Música para crecer || Ensamble Sur || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 2/4 || Por asignar
+R102: 20–24/10/2027 || III – Música para crecer || Ensamble Sur || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 3/4 || Por asignar
+R103: 20–24/10/2027 || III – Música para crecer || Ensamble Sur || Escuela por definir ||  || Concierto educativo ||  || Escuela distinta 4/4 || Por asignar
+R104: 2027-12-11 || IV – Especial || Por definir || Cipolletti ||  || Día del Tango – CCC ||  || Ensamble y programa pendientes || Reserva CCC
+R105: 2027-12-18 || IV – Especial || Filarmónica Jazz Band || Cipolletti ||  || Jazz – CCC ||  || Formación de jazz excluida del Ciclo III || Reserva CCC

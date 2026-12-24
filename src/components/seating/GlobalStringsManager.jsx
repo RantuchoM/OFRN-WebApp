@@ -25,6 +25,7 @@ import {
   IconCopy,
   IconUndo,
   IconUserCheck,
+  IconExchange,
 } from "../ui/Icons";
 import DateInput from "../ui/DateInput";
 import {
@@ -48,8 +49,11 @@ import {
   getJefeMusicianId,
   isJefeSeat,
   predictJefeMusicianIdAfterEditorMove,
+  predictJefeMusicianIdAfterEditorSwap,
+  simulateIntraContainerInsert,
   simulateIntraContainerMove,
 } from "../../utils/seatingJefeDeFila";
+import { resolveCuerdasDropIntent } from "../../utils/seatingCuerdasDropIntent";
 import { useConfirmDialog } from "../../hooks/useConfirmDialog";
 import { useUndoStack } from "../../hooks/useUndoStack";
 import {
@@ -696,6 +700,12 @@ export default function GlobalStringsManager({
 
   const [dragOverContainerId, setDragOverContainerId] = useState(null);
   const [dragOverItemId, setDragOverItemId] = useState(null);
+  const [dragOverIntent, setDragOverIntent] = useState(null);
+  const [dragSession, setDragSession] = useState(null);
+  const dragSessionRef = useRef(null);
+  const [isUpdatingDisposition, setIsUpdatingDisposition] = useState(false);
+  const isUpdatingDispositionRef = useRef(false);
+  const dispositionUpdateCountRef = useRef(0);
   const [showImportModal, setShowImportModal] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [isCreatingBase, setIsCreatingBase] = useState(false);
@@ -743,6 +753,32 @@ export default function GlobalStringsManager({
     if (deleteError) throw deleteError;
   };
 
+  const beginDispositionUpdate = () => {
+    dispositionUpdateCountRef.current += 1;
+    isUpdatingDispositionRef.current = true;
+    setIsUpdatingDisposition(true);
+  };
+
+  const endDispositionUpdate = () => {
+    dispositionUpdateCountRef.current = Math.max(
+      0,
+      dispositionUpdateCountRef.current - 1,
+    );
+    if (dispositionUpdateCountRef.current === 0) {
+      isUpdatingDispositionRef.current = false;
+      setIsUpdatingDisposition(false);
+    }
+  };
+
+  const withDispositionUpdate = async (fn) => {
+    beginDispositionUpdate();
+    try {
+      return await fn();
+    } finally {
+      endDispositionUpdate();
+    }
+  };
+
   const refreshAfterContainerChange = async () => {
     try {
       await cleanupDuplicateMusiciansOnServer();
@@ -750,7 +786,7 @@ export default function GlobalStringsManager({
       console.error("Error limpiando duplicados de cuerdas:", err);
       alert("No se pudieron limpiar los duplicados de cuerdas.");
     } finally {
-      onUpdate();
+      await onUpdate?.();
     }
   };
 
@@ -772,19 +808,25 @@ export default function GlobalStringsManager({
   );
 
   const handleUndoCuerdas = useCallback(async () => {
-    const ok = await undoCuerdas(
-      () => containersRef.current,
-      restoreCuerdasSnapshot,
-    );
-    if (ok) toast.message("Deshacer", { duration: 1200 });
+    if (isUpdatingDispositionRef.current) return;
+    await withDispositionUpdate(async () => {
+      const ok = await undoCuerdas(
+        () => containersRef.current,
+        restoreCuerdasSnapshot,
+      );
+      if (ok) toast.message("Deshacer", { duration: 1200 });
+    });
   }, [undoCuerdas, restoreCuerdasSnapshot]);
 
   const handleRedoCuerdas = useCallback(async () => {
-    const ok = await redoCuerdas(
-      () => containersRef.current,
-      restoreCuerdasSnapshot,
-    );
-    if (ok) toast.message("Rehacer", { duration: 1200 });
+    if (isUpdatingDispositionRef.current) return;
+    await withDispositionUpdate(async () => {
+      const ok = await redoCuerdas(
+        () => containersRef.current,
+        restoreCuerdasSnapshot,
+      );
+      if (ok) toast.message("Rehacer", { duration: 1200 });
+    });
   }, [redoCuerdas, restoreCuerdasSnapshot]);
 
   useEffect(() => {
@@ -1357,6 +1399,7 @@ export default function GlobalStringsManager({
     targetContainerId,
     targetIndex,
     explicitPos = null,
+    dropMode = "insert",
   ) => {
     const sourceContainer = displayContainers.find((c) => String(c.id) === String(sourceContainerId));
     const sourceItem = sourceContainer?.validItems.find((i) => String(i.id) === String(itemId));
@@ -1409,7 +1452,11 @@ export default function GlobalStringsManager({
         toast.error("El asiento 1a está reservado al jefe de fila.");
         return;
       }
-      const afterItems = simulateIntraContainerMove(
+      const simulateMove =
+        dropMode === "swap"
+          ? simulateIntraContainerMove
+          : simulateIntraContainerInsert;
+      const afterItems = simulateMove(
         targetContainer?.validItems || [],
         itemId,
         atril_num,
@@ -1504,9 +1551,162 @@ export default function GlobalStringsManager({
     // Refrescamos datos; el corrimiento ya lo hizo shift_seating_line
     await refreshAfterContainerChange();
   };
-  const removeMusician = async (itemId) => {
-    if (readOnly) return;
 
+  const handleSwapItems = async (
+    itemId,
+    sourceContainerId,
+    targetContainerId,
+    destItem,
+  ) => {
+    const sourceContainer = displayContainers.find(
+      (c) => String(c.id) === String(sourceContainerId),
+    );
+    const sourceItem = sourceContainer?.validItems.find(
+      (i) => String(i.id) === String(itemId),
+    );
+    const sourceIdx = sourceContainer?.validItems.findIndex(
+      (i) => String(i.id) === String(itemId),
+    );
+    const sourcePos =
+      sourceItem && sourceIdx != null && sourceIdx >= 0
+        ? getItemMatrixPosition(sourceItem, sourceIdx)
+        : null;
+    const targetContainer = displayContainers.find(
+      (c) => String(c.id) === String(targetContainerId),
+    );
+    if (!sourceItem || !sourcePos || !destItem || !targetContainer) return;
+    if (!canEditContainer(targetContainerId)) return;
+    if (
+      jefeMode &&
+      String(sourceContainerId) !== String(targetContainerId)
+    ) {
+      toast.error("Como jefe de fila solo podés reordenar dentro de tu contenedor.");
+      return;
+    }
+
+    const destIdx = (targetContainer.validItems || []).findIndex(
+      (i) => String(i.id) === String(destItem.id),
+    );
+    const destPos = getItemMatrixPosition(
+      destItem,
+      destIdx >= 0 ? destIdx : 0,
+    );
+
+    if (
+      String(sourceContainerId) === String(targetContainerId) &&
+      Number(sourcePos.atril_num) === Number(destPos.atril_num) &&
+      Number(sourcePos.lado) === Number(destPos.lado)
+    ) {
+      return;
+    }
+
+    if (jefeMode) {
+      if (
+        String(sourceItem.id_musico) === String(jefeActorId) &&
+        isJefeSeat(sourcePos.atril_num, sourcePos.lado)
+      ) {
+        toast.error("No podés cambiarte a vos mismo de ubicación (atril 1a).");
+        return;
+      }
+      if (
+        isJefeSeat(destPos.atril_num, destPos.lado) ||
+        isJefeSeat(sourcePos.atril_num, sourcePos.lado)
+      ) {
+        toast.error("El asiento 1a está reservado al jefe de fila.");
+        return;
+      }
+      const afterItems = simulateIntraContainerMove(
+        targetContainer?.validItems || [],
+        itemId,
+        destPos.atril_num,
+        destPos.lado,
+      );
+      const placements = afterItems.map((it) => ({
+        id: Number(it.id),
+        atril_num: Number(it.atril_num),
+        lado: Number(it.lado),
+      }));
+      const { error } = await reorderContenedorItemsJefe(supabase, {
+        actorId: jefeActorId,
+        containerId: targetContainerId,
+        placements,
+      });
+      if (error) {
+        toast.error(error.message || "No se pudo reordenar el contenedor.");
+        return;
+      }
+      await refreshAfterContainerChange();
+      return;
+    }
+
+    if (String(sourceContainerId) === String(targetContainerId)) {
+      const predicted = predictJefeMusicianIdAfterEditorSwap(
+        targetContainer?.validItems || [],
+        itemId,
+        destPos.atril_num,
+        destPos.lado,
+      );
+      const ok = await confirmJefeChangeIfNeeded(
+        targetContainer?.validItems || [],
+        predicted,
+        roster,
+      );
+      if (!ok) return;
+    } else {
+      if (isJefeSeat(sourcePos.atril_num, sourcePos.lado)) {
+        const okLeave = await confirmJefeChangeIfNeeded(
+          sourceContainer?.validItems || [],
+          destItem.id_musico != null ? Number(destItem.id_musico) : null,
+          roster,
+        );
+        if (!okLeave) return;
+      }
+      if (isJefeSeat(destPos.atril_num, destPos.lado)) {
+        const okEnter = await confirmJefeChangeIfNeeded(
+          targetContainer?.validItems || [],
+          sourceItem.id_musico != null ? Number(sourceItem.id_musico) : null,
+          roster,
+        );
+        if (!okEnter) return;
+      }
+    }
+
+    pushHistoryBeforeEdit();
+
+    const sourceOrden = seatingMatrixToOrder(
+      sourcePos.atril_num,
+      sourcePos.lado,
+    );
+    const destOrden = seatingMatrixToOrder(destPos.atril_num, destPos.lado);
+
+    await Promise.all([
+      supabase
+        .from("seating_contenedores_items")
+        .update({
+          id_contenedor: targetContainerId,
+          atril_num: destPos.atril_num,
+          lado: destPos.lado,
+          orden: destOrden,
+        })
+        .eq("id", sourceItem.id),
+      supabase
+        .from("seating_contenedores_items")
+        .update({
+          id_contenedor: sourceContainerId,
+          atril_num: sourcePos.atril_num,
+          lado: sourcePos.lado,
+          orden: sourceOrden,
+        })
+        .eq("id", destItem.id),
+    ]);
+
+    await refreshAfterContainerChange();
+  };
+
+  const removeMusician = async (itemId) => {
+    if (readOnly || isUpdatingDispositionRef.current) return;
+
+    await withDispositionUpdate(async () => {
     pushHistoryBeforeEdit();
 
     // Localizamos el contenedor y el item para conocer su posición matricial
@@ -1540,6 +1740,7 @@ export default function GlobalStringsManager({
     }
 
     await refreshAfterContainerChange();
+    });
   };
 
   const applySeatingSuggestions = async (containerIds = null) => {
@@ -1564,9 +1765,11 @@ export default function GlobalStringsManager({
       });
     });
     if (updates.length) {
-      pushHistoryBeforeEdit();
-      await Promise.all(updates);
-      await refreshAfterContainerChange();
+      await withDispositionUpdate(async () => {
+        pushHistoryBeforeEdit();
+        await Promise.all(updates);
+        await refreshAfterContainerChange();
+      });
     }
   };
   const handleImportSeating = async ({
@@ -1767,11 +1970,62 @@ export default function GlobalStringsManager({
       setIsImporting(false);
     }
   };
+  const clearDragUi = () => {
+    setDragOverContainerId(null);
+    setDragOverItemId(null);
+    setDragOverIntent(null);
+    setDragSession(null);
+    dragSessionRef.current = null;
+  };
+
   const handleDragStart = (e, type, id, containerId) => {
-    if (readOnly) return;
+    if (readOnly || isUpdatingDispositionRef.current) {
+      e.preventDefault();
+      return;
+    }
     e.dataTransfer.setData("type", type);
     e.dataTransfer.setData("id", id);
     e.dataTransfer.setData("sourceContainerId", containerId ?? "");
+    e.dataTransfer.effectAllowed = "move";
+    const session = { type, id, containerId };
+    dragSessionRef.current = session;
+    setDragSession(session);
+  };
+
+  const handleDragEnd = () => {
+    clearDragUi();
+  };
+
+  const resolveDropIntentFromEvent = (e, item, containerId) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const occupied = !!item;
+    const session = dragSessionRef.current || dragSession;
+    const isSelf =
+      session?.type === "MOVE" &&
+      item &&
+      String(session.id) === String(item.id);
+    const canSwap =
+      session?.type === "MOVE" &&
+      occupied &&
+      !isSelf &&
+      canEditContainer(containerId);
+    return resolveCuerdasDropIntent({
+      occupied,
+      isSelf,
+      canSwap,
+      offsetY: e.clientY - rect.top,
+      height: rect.height,
+    });
+  };
+
+  const handleCellDragOver = (e, containerId, key, item) => {
+    if (!canEditContainer(containerId) || isUpdatingDispositionRef.current) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    const intent = resolveDropIntentFromEvent(e, item, containerId);
+    setDragOverContainerId((prev) => (prev === containerId ? prev : containerId));
+    setDragOverItemId((prev) => (prev === key ? prev : key));
+    setDragOverIntent((prev) => (prev === intent ? prev : intent));
   };
 
   const handleDropOnCell = async (
@@ -1784,44 +2038,78 @@ export default function GlobalStringsManager({
     if (!canEditContainer(targetContainerId)) return;
     e.preventDefault();
     e.stopPropagation();
-    setDragOverContainerId(null);
-    setDragOverItemId(null);
+    if (isUpdatingDispositionRef.current) {
+      clearDragUi();
+      return;
+    }
 
-    const type = e.dataTransfer.getData("type");
-    const id = e.dataTransfer.getData("id");
-    const sourceId = e.dataTransfer.getData("sourceContainerId") || null;
+    const session = dragSessionRef.current || dragSession;
+    const type = e.dataTransfer.getData("type") || session?.type;
+    const id = e.dataTransfer.getData("id") || session?.id;
+    const sourceId =
+      e.dataTransfer.getData("sourceContainerId") ||
+      session?.containerId ||
+      null;
 
     const targetContainer = displayContainers.find(
-      (c) => c.id === targetContainerId,
+      (c) => String(c.id) === String(targetContainerId),
     );
-    if (!targetContainer) return;
+    if (!targetContainer) {
+      clearDragUi();
+      return;
+    }
+
+    const destItem = (targetContainer.validItems || []).find((item, idx) => {
+      const pos = getItemMatrixPosition(item, idx);
+      return (
+        Number(pos.atril_num) === Number(atril_num) &&
+        Number(pos.lado) === Number(lado)
+      );
+    });
+    const intent = resolveDropIntentFromEvent(e, destItem || null, targetContainerId);
+    clearDragUi();
+
+    if (intent === "noop") return;
 
     if (jefeMode && type === "NEW") {
       toast.error("Como jefe de fila no podés agregar músicos al contenedor.");
       return;
     }
 
-    // Si hay superposiciones pendientes, las aplicamos automáticamente al primer movimiento.
-    if (!jefeMode && hasSeatingSuggestions) {
-      const targetIds = [targetContainerId];
-      if (sourceId && String(sourceId) !== String(targetContainerId)) {
-        targetIds.push(sourceId);
+    await withDispositionUpdate(async () => {
+      // Si hay superposiciones pendientes, las aplicamos automáticamente al primer movimiento.
+      if (!jefeMode && hasSeatingSuggestions) {
+        const targetIds = [targetContainerId];
+        if (sourceId && String(sourceId) !== String(targetContainerId)) {
+          targetIds.push(sourceId);
+        }
+        await applySeatingSuggestions(targetIds);
       }
-      await applySeatingSuggestions(targetIds);
-    }
 
-    // Índice aproximado solo para mantener orden visual local;
-    // la matriz real se define por (atril_num, lado).
-    const targetIndex = targetContainer.validItems.length;
+      // Índice aproximado solo para mantener orden visual local;
+      // la matriz real se define por (atril_num, lado).
+      const targetIndex = targetContainer.validItems.length;
 
-    if (type === "NEW") {
-      await addMusician(targetContainerId, id, targetIndex, atril_num, lado);
-    } else if (type === "MOVE") {
-      await handleReorder(id, sourceId, targetContainerId, targetIndex, {
-        atril_num,
-        lado,
-      });
-    }
+      if (type === "NEW") {
+        await addMusician(targetContainerId, id, targetIndex, atril_num, lado);
+      } else if (type === "MOVE") {
+        if (intent === "swap" && destItem) {
+          await handleSwapItems(id, sourceId, targetContainerId, destItem);
+          return;
+        }
+        await handleReorder(
+          id,
+          sourceId,
+          targetContainerId,
+          targetIndex,
+          {
+            atril_num,
+            lado,
+          },
+          "insert",
+        );
+      }
+    });
   };
 
   const buildPreviewForMode = (mode) => {
@@ -1915,26 +2203,28 @@ export default function GlobalStringsManager({
       if (!ok) return;
     }
 
-    pushHistoryBeforeEdit();
-    const updates = [];
-    Object.entries(previewMap).forEach(([id, pos]) => {
-      updates.push(
-        supabase
-          .from("seating_contenedores_items")
-          .update({
-            atril_num: pos.atril_num,
-            lado: pos.lado,
-            orden: pos.orden,
-          })
-          .eq("id", id),
-      );
+    await withDispositionUpdate(async () => {
+      pushHistoryBeforeEdit();
+      const updates = [];
+      Object.entries(previewMap).forEach(([id, pos]) => {
+        updates.push(
+          supabase
+            .from("seating_contenedores_items")
+            .update({
+              atril_num: pos.atril_num,
+              lado: pos.lado,
+              orden: pos.orden,
+            })
+            .eq("id", id),
+        );
+      });
+      if (updates.length) {
+        await Promise.all(updates);
+      }
+      setShowReorderModal(false);
+      setPreviewMap({});
+      await refreshAfterContainerChange();
     });
-    if (updates.length) {
-      await Promise.all(updates);
-    }
-    setShowReorderModal(false);
-    setPreviewMap({});
-    await refreshAfterContainerChange();
   };
 
   // Normaliza un contenedor específico: compacta atriles por lado (adelantar)
@@ -2394,6 +2684,12 @@ export default function GlobalStringsManager({
                 · {activeConfig.nombre}
               </span>
             ) : null}
+            {isUpdatingDisposition ? (
+              <span className="inline-flex items-center gap-1 rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700">
+                <IconLoader className="animate-spin" size={12} />
+                Actualizando…
+              </span>
+            ) : null}
           </h3>
           {!readOnly && (
             <div className="flex items-center gap-2 flex-wrap justify-end">
@@ -2411,7 +2707,7 @@ export default function GlobalStringsManager({
               </span>
               <button
                 type="button"
-                disabled={!canUndoCuerdas}
+                disabled={!canUndoCuerdas || isUpdatingDisposition}
                 onClick={handleUndoCuerdas}
                 title="Deshacer (Ctrl+Z)"
                 className="p-1 rounded border border-slate-200 text-slate-500 hover:bg-white hover:text-indigo-700 disabled:opacity-35 disabled:pointer-events-none"
@@ -2420,7 +2716,7 @@ export default function GlobalStringsManager({
               </button>
               <button
                 type="button"
-                disabled={!canRedoCuerdas}
+                disabled={!canRedoCuerdas || isUpdatingDisposition}
                 onClick={handleRedoCuerdas}
                 title="Rehacer (Ctrl+Y)"
                 className="p-1 rounded border border-slate-200 text-slate-500 hover:bg-white hover:text-indigo-700 disabled:opacity-35 disabled:pointer-events-none scale-x-[-1]"
@@ -2473,10 +2769,19 @@ export default function GlobalStringsManager({
         </div>
       </div>
       <div
-        className={`grid grid-cols-12 gap-3 ${
+        className={`relative grid grid-cols-12 gap-3 ${
           fillHeight ? "flex-1 min-h-0" : "h-[350px]"
-        }`}
+        } ${isUpdatingDisposition ? "pointer-events-none" : ""}`}
+        aria-busy={isUpdatingDisposition}
       >
+        {isUpdatingDisposition ? (
+          <div className="absolute inset-0 z-20 flex items-start justify-center rounded-lg bg-white/55 pt-8">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-white px-2.5 py-1 text-[11px] font-bold text-indigo-700 shadow-sm">
+              <IconLoader className="animate-spin" size={14} />
+              Actualizando atriles…
+            </div>
+          </div>
+        ) : null}
         {!readOnly && (
           <div className="col-span-2 bg-white border border-slate-200 rounded-lg flex flex-col overflow-hidden shadow-sm min-w-0">
             <div className="px-1.5 py-1 bg-slate-100 border-b border-slate-200 text-[9px] font-bold text-slate-500 uppercase flex justify-between"><span className="truncate">Sin asignar ({available.length})</span></div>
@@ -2484,8 +2789,9 @@ export default function GlobalStringsManager({
               {available.map((m) => (
                 <div
                   key={m.id}
-                  draggable={!readOnly}
+                  draggable={!readOnly && !isUpdatingDisposition}
                   onDragStart={(e) => handleDragStart(e, "NEW", m.id, null)}
+                  onDragEnd={handleDragEnd}
                   className={`text-[9px] px-1 py-0.5 border rounded flex justify-between items-center hover:bg-indigo-50 cursor-grab active:cursor-grabbing ${
                     isVacancyMusician(m)
                       ? `bg-amber-50 ${VACANCY_SEATING_BORDER_CLASS} text-amber-900`
@@ -2566,13 +2872,14 @@ export default function GlobalStringsManager({
                           <div
                             key={`empty-1-${ladoVal}`}
                             className="flex-1 min-w-0 px-0.5"
-                            onDragOver={(e) => {
-                              if (canEditContainer(c.id)) {
-                                e.preventDefault();
-                                setDragOverContainerId(c.id);
-                                setDragOverItemId(`empty-1-${ladoVal}`);
-                              }
-                            }}
+                            onDragOver={(e) =>
+                              handleCellDragOver(
+                                e,
+                                c.id,
+                                `empty-1-${ladoVal}`,
+                                null,
+                              )
+                            }
                             onDrop={(e) =>
                               handleDropOnCell(e, c.id, 1, ladoVal)
                             }
@@ -2601,18 +2908,20 @@ export default function GlobalStringsManager({
                         String(item.id_musico) === String(jefeActorId) &&
                         isJefeCell;
                       const cellDraggable =
-                        containerEditable && !!item && !lockedAsJefe;
+                        containerEditable &&
+                        !!item &&
+                        !lockedAsJefe &&
+                        !isUpdatingDisposition;
+                      const isDropTarget =
+                        dragOverContainerId === c.id && dragOverItemId === key;
+                      const dropIntent = isDropTarget ? dragOverIntent : null;
                       return (
                         <div
                           key={key}
                           className={`flex-1 min-w-0 px-0.5`}
-                          onDragOver={(e) => {
-                            if (containerEditable) {
-                              e.preventDefault();
-                              setDragOverContainerId(c.id);
-                              setDragOverItemId(key);
-                            }
-                          }}
+                          onDragOver={(e) =>
+                            handleCellDragOver(e, c.id, key, item)
+                          }
                           onDrop={(e) =>
                             handleDropOnCell(e, c.id, a, ladoVal)
                           }
@@ -2624,16 +2933,20 @@ export default function GlobalStringsManager({
                               cellDraggable &&
                               handleDragStart(e, "MOVE", item.id, c.id)
                             }
+                            onDragEnd={handleDragEnd}
                             title={(() => {
                               const rosterMusician = roster.find(
                                 (m) => String(m.id) === String(item?.id_musico),
                               );
                               return getMusicianTooltip(rosterMusician);
                             })()}
-                            className={`flex items-center gap-1.5 p-1 border rounded text-[10px] group transition-colors ${
-                              dragOverContainerId === c.id &&
-                              dragOverItemId === key
-                                ? "ring-2 ring-indigo-400 ring-offset-1 bg-indigo-50 border-indigo-400"
+                            className={`relative flex items-center gap-1.5 p-1 border rounded text-[10px] group transition-colors ${
+                              dropIntent === "swap"
+                                ? "ring-2 ring-indigo-500 ring-offset-1 bg-indigo-50 border-indigo-500"
+                                : dropIntent === "insert"
+                                  ? "bg-indigo-50/70 border-indigo-300"
+                                : dropIntent === "place"
+                                  ? "ring-2 ring-indigo-400 ring-offset-1 bg-indigo-50 border-indigo-400"
                                 : item?._suggestionType === "provisional"
                                   ? `cursor-grab bg-orange-50 text-orange-900 ${isVacancy ? VACANCY_SEATING_BORDER_CLASS : "border-orange-300"}`
                                 : item?._suggestionType === "shift_up_one"
@@ -2643,6 +2956,18 @@ export default function GlobalStringsManager({
                                   : "cursor-default bg-slate-50 border-dashed border-slate-200 text-slate-300"
                             }`}
                           >
+                            {dropIntent === "insert" && (
+                              <span
+                                className="pointer-events-none absolute -top-1 left-0 right-0 z-10 h-0.5 rounded-full bg-indigo-500 shadow-[0_0_0_1px_rgba(99,102,241,0.25)]"
+                                aria-hidden
+                              />
+                            )}
+                            {dropIntent === "swap" && (
+                              <span className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center gap-0.5 rounded bg-indigo-600/90 px-0.5 text-[8px] font-bold uppercase tracking-wide text-white">
+                                <IconExchange size={11} />
+                                Intercambiar
+                              </span>
+                            )}
                             <div className="flex-1 min-w-0 pointer-events-none">
                               <span className="truncate block font-medium">
                                 {item

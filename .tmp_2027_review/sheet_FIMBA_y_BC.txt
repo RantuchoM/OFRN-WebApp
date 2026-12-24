@@ -1,0 +1,17 @@
+R1: Venue || Hora || Mie 16 || Jue 17 || Vie 18 || Sab 19 || Dom 20 ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R2: Camping | Musical  | Bariloche || 15:00:00 ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R3: Catedral | Bariloche || 18:00:00 ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R4: Teatro  | La baita || 17:30:00 ||  || Artista principal 2 || Artista principal 3 || Artista principal 4 || Artista principal 6 +  | Orquesta Filarmonica de Rio Negro programa 6 ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R5: Camping | Musical  | Bariloche || 19:00:00 ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R6: Puerto San Carlos || 19:30:00 ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R7: Biblioteca Sarmiento  || 20:00:00 ||  || Posibilidad de presentación programas de cámara ensambles FIlarmónica de cuerdas sin CB afectados a programa sinfónico ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R8: Teatro  | La baita || 20:30:00 || Artista principal 1 || Artista principal 2 || Artista principal 3 || Artista principal 4 ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R9: Catedral | Bariloche || 21:00:00 ||  || Orquesta Filarmonica de Rio Negro programa 4 ||  || Orquesta Filarmonica de Rio Negro programa 5 ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R11:  ||  ||  ||  || 23 espacios de concierto  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R13:  ||  || Internacional ||  || Instalaciones ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R14:  ||  || Nacional ||  || Escenario en Centro Cívico ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R15:  ||  || Rionegrino ||  || Fondo Editrial Rionegrino en PSC ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R20:  ||  || 24 conciertos ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R22:  ||  || Brasil,España, México, USA, Uruguay. ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R23:  ||  || Falta Chile. ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R24:  ||  || Colombia, filarmónica Medellín.  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 

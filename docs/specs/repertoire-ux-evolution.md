@@ -2023,6 +2023,23 @@ Sin renombrar (sin PDF): 206 Nostalgia, 208 Lhez, 209 Sombra y luz, 214/312 Mús
 - [x] 10 renames `Repertorio` → `Programa n` en linked
 - [x] 211 (13/14) y 204 (4/5/6) sin tocar
 
+### Completado (2026-12-23) — Títulos artísticos y bloques 2027
+
+Fuente: planilla *Programas Sinfónicos y de Cámara 2027* (col. Contexto) y PDFs 1 a 19. `programas.nombre_gira` usa el título artístico. En giras con un solo programa el bloque sigue `Programa n`. En giras con varios programas el bloque pasa a `Programa n · título`.
+
+| Gira | `nombre_gira` | Bloques |
+|-----:|---------------|---------|
+| 202 | El viento tiene su propia voz | Programa 2 |
+| 204 | Festival Internacional de Música Bariloche | Programa 4 · El viento tiene su propia voz; Programa 5 · Todo lo que vuelve; Programa 6 · El río de las cuerdas |
+| 206 | La memoria de las cuerdas | Programa 7 |
+| 208 | La música por venir | Programa 10 |
+| 211 | Beethoven, dos siglos después | Programa 13 · Beethoven, dos siglos después; Programa 14 · El otoño de los adioses |
+| 215 | La alegría de estar juntos | Programa 18 |
+| 216 | La fiesta de las voces | Programa 19 |
+| 312 | La tierra que suena | Programa 17 · La tierra que suena; Programa 17b · De boca en boca |
+
+- [x] Nombres de gira y bloques aplicados en linked (`20261223193000`, `20261223194500`)
+
 ## 12. Ciclo de Cámara II — Nueva Música Argentina (2026-12-10)
 
 Spec completa: `docs/specs/ciclo-camara-nueva-musica-argentina.md`.

@@ -1,0 +1,13 @@
+R1: Ciclo I - El mundo de Beethoven || Obra || Formación || Duración || Link
+R3: VS || Anton Reicha || Quinteto para vientos en mi bemol mayor, op. 88 n.º 2 || 00:16:00 || 
+R4:  || Ligeti || Seis bagatelas para quinteto de vientos || 00:12:00 || 
+R5:  || Beethoven: Op. 71 || For Flute, Oboe, Clarinet, Bassoon and Horn (Stark) || 00:18:00 || 
+R7: PV ||  ||  ||  || 
+R8:  || Beethoven: Op. 71 || For Flute, Oboe, Clarinet, Bassoon and Horn (Stark) || 00:18:00 || 
+R9:  || Anton Reicha || Quinteto para vientos en mi bemol mayor, op. 88 n.º 2 || 00:16:00 || 
+R11: BRAT || Beethoven || sinfonia 5 en do menor, 1 mov ||  || 
+R12:  ||  || sonata no.8 pathetique mov 2 ||  || 
+R13:  ||  || marcha turca ||  || 
+R14:  ||  || yorkscher marsch ||  || 
+R15:  ||  || obertura egmont ||  || 
+R17: ABRON - LEMA - TREPUN ||  ||  ||  || 

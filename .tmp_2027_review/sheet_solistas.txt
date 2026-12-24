@@ -1,0 +1,26 @@
+R1: Solista  || Instrumento || Posible programa  || Temporada oficial  || Confirmado
+R2: Bela Rivarola  || Soprano  || Strauss últimas canciones - Gustav mahler sinfonía 4 || Si  || no
+R3: Elías Gurevich  || Violín  || Kurt Weill || Rostrum  || Si
+R4: Fidelio Trío (Irlanda) || Violín cello y piano  || Beethoven triple concerto  || FIMBA || Si
+R5: São Paulo chamber soloist  || Cuerdas Alejandro Aldana director || Latino || FIMBA || no
+R6: Daniils bulajevs (Latvia) || Violín  || Latinoamericano con cuerdas || FIMBA || no
+R7: Andrejs Puskarevs (Latvia) || Vibráfono  || Latinoamericano con cuerdas || FIMBA || no
+R8: Tomás Martín || Castañuelas || Español ||  || no
+R9: Lucía Luque || Violín || Cuerdas/tango ||  || no
+R10: Juan Falú || guitarra || Grabación de nueva obra y de sus dos suites ||  || no
+R11: Ricardo Gallardo || marimba ||  ||  || no
+R13: Concerto competition ||  ||  ||  || 
+R15: Pablo Diaz || Cello || Bruch, Kol Nidrei || 2.2.2.2 — 4.2.3.0 — Timp — Hp — Str — Vc solo || 
+R16: Joel Saltrón || violin || Wieniaswski, concierto no.2 || 2.2.2.2 — 2.2.3.0 — Timp — Str — Vn solo || 
+R17: Jorge Montoya || corno || Gliere Reinhold, Concierto para corno || 3.2.2.2 — 3.2.3.1 — Timp + Perc — Hp — Str — Hn solo || 
+R18: Arturo Ibañez || viola || Cadesus, concierto al estilo de Christian Bach || 0.1.0.2 — 2.2.0.0 — Timp — Str — Va solo || 
+R19: Jair Rodriguez || trompeta || Haydn, trompeta en Mib || 2.2.0.2 — 2.2.0.0 — Timp — Str — Tpt solo || 
+R20: Luciana H. y Gastón basegio || trompeta y Trombone || Koetsier, concierto || 3.2.2.2 — 4.0.0.0 — Timp + Perc(2) — Str — Tpt solo, Tbn solo || 
+R21: Martin Katz || oboe || Mozart, concierto en Do || 0.2.0.0 — 2.0.0.0 — Str — Ob solo || 
+R22: Tamara Santander || fagot || Weber, concietto || 2.2.0.2 — 2.2.0.0 — Timp — Str — Bsn solo || 
+R46: Vicente Chascomús || joven solista || violin ||  || 
+R48: Juan José Kunert || x || violin ||  || 
+R50: CONCERTO COMPETITION ||  ||  ||  || 
+R56: Cellista húngara ||  ||  ||  || 
+R57: Patricio Consentino, tuba ||  ||  ||  || 
+R58: Ricardo Gallardo, percusión || Concierto para Vibráfono y Orquesta, de Héctor Infanzón ||  ||  || 

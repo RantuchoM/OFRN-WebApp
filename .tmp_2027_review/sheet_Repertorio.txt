@@ -1,0 +1,36 @@
+R1: Compositor || Obra || Instrumentación || Duración ||  ||  || Drive ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R2: Elsa Calcagno || Sinfonieta || 2222-2200-str || 00:15:00 ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R3: Gabriel Sivak ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R4: Gomez Carrillo || Rapsodia santiagueña (obra orquestal; estrenada en París). ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R5: Gomez Carrillo || Fiesta criolla (suite sinfónica; varias partes: chacareras, zambas, huaynos). ||  ||  ||  ||  || https://drive.google.com/open?id=1xNd7lURYXiNYElLfodW305xcSRSAnHxj&authuser=ofrn.archivo%40gmail.com&usp=drive_fs ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R6: Gomez Carrillo || La Salamanca (ballet). ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R7: Gomez Carrillo || La Telesita (pieza lírico-coreográfica / ballet). ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R8: Gomez Carrillo || Danza de la Huaca (pieza orquestal / danzas) ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R9: Bridge, Frank || Summer; Tone Poem (1915) || 2 2 2 2 - 2 2 0 0 - tmp+2 - cel - hp - str || 00:11:00 ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R10: Liszt, Franz || Tasso. Lamento e Trionfo || 2 1 2 2 - 4 4 3 1 - Tmp+1 - Hp - Str. || 00:20:00 ||  ||  || https://drive.google.com/drive/folders/1Mv-cTAL2Zb9L6dEkMW5__-oChHPvfAib ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R11: RImsky-Korsakov || Sherezade || 3222-4231-tmp+2-str || 0:50:00 ||  ||  || https://drive.google.com/drive/folders/1aiQViT1F5oZQpiKDF_zFf9Y3H0QmIbg2 ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R12: Stravinsky || Symphony in E-flat major || 3232-4331-tmp+3-str || 00:40:00 ||  ||  || https://drive.google.com/drive/folders/1b1K3TrCaTZWW83cze2o79it4hgIIhQ2E ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R13: Alonso Leng || La muerte de Alsino || 3332-4331-tmp+2-hp-str || 00:26:00 ||  ||  || https://drive.google.com/drive/folders/1-egbR4saDe6Lj7eQYyGZzBcPc4Kks-rV ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R14: Holst || Beni mora || 3322-4331 tmp+3- hp- str || 00:16:00 ||  ||  || https://drive.google.com/open?id=175I0QA_nwzGtHCgghTQjVpz9Vglpi7HP ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R15: Holst || Hammersmith || 3333-4331-tmp+2-str (precisa hacer partes de la general) || 00:15:00 ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R17: Max Reger  || Suite romántica op 125 || 3322-4331-tmp+1-hp-str || 00:30:00 ||  ||  ||  || Arpa ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R18: Gustav mahler  || Sinfonía n° 4 con soprano  || 4.3.3.3.   4.3.0.0. Tmp. +3 arpa str.  || 00:55:00 ||  ||  || https://drive.google.com/drive/folders/1M-xsbq64kgOOys-sd40tBoBJTCRS5gDK ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R19: R.Strauss  || Lást four songs Con soprano solista mismo programa con mahler Sinf 4 || 3333.4331.hp.cel.str ||  ||  ||  || https://drive.google.com/open?id=1kfPCqdn5hXLLXNYMin8xue1qy9C46x2G&authuser=ofrn.archivo%40gmail.com&usp=drive_fs ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R20: A. Schoenberg || Noche transfigurada  || Cuerdas || 00:29:00 ||  ||  || https://drive.google.com/drive/folders/1JcVQsJm6iDPsCpf730Ops82Xjh_dAlLW ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R21: A. Schoenberg  || Variaciones para orquesta op.31 || 4.4.4.3.  4.3.4.1. Tmp + 3/4 celesta arpa str. Mandolina. || 00:20:00 ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R22: Ernest Chausson || Sinfonía in Bb op.20  || 3.3.3.3.  4.4.3.1 tmp str. || 00:34:00 ||  ||  || https://drive.google.com/drive/folders/1Di0jbVLD51VR7PN94KMHaNftuidiW41_ ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R24: Arthur Honneger || Sinfonía n 1    h.75 || 3.3.3.3. 4.3.3.1 percusión x 1 str. || 00:22:00 ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R26: Beethoven  || Sinfonía N 3 y sinfonía N 7 || 2.2.2.2. 3.2.0.0. Tmp. Str. || 0:52:00 y 0:45:00 || Programa Beethoven 200 años.apertura temporada  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R27: Beethoven  || Criaturas de prometeo op 43. Ballet  || 2.2.2.2. 2.2.0.0  tmp. Str. || 00:40:00 || Proyecto con puesta y bailarines contemporáneos  ||  || https://drive.google.com/drive/folders/1bQTBvmzcugtZ2YE8HM-LToKO0nLWnH85 ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R28: Mozart Camargo Guarnieri || Tres danza para orquesta ||  ||  ||  ||  || https://drive.google.com/open?id=1Xrk_UI4ccvy0OrTESnXBhdrzKsGBcWYV&usp=drive_fs ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R29: Alberto Willimas || Obertura en La ||  ||  ||  ||  || https://drive.google.com/open?id=1eCP34cspqgXPrM60euMb6qSl5MgQNdQ1&usp=drive_fs ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R30: Borodin || Danzas Polotsvianas ||  ||  ||  ||  || https://drive.google.com/drive/folders/1wLw5Er_njPZSQuRHEdDo1K89pk7lbOtn ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R31: Dvroak || Carnival overture || 3.3.2.2 - 4.2.3.1 - Perc.x4 - Hp - Str ||  ||  ||  || https://drive.google.com/drive/folders/1mPVs5hDtYPCgrbLHFHnp5CvlTcpqSnWp ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R32: Aleksandr Dargomyzhsky || Bolero ||  ||  ||  ||  || https://drive.google.com/open?id=1PodsTNtKjwYGsOry40GyJ3EJiDCZ5Fq0&authuser=ofrn.archivo%40gmail.com&usp=drive_fs ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R33: Julián Alvarez || obras varias ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R40: América Sinfónica | Territorios sonoros ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R41: Claudio Santoro || Ponteio || Str || 5:00:00 || https://www.youtube.com/watch?v=z5cCe9Ngn3k&list=RDz5cCe9Ngn3k&start_radio=1 ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R42: Aaron Copland || Appalachian Spring (Versión Boosey) || 2 (picc.) 2 2 2 - 2 2 2 0 - hp - pn - str || 1 day, 1:00:00 ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R43: Carlos Guastavino  || Tres romances argentinos || 2 (picc.) 2 2 2 - 4 2 3 1 - hp - str || 23:00:00 || https://www.youtube.com/watch?v=DGXXLSe9ld4&list=RDDGXXLSe9ld4&start_radio=1&t=430s ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R44: Arturo Marquez || Danzon N°2  || 2 2 2 2 - 4 2 2 1 - hp - pn - str || 10:00:00 ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
+R45:  ||  ||  || 2 days, 15:00:00 ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  ||  || 
