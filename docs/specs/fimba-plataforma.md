@@ -673,6 +673,7 @@ Migraciones: `20260811150000` (histórica en propuestas) + `20260811160000_fimba
 - [x] Rutas `/fimba/*` en `App.jsx` / `FimbaStaffApp`
 - [x] Link sidebar «FIMBA» (solo management)
 - [x] Home: listar / crear edición (elige `id_gira`)
+- [x] **Bootstrap BD FIMBA 2027** (2026-12-21): edición 2 ↔ gira 204 + 8 usuarios staff (`supabase/seed/fimba_edicion_2027_bootstrap.sql`, linked). Pendiente operativa: artistas, contrataciones, flota, grupos (p.ej. Técnica).
 - [x] Edición: CRUD artistas + nav sticky header Artistas | Agenda | Transportes | Hotelería | Rider | Contrataciones | Usuarios (`FimbaSectionToggle`; siempre edición-root, sin `/artista`)
 - [x] Planilla / listas de artistas **alfabéticas** por `nombre` (`es`, `sensitivity: "base"` → id): `listFimbaPropuestas` + `sortFimbaPropuestasByNombre` (`fimbaAgendaSort`). Aplica Artistas, Hotelería (cards + filtro), Rider, Contrataciones (select), Transportes (filtro), pickers de evento/boarding. Columna `orden` de propuesta **no** define el display (sin drag-reorder de artistas). Agenda filtro artista ya estaba alineado.
 - [x] **Buscar Artistas o Integrantes** (Artistas planilla + Hotelería): input debounced ~180ms; match sin tildes + ranking (`scoreFimbaArtistaPersonSearch` / `docs/specs/busqueda-texto.md`) sobre `propuesta.nombre` y nómina (`apellido`/`nombre` de `fimba_participantes`; join OFRN si viniera embebido). Hotelería filtra cards con `personas` ya batcheadas; Artistas indexa con un `listFimbaParticipantesForPropuestas` al cargar (sin N+1 por tecla) y compone AND con filtros existentes (select Artista en Hotelería). Vacío = lista alfabética completa.
@@ -1147,6 +1148,7 @@ Migraciones: `20260811150000` (histórica en propuestas) + `20260811160000_fimba
 4. **Logout FIMBA**: botón **Salir** / **Salir de consulta** en el header (y en pantalla bloqueada del guard) con `useConfirmDialog`; limpia sesión usuario y/o token consulta según el caso.
 5. Staff OFRN sigue entrando por login intranet (`isManagement`) sin registro en `fimba_usuarios`, salvo override `consulta` (mail en `fimba_usuarios` → RO).
 6. **Seed staff OFRN FIMBA 2026** (`supabase/seed/fimba_edicion_1_usuarios_ofrn.sql`, aplicado linked 2026-08-26): Charbonnier / Vidondo / Fraile / Milanesi → `editor_general`; Claudio Rossi → `consulta`. Clave = `integrantes.clave_acceso` (misma que intranet; también sirve en `/fimba/login`).
+7. **Bootstrap FIMBA 2027** (`supabase/seed/fimba_edicion_2027_bootstrap.sql`, aplicado linked 2026-12-21): `fimba_ediciones` id **2** «FIMBA 2027» → `programas.id` **204** «Festival Internacional de Música Bariloche» (2027-04-14..18). Usuarios = mirror de edición 1 (8 staff: 6 `editor_general` + 2 `consulta`). Idempotente (`UNIQUE id_gira` + mail+edición). **No** copia artistas / contrataciones / flota / grupos de 2026 (carga operativa aparte). Staff: `/fimba/edicion/2`.
 
 ## Incidente: Agenda → ediciones (2026-08-10)
 
