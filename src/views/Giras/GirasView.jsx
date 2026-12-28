@@ -13,7 +13,6 @@ import {
   IconClock,
   IconLoader,
   IconArrowLeft,
-  IconDrive,
   IconUsers,
   IconCalendar,
   IconMusic,
@@ -96,6 +95,10 @@ import { touchOrganicoConvocado } from "../../services/organicoConvocadoService"
 import { attachEnsambleCfIds } from "../../utils/serviciosEnsambleReport";
 import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
+import {
+  buildGirasListPdfFilterSummary,
+  downloadGirasListPdf,
+} from "../../utils/girasListPdf";
 
 function readCachedGirasVista() {
   try {
@@ -518,6 +521,7 @@ export default function GirasView({ supabase, trigger = 0 }) {
   const [globalCommentsGiraId, setGlobalCommentsGiraId] = useState(null);
   const [showRepertoireInCards, setShowRepertoireInCards] = useState(false);
   const [expandAllConcerts, setExpandAllConcerts] = useState(false);
+  const [listPdfBusy, setListPdfBusy] = useState(false);
   const [listLayout, setListLayout] = useState(readCachedGirasVista);
   const listLayoutTouched = useRef(false);
   const updateListLayout = (next) => {
@@ -1343,6 +1347,37 @@ export default function GirasView({ supabase, trigger = 0 }) {
       canSeeCanceladas,
     });
 
+  const handleDownloadListPdf = async (includeConcerts = true) => {
+    if (!filteredGiras.length) {
+      toast.error("No hay programas para exportar");
+      return;
+    }
+    setListPdfBusy(true);
+    try {
+      await downloadGirasListPdf({
+        giras: filteredGiras,
+        ensemblesList,
+        includeConcerts,
+        dateStart: filterDateStart,
+        dateEnd: filterDateEnd,
+        filterSummary: buildGirasListPdfFilterSummary({
+          filterType,
+          filterStatus,
+          selectedFilterEnsamble,
+          filterZonas,
+          zonaFilterOptions,
+          filterLocalidades,
+          localidadFilterOptions,
+        }),
+      });
+    } catch (err) {
+      console.error("[GirasView] PDF listado:", err);
+      toast.error("No se pudo generar el PDF");
+    } finally {
+      setListPdfBusy(false);
+    }
+  };
+
   const needsYearBoundarySlot =
     showNextYearSuggestion || currentYearSummaryAtBoundary;
 
@@ -1759,55 +1794,44 @@ export default function GirasView({ supabase, trigger = 0 }) {
             )}
           </div>
         ) : (
-          <div className="px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="w-full min-w-0 md:w-auto">
-              <GirasListControls
-                mode={mode}
-                updateView={updateView}
-                showRepertoireInCards={showRepertoireInCards}
-                setShowRepertoireInCards={setShowRepertoireInCards}
-                showFiltersMobile={showFiltersMobile}
-                setShowFiltersMobile={setShowFiltersMobile}
-                filterDateStart={filterDateStart}
-                setFilterDateStart={setFilterDateStart}
-                filterDateEnd={filterDateEnd}
-                setFilterDateEnd={setFilterDateEnd}
-                filterType={filterType}
-                toggleFilterType={toggleFilterType}
-                PROGRAM_TYPES={PROGRAM_TYPES}
-                filterStatus={filterStatus}
-                toggleFilterStatus={toggleFilterStatus}
-                filterEnsambleId={filterEnsambleId}
-                setFilterEnsambleId={setFilterEnsambleId}
-                ensambleFilterOptions={ensambleFilterOptions}
-                zonaFilterOptions={zonaFilterOptions}
-                localidadFilterOptions={localidadFilterOptions}
-                filterZonas={filterZonas}
-                setFilterZonas={setFilterZonas}
-                filterLocalidades={filterLocalidades}
-                setFilterLocalidades={setFilterLocalidades}
-                listLayout={listLayout}
-                setListLayout={updateListLayout}
-                expandAllConcerts={expandAllConcerts}
-                setExpandAllConcerts={setExpandAllConcerts}
-                showCanceladaFilter={canSeeCanceladas}
-              />
-            </div>
-            {canSyncNomencladores && (
-              <div className="flex items-center gap-3">
-                <div className="hidden sm:block">
-                  <button
-                    id="btn-sync-global"
-                    onClick={handleGlobalSync}
-                    className="bg-indigo-50 hover:bg-indigo-100 text-indigo-600 p-2 rounded-full transition-colors flex items-center justify-center border border-indigo-200"
-                    title="Actualizar nomencladores y carpetas en Drive"
-                  >
-                    {" "}
-                    <IconDrive size={20} />{" "}
-                  </button>
-                </div>
-              </div>
-            )}
+          <div className="px-4 py-2.5">
+            <GirasListControls
+              mode={mode}
+              updateView={updateView}
+              showRepertoireInCards={showRepertoireInCards}
+              setShowRepertoireInCards={setShowRepertoireInCards}
+              showFiltersMobile={showFiltersMobile}
+              setShowFiltersMobile={setShowFiltersMobile}
+              filterDateStart={filterDateStart}
+              setFilterDateStart={setFilterDateStart}
+              filterDateEnd={filterDateEnd}
+              setFilterDateEnd={setFilterDateEnd}
+              filterType={filterType}
+              toggleFilterType={toggleFilterType}
+              PROGRAM_TYPES={PROGRAM_TYPES}
+              filterStatus={filterStatus}
+              toggleFilterStatus={toggleFilterStatus}
+              filterEnsambleId={filterEnsambleId}
+              setFilterEnsambleId={setFilterEnsambleId}
+              ensambleFilterOptions={ensambleFilterOptions}
+              zonaFilterOptions={zonaFilterOptions}
+              localidadFilterOptions={localidadFilterOptions}
+              filterZonas={filterZonas}
+              setFilterZonas={setFilterZonas}
+              filterLocalidades={filterLocalidades}
+              setFilterLocalidades={setFilterLocalidades}
+              listLayout={listLayout}
+              setListLayout={updateListLayout}
+              expandAllConcerts={expandAllConcerts}
+              setExpandAllConcerts={setExpandAllConcerts}
+              showCanceladaFilter={canSeeCanceladas}
+              onDownloadPdf={handleDownloadListPdf}
+              pdfBusy={listPdfBusy}
+              pdfDisabled={filteredGiras.length === 0}
+              onSyncNomencladores={
+                canSyncNomencladores ? handleGlobalSync : undefined
+              }
+            />
           </div>
         )}
       </div>

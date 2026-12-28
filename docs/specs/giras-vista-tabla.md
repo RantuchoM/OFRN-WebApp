@@ -2,7 +2,7 @@
 
 Modo opcional del listado (`view` lista) en Giras. La vista tradicional sigue siendo las tarjetas. El toggle **Tarjetas / Tabla** de la barra superior cambia el modo. El último modo queda en `integrantes.giras_vista_lista` (`cards` o `table`); null abre en tarjetas. El caché de sesión (`app_user`) copia ese valor para no parpadear al entrar.
 
-En móvil, fechas, tipo, estado y ensamble no van en una fila con scroll: el botón **Filtros** los despliega en columna, con las fechas a ancho completo. Desde `md` siguen en la barra.
+En móvil, fechas, tipo, estado y ensamble no van en una fila con scroll: el botón **Filtros** los despliega en columna, con las fechas a ancho completo. Desde `md` el header queda en dos filas fijas: arriba, título, vistas, Tarjetas/Tabla y acciones (PDF, repertorio, conciertos, Drive); abajo, todos los filtros, con wrap si no entran (sin scroll horizontal).
 
 ## Filtro de fechas (rango)
 
@@ -58,6 +58,10 @@ La tabla, los badges de programa (mientras el roster no llegó, y el mapa que de
 
 Cada fila tiene el icono de repertorio (abre `RepertoireManager`) y, a la derecha, el de agenda (muestra u oculta los conciertos de esa fila). El de la barra, al lado del repertorio, hace lo mismo en todas las filas.
 
+## Descarga PDF del listado
+
+En la barra del listado (`mode === LIST`) hay un botón de descarga. Abre un panel (portal `z-[100]`) con dos opciones: **Con conciertos** (marcada por defecto) y **Sin conciertos**, más **Descargar**. El PDF es A4 horizontal y replica la tabla: fecha, tipo/nomenclador, zona/localía, ensambles, título, directores/solistas y orgánico. Con conciertos, debajo de cada programa cada función ocupa tres celdas: fecha larga primero (`dd/MM/yyyy, weekday` + hora) en las dos primeras columnas; locación y localidad, una columna más a la izquierda, en celdas aparte (o «Sin conciertos»). Exporta **solo** `filteredGiras`: el mismo recorte que ve GirasView (fechas, tipo, estado, ensamble, zona y localidad). El encabezado del PDF lista esos filtros. Código: `src/utils/girasListPdf.js`.
+
 **Apilamiento del menú de acciones:** la columna sticky de acciones usa `md:z-10` (y `z-40` mientras el menú está abierto). El panel de repertorio de la fila queda en `z-0` para no tapar el dropdown de `GiraActionMenu`.
 
 ## Conciertos
@@ -82,3 +86,5 @@ Aparecen debajo de la fila solo cuando el botón de agenda está activo, en tipo
 - [x] **Nacionalidad + nombre completo en directores/solistas (2026-12-05):** en tarjetas y tabla, `seatingApellidoNombre` + `withGiraGuestNationality` (solo si `condicion !== Estable`). En tabla: columna Directores/Solistas más ancha (`minmax(12rem,1.25fr)`), nombres en línea con ` · ` entre personas del mismo rol, `break-words` sin truncar. El select (`GIRAS_LIST_SELECT`) trae `condicion` y `nacionalidad`.
 - [x] **Separador ` · ` en Directores y Solistas (2026-12-11):** en `md+` varios confirmados del mismo rol ya no se pegan (`MartínVarela`). Mismo punto medio que la tarjeta y que la línea móvil.
 - [x] **Trofeo Concerto Competition (2026-12-05):** si la gira tiene `repertorio_obras.id_concerto_participante`, el listado marca al solista ganador con `IconTrophy` y, en móvil, un chip «Ganador de Concerto Competition (año)» bajo el título.
+- [x] **Header escritorio en dos filas (2026-12-28):** título/vistas/acciones arriba; filtros abajo, a ancho completo, sin `overflow-x`. El botón Drive queda en la fila de acciones.
+- [x] **PDF del listado (2026-12-28):** descarga con o sin conciertos; la opción base es con conciertos. Usa los filtros aplicados en GirasView (`filteredGiras`) y los nombra en el encabezado.
