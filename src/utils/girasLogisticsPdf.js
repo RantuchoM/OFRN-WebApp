@@ -20,9 +20,9 @@ import {
 import { buildInitialOrderPassengerDetailSections } from "./roomingInitialOrder";
 import { formatHotelNights } from "./hotelStayEvents";
 import { pdfStamp, deliverPdf } from "./serviciosPdf";
+import { isCondicionEstable } from "./vacantesLogistics";
 import {
   appendGiraTablesKeepingTogether,
-  artistsCell,
   concertDateLabel,
   concertLocalityLabel,
   concertVenueLabel,
@@ -53,6 +53,108 @@ function isPresente(person) {
     .trim()
     .toLowerCase();
   return estado !== "ausente" && estado !== "baja";
+}
+
+function personRole(person) {
+  return String(person?.rol_gira || person?.rol || "")
+    .trim()
+    .toLowerCase();
+}
+
+function staffPeopleFromGira(gira) {
+  return (gira?.giras_integrantes || []).map((row) => ({
+    ...(row.integrantes || {}),
+    ...row,
+    rol_gira: row.rol_gira || row.rol,
+    estado_gira: row.estado_gira || row.estado,
+    condicion: row.condicion || row.integrantes?.condicion,
+    nacionalidad: row.nacionalidad || row.integrantes?.nacionalidad,
+  }));
+}
+
+function instrumentLabel(person) {
+  const rel = person?.instrumentos;
+  const fromJoin = Array.isArray(rel) ? rel[0]?.instrumento : rel?.instrumento;
+  return String(fromJoin || person?.instrumento || "")
+    .trim()
+    .toLowerCase();
+}
+
+function ageAtDate(fechaNac, refDate) {
+  const birth = String(fechaNac || "").slice(0, 10);
+  const ref = String(refDate || "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(birth) || !/^\d{4}-\d{2}-\d{2}$/.test(ref)) {
+    return null;
+  }
+  const [by, bm, bd] = birth.split("-").map(Number);
+  const [ry, rm, rd] = ref.split("-").map(Number);
+  let age = ry - by;
+  if (rm < bm || (rm === bm && rd < bd)) age -= 1;
+  return age;
+}
+
+function isLogisticsMenor(person, refDate) {
+  const instr = instrumentLabel(person);
+  if (instr === "menor" || instr === "acompañante menor") return true;
+  const age = ageAtDate(
+    person?.fecha_nac || person?.integrantes?.fecha_nac,
+    refDate,
+  );
+  return age != null && age < 18;
+}
+
+function logisticsRoleCounts(people = [], refDate = "") {
+  const present = (people || []).filter(
+    (person) =>
+      isPresente(person) &&
+      person?.es_simulacion !== true &&
+      person?.integrantes?.es_simulacion !== true,
+  );
+  let directors = 0;
+  let soloists = 0;
+  let musicians = 0;
+  let companions = 0;
+  let minors = 0;
+  let production = 0;
+  for (const person of present) {
+    if (isLogisticsMenor(person, refDate)) {
+      minors += 1;
+      continue;
+    }
+    const rol = personRole(person);
+    if (rol === "director") {
+      directors += 1;
+      continue;
+    }
+    if (rol === "solista") {
+      if (isCondicionEstable(person)) musicians += 1;
+      else soloists += 1;
+      continue;
+    }
+    if (rol === "acompañante" || rol === "acompanante") {
+      companions += 1;
+      continue;
+    }
+    if (rol === "musico") {
+      musicians += 1;
+      continue;
+    }
+    production += 1;
+  }
+  return {
+    directors,
+    soloists,
+    musicians,
+    production,
+    companions,
+    minors,
+    total: present.length,
+  };
+}
+
+function formatRolesLine(people = [], refDate = "") {
+  const counts = logisticsRoleCounts(people, refDate);
+  return `Directores: ${counts.directors} | Solistas: ${counts.soloists} | Músicos: ${counts.musicians} | Producción: ${counts.production} | Acompañantes: ${counts.companions} | Menores: ${counts.minors} | Total: ${counts.total}`;
 }
 
 function regionNameForPerson(person, regionsById, localitiesById) {
@@ -391,7 +493,7 @@ export async function loadGirasLogisticsPdfRows(supabase, giras = []) {
       });
     }
 
-    return { gira, blocks };
+    return { gira, blocks, people: enriched };
   });
 }
 
@@ -411,7 +513,7 @@ function pushFullLine(body, text, extraStyles = {}) {
   body.push([
     {
       ...logisticsCell(text, extraStyles),
-      colSpan: 6,
+      colSpan: 5,
     },
   ]);
 }
@@ -421,7 +523,7 @@ function pushIndentedLine(body, text, extraStyles = {}) {
     logisticsCell(""),
     {
       ...logisticsCell(text, extraStyles),
-      colSpan: 5,
+      colSpan: 4,
     },
   ]);
 }
@@ -432,7 +534,7 @@ function pushLabeledLine(body, label, text) {
     logisticsCell(label, { fontStyle: "bold" }),
     {
       ...logisticsCell(text),
-      colSpan: 4,
+      colSpan: 3,
     },
   ]);
 }
@@ -441,6 +543,7 @@ function buildGiraBody(row, ensemblesList, includeConcerts) {
   const body = [];
   const gira = row.gira;
   const fill = rowFill(gira);
+  const people = row.people || staffPeopleFromGira(gira);
   body.push([
     { content: pdfText(dateCell(gira)), styles: { fillColor: fill } },
     { content: pdfText(tipoCell(gira)), styles: { fillColor: fill } },
@@ -453,8 +556,12 @@ function buildGiraBody(row, ensemblesList, includeConcerts) {
       content: pdfText(titleCell(gira)),
       styles: { fillColor: fill, fontStyle: "bold" },
     },
-    { content: pdfText(artistsCell(gira)), styles: { fillColor: fill } },
   ]);
+  pushLabeledLine(
+    body,
+    "Roles:",
+    formatRolesLine(people, gira.fecha_desde),
+  );
   for (const block of row.blocks || []) {
     if (block.title) {
       pushFullLine(body, block.title, { fontStyle: "bold" });
@@ -485,7 +592,7 @@ function buildGiraBody(row, ensemblesList, includeConcerts) {
       { content: "", styles: concertStyles },
       {
         content: pdfText("Sin conciertos"),
-        colSpan: 5,
+        colSpan: 4,
         styles: {
           ...concertStyles,
           textColor: gira.tipo === "Comisión" ? MUTED_TEXT : WARN_TEXT,
@@ -511,7 +618,6 @@ function buildGiraBody(row, ensemblesList, includeConcerts) {
       },
       {
         content: pdfText(concertLocalityLabel(concert)),
-        colSpan: 2,
         styles: concertStyles,
       },
     ]);
@@ -598,7 +704,6 @@ export function downloadGirasLogisticsPdf({
       "Zona / Localía",
       "Ensambles / Familia",
       "Título",
-      "Directores / Solistas",
     ],
   ];
   const tableBase = {
@@ -625,8 +730,7 @@ export function downloadGirasLogisticsPdf({
       1: { cellWidth: 40 },
       2: { cellWidth: 40 },
       3: { cellWidth: 42 },
-      4: { cellWidth: 80 },
-      5: { cellWidth: 55 },
+      4: { cellWidth: 135 },
     },
     margin: { left: PAGE_MARGIN_X, right: PAGE_MARGIN_X, top: 12, bottom: 12 },
     didDrawPage: () => {
