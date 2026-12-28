@@ -45,3 +45,4 @@ Ejemplo: query `José G` → `Gómez, José` (prefijo de apellido + orden) antes
 - [x] Agenda OFRN/FIMBA, repertorio, arreglos, datos, locaciones, entradas, FIMBA, SCRN
 - [x] Selectores de gira/programa (`applyMultiTokenOrIlike` en FIMBA alta y assign repertorio)
 - [x] Person/artist pickers con rank: FIMBA Artistas/Hotelería/Rider, seating, chofer, convocatoria sandbox, bulk novedad, repertorio músico
+- [x] Gestor de avisos / pendientes: búsqueda multi-token sobre gira, contexto, autor y texto

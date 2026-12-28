@@ -1228,6 +1228,19 @@ export default function RepertoireView({ supabase, catalogoInstrumentos }) {
         await fetchWorkById(savedId);
       }
       if (shouldClose) {
+        if (
+          editingId &&
+          savedId &&
+          Number(editingId) !== Number(savedId)
+        ) {
+          await removeObraFromCache(editingId);
+          setWorks((prev) =>
+            prev.filter((w) => Number(w.id) !== Number(editingId)),
+          );
+          setNewObraIdsSinceAccess((prev) =>
+            prev.filter((nid) => Number(nid) !== Number(editingId)),
+          );
+        }
         setIsAdding(false);
         setEditingId(null);
         setFormData({});

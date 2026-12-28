@@ -182,6 +182,10 @@ export default function RepertoireWorkPickerModal({
   /** Bloques del programa actual para elegir destino al confirmar. */
   destinationBlocks = [],
   defaultDestinationBlockId = null,
+  /** IDs de obra a ocultar (p. ej. la solicitud que se está fusionando). */
+  excludeWorkIds = [],
+  /** Estados de obra a ocultar (p. ej. `Solicitud` al elegir destino de fusión). */
+  excludeEstados = [],
 }) {
   const [filters, setFilters] = useState({
     compositor: "",
@@ -413,6 +417,19 @@ export default function RepertoireWorkPickerModal({
         }));
 
         let filtered = mappedAll;
+        const excludeIdSet = new Set(
+          (excludeWorkIds || []).map((id) => Number(id)).filter((id) => Number.isFinite(id)),
+        );
+        const excludeEstadoSet = new Set(
+          (excludeEstados || []).map((estado) => String(estado || "").trim()).filter(Boolean),
+        );
+        if (excludeIdSet.size > 0 || excludeEstadoSet.size > 0) {
+          filtered = filtered.filter((w) => {
+            if (excludeIdSet.has(Number(w.id))) return false;
+            if (excludeEstadoSet.has(String(w.estado || "").trim())) return false;
+            return true;
+          });
+        }
         if (tituloFilter.length >= 2) {
           filtered = filtered.filter((w) =>
             matchesMultiTokenSearch(
@@ -492,6 +509,8 @@ export default function RepertoireWorkPickerModal({
       stringsFilter,
       percussionFilter,
       strictMode,
+      excludeWorkIds,
+      excludeEstados,
     ],
   );
 
@@ -556,7 +575,15 @@ export default function RepertoireWorkPickerModal({
     }`;
 
   const filteredLibrary = useMemo(() => {
+    const excludeIdSet = new Set(
+      (excludeWorkIds || []).map((id) => Number(id)).filter((id) => Number.isFinite(id)),
+    );
+    const excludeEstadoSet = new Set(
+      (excludeEstados || []).map((estado) => String(estado || "").trim()).filter(Boolean),
+    );
     const filtered = worksLibrary.filter((w) => {
+      if (excludeIdSet.has(Number(w.id))) return false;
+      if (excludeEstadoSet.has(String(w.estado || "").trim())) return false;
       if (
         debouncedFilters.titulo &&
         !matchesMultiTokenSearch(
@@ -654,6 +681,8 @@ export default function RepertoireWorkPickerModal({
     percussionFilter,
     strictMode,
     sortConfig,
+    excludeWorkIds,
+    excludeEstados,
   ]);
 
   const togglePendingWork = (workId, work) => {

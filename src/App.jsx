@@ -50,6 +50,7 @@ import { ManualProvider } from "./context/ManualContext";
 import ManualTrigger from "./components/manual/ManualTrigger";
 import { useManual } from "./context/ManualContext";
 import NotificationsListener from "./components/ui/NotificationsListener";
+import { countUnreadCommentThreads } from "./utils/commentThreads";
 import { Toaster } from "sonner";
 import ThemeController from "./components/ui/ThemeController";
 import { CommandPaletteProvider } from "./context/CommandPaletteContext";
@@ -197,11 +198,6 @@ const LazyRoute = ({ children }) => {
   );
 };
 
-// --- HELPER DE NORMALIZACIÓN ---
-const normalizeId = (id) => {
-  if (id === null || id === undefined) return "";
-  return String(id).trim();
-};
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -646,7 +642,7 @@ const ProtectedApp = ({ initialTab }) => {
       const { data: comments } = await supabase
         .from("sistema_comentarios")
         .select(
-          "id, created_at, entidad_tipo, entidad_id, etiquetados, id_autor",
+          "id, parent_id, created_at, entidad_tipo, entidad_id, etiquetados, id_autor",
         )
         .eq("resuelto", false)
         .eq("deleted", false);
@@ -658,29 +654,7 @@ const ProtectedApp = ({ initialTab }) => {
         .select("*")
         .eq("user_id", user.id);
 
-      const readMap = {};
-      reads?.forEach((r) => {
-        const key = `${r.entidad_tipo}_${normalizeId(r.entidad_id)}`;
-        readMap[key] = r.last_read_at;
-      });
-
-      let total = 0;
-      let mentioned = 0;
-
-      comments.forEach((c) => {
-        const key = `${c.entidad_tipo}_${normalizeId(c.entidad_id)}`;
-        const lastRead = readMap[key] ? new Date(readMap[key]) : new Date(0);
-
-        const isUnread = new Date(c.created_at) > lastRead;
-
-        if (isUnread) {
-          total++;
-          if (c.etiquetados && c.etiquetados.includes(user.id)) {
-            mentioned++;
-          }
-        }
-      });
-      setCommentCounts({ total, mentioned });
+      setCommentCounts(countUnreadCommentThreads(comments, reads, user.id));
     };
 
     fetchCommentCounts();
@@ -1161,7 +1135,9 @@ const ProtectedApp = ({ initialTab }) => {
         return (
           <GlobalCommentsViewer
             {...commonProps}
-            onNavigate={(gid, v) => updateView("GIRAS", gid, v)}
+            variant="page"
+            initialHilo={searchParams.get("hilo")}
+            onNavigate={(gid, v, subTab) => updateView("GIRAS", gid, v, subTab)}
             onCountsChange={setCommentCounts}
           />
         );
@@ -1674,10 +1650,11 @@ const ProtectedApp = ({ initialTab }) => {
             <Suspense fallback={<ViewFallback />}>
               <GlobalCommentsViewer
               supabase={supabase}
+              initialHilo={searchParams.get("hilo")}
               onClose={() => setGlobalCommentsOpen(false)}
-              onNavigate={(gid, v) => {
+              onNavigate={(gid, v, subTab) => {
                 setGlobalCommentsOpen(false);
-                updateView("GIRAS", gid, v);
+                updateView("GIRAS", gid, v, subTab);
               }}
               onCountsChange={setCommentCounts}
             />

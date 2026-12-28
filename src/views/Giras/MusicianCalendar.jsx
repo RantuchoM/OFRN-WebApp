@@ -567,21 +567,15 @@ export default function MusicianCalendar({ supabase }) {
       )}
       
       {/* PANEL LATERAL DE COMENTARIOS (Omitted) */}
-      {commentsState && isEditor && ( 
-        <div 
-          className="fixed inset-0 z-[60] flex justify-end bg-black/20 backdrop-blur-[1px]" 
-          onClick={() => setCommentsState(null)}
-        >
-          <div onClick={e => e.stopPropagation()} className="h-full">
-            <CommentsManager 
-                supabase={supabase} 
-                entityType={commentsState.type} 
-                entityId={commentsState.id} 
-                title={commentsState.title}
-                onClose={() => setCommentsState(null)}
-            />
-          </div>
-        </div>
+      {commentsState && isEditor && (
+        <CommentsManager
+          supabase={supabase}
+          entityType={commentsState.type}
+          entityId={commentsState.id}
+          title={commentsState.title}
+          focusThreadId={commentsState.threadId}
+          onClose={() => setCommentsState(null)}
+        />
       )}
 
       {/* MODAL DE EDICIÓN DE EVENTO (Usando EventForm) */}

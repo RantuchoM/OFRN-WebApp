@@ -27,6 +27,7 @@ import {
   IconChevronUp,
   IconChevronDown,
   IconHistory,
+  IconMerge,
 } from "../../components/ui/Icons";
 import { formatSecondsToTime, inputToSeconds } from "../../utils/time";
 import DurationTextInput from "../../components/ui/DurationTextInput";
@@ -74,6 +75,7 @@ import {
 import { normalizeObraAudios } from "../../utils/repertoireAudioTracks";
 import { appendAudioLink, audioLinkTypeLabel, parseAudioLinks } from "../../utils/audioLinks";
 import WorkProgramHistoryModal from "../../components/repertoire/WorkProgramHistoryModal";
+import MergeSolicitudObraModal from "../../components/repertoire/MergeSolicitudObraModal";
 import ObraEnProgramasChip from "../../components/repertoire/ObraEnProgramasChip";
 import { fetchObraProgramPresence } from "../../services/obraProgramHistoryService";
 import {
@@ -568,6 +570,7 @@ export default function WorkForm({
   const [solicitarAjusteOpen, setSolicitarAjusteOpen] = useState(false);
   const [solicitarAjusteSaving, setSolicitarAjusteSaving] = useState(false);
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
+  const [mergeSolicitudOpen, setMergeSolicitudOpen] = useState(false);
   const handleQuickCompCreated = (newComp) => {
     const newOption = {
       id: newComp.id,
@@ -1302,6 +1305,14 @@ export default function WorkForm({
   };
 
   const canManageEncargo = (isEditor || isAdmin) && !!formData.id;
+  const canMergeSolicitud =
+    !!formData.id && (formData.estado || "") === "Solicitud";
+
+  const handleSolicitudMerged = async ({ targetId }) => {
+    await syncAssignedProgramsDriveAfterOficial(targetId);
+    if (onSave) await onSave(targetId, true);
+    else onCancel?.();
+  };
   const canSolicitarAjusteDesdeObra =
     canManageEncargo &&
     (formData.estado === "Entregado" || formData.estado === "Oficial");
@@ -3312,7 +3323,7 @@ export default function WorkForm({
 
       {/* FOOTER ACCIONES */}
       <div
-        className={`sticky bottom-0 z-10 flex gap-3 border-t pt-6 px-2 py-3 backdrop-blur-sm shadow-[0_-10px_20px_-12px_rgba(0,0,0,0.06)] sm:gap-4 sm:px-3 sm:py-4 rounded-b-2xl ${
+        className={`sticky bottom-0 z-10 flex flex-wrap gap-3 border-t pt-6 px-2 py-3 backdrop-blur-sm shadow-[0_-10px_20px_-12px_rgba(0,0,0,0.06)] sm:gap-4 sm:px-3 sm:py-4 rounded-b-2xl ${
           isDraft
             ? "border-slate-300/80 bg-slate-100/95"
             : isOficial
@@ -3336,6 +3347,18 @@ export default function WorkForm({
           >
             {isSaving ? <IconLoader className="animate-spin" size={18} /> : <IconCopy size={18} />}
             Nuevo Arreglo
+          </button>
+        )}
+        {canMergeSolicitud && (
+          <button
+            type="button"
+            onClick={() => setMergeSolicitudOpen(true)}
+            disabled={isSaving}
+            className="flex-1 py-3 border-2 border-amber-400 rounded-xl text-amber-800 font-bold hover:bg-amber-50 transition-colors flex justify-center items-center gap-2 disabled:opacity-50"
+            title="La solicitud desaparece y la obra del archivo ocupa su lugar en los bloques de repertorio"
+          >
+            <IconMerge size={18} />
+            Fusionar
           </button>
         )}
         {!formData.id ? (
@@ -3385,6 +3408,19 @@ export default function WorkForm({
         onChanged={refreshRefsCount}
         overlayClassName="z-[10050]"
         pickerOverlayClassName="z-[10100]"
+      />
+
+      <MergeSolicitudObraModal
+        isOpen={mergeSolicitudOpen}
+        onClose={() => setMergeSolicitudOpen(false)}
+        supabase={supabase}
+        sourceWork={{
+          id: formData.id,
+          titulo: formData.titulo,
+          link_drive: formData.link_drive,
+          particellasCount,
+        }}
+        onMerged={handleSolicitudMerged}
       />
 
       {historyModalOpen && formData.id && (

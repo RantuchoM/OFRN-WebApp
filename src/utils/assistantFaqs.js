@@ -932,7 +932,7 @@ export const ASSISTANT_FAQS = [
     screen: "comments",
     question: "¿Qué son los Avisos?",
     answer:
-      "Comentarios y pendientes entre giras. El ícono de mensajes del header muestra totales; @menciones con contador. Al abrir saltás a la gira/sección.",
+      "Comentarios y pendientes entre giras. El ícono del header cuenta hilos no leídos y menciones. El gestor busca, filtra y abre cada tema por separado.",
     keywords: ["aviso", "comentario", "mencion", "pendiente"],
   },
   {
@@ -940,7 +940,7 @@ export const ASSISTANT_FAQS = [
     screen: "comments",
     question: "¿Cómo dejo un aviso en una gira?",
     answer:
-      "Desde la sección de comentarios de la gira o el flujo que abre el ícono de mensajes. Incluí contexto de sección para que el salto sea útil.",
+      "Desde el panel de comentarios de la gira, evento, obra o habitación. El gestor sirve para leer, responder y resolver; el tema nuevo se crea en esa entidad.",
     keywords: ["dejar", "crear", "comentario"],
   },
   {
@@ -948,7 +948,7 @@ export const ASSISTANT_FAQS = [
     screen: "comments",
     question: "¿Cómo veo solo mis menciones?",
     answer:
-      "El header distingue total de avisos vs menciones @ (contador rojo). Abrí el panel y filtrá/priorizá menciones.",
+      "El header distingue hilos no leídos vs menciones @ (contador rojo). En el gestor usá Filtrar Menciones, la búsqueda o el deep link ?tab=avisos&hilo=GIRA_208.",
     keywords: ["mencion", "mías", "filtro", "rojo"],
   },
   {
@@ -956,7 +956,7 @@ export const ASSISTANT_FAQS = [
     screen: "comments",
     question: "¿Cómo marco resuelto?",
     answer:
-      "En el ítem de aviso/pendiente cambiá el estado según los controles de la UI (pendiente → resuelto).",
+      "En el gestor o en el panel, el check resuelve ese tema y sus respuestas. El historial muestra lo ya resuelto o archivado.",
     keywords: ["resuelto", "cerrar", "estado"],
   },
 

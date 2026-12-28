@@ -24,7 +24,7 @@ export default function CommentButton({ supabase, entityType, entityId, onClick,
         const { data: lectura } = await supabase
             .from('comentarios_lecturas')
             .select('last_read_at')
-            .match({ user_id: user.id, entidad_tipo: entityType, entidad_id: entityId.toString() })
+            .match({ user_id: user.id, entidad_tipo: entityType === "PROGRAMA" ? "GIRA" : entityType, entidad_id: entityId.toString() })
             .maybeSingle();
 
         const lastRead = lectura?.last_read_at ? new Date(lectura.last_read_at) : new Date(0); 
@@ -33,7 +33,7 @@ export default function CommentButton({ supabase, entityType, entityId, onClick,
         const { data: comments } = await supabase
             .from('sistema_comentarios')
             .select('created_at, resuelto, deleted, etiquetados, fecha_limite')
-            .eq('entidad_tipo', entityType)
+            .in('entidad_tipo', entityType === "GIRA" || entityType === "PROGRAMA" ? ["GIRA", "PROGRAMA"] : [entityType])
             .eq('entidad_id', entityId.toString())
             .eq('deleted', false)
             .eq('resuelto', false);

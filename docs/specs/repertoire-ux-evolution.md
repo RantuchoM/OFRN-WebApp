@@ -143,6 +143,12 @@ Evitar crear obras duplicadas cuando el usuario ya eligió compositor y está es
 - [x] Acciones archive vs program
 - [x] Opción continuar con obra nueva
 
+### Fusionar solicitud con obra del archivo (`WorkForm`)
+- [x] **(2026-12-28)** En una obra `Solicitud` persistida, el footer muestra **Fusionar**. Se elige una obra existente (picker sin solicitudes) y el RPC atómico `merge_solicitud_obra(p_source_id, p_target_id)` remapea `repertorio_obras` (si el destino ya está en el mismo bloque, se descarta la fila de la solicitud), placeholders, legacy, seating, IMSLP, arreglos, concerto, ciclo NMA, pedidos de partitura y tags; después elimina la solicitud.
+- Huecos vacíos del destino (`link_drive`, YouTube, IMSLP, duración, orgánico, año, audios) se completan con la solicitud. Si el archivo no tiene particellas y la solicitud sí, se mueven al destino.
+- Tras el RPC: `removeObraFromCache(solicitud)` y **Sincronizar Drive** con el mismo `syncObraAssignedProgramsDrive` que al pasar de Solicitud/Entregado a Oficial (toast por programa). Cliente: `src/services/mergeSolicitudObra.js`, modal `MergeSolicitudObraModal.jsx`. Migración `20261228083000`.
+- [x] **(2026-12-28)** El RPC se ejecuta como `anon` (la app no usa JWT de Supabase Auth). `EXECUTE` para `anon` y `authenticated`, igual que `merge_locaciones`. Migración `20261228100000`.
+
 ### Estado «Oficial» (`WorkForm`)
 - Solo un **admin** puede pasar una obra a `Oficial`.
 - Un **admin** también puede sacar una obra de `Oficial` y pasarla a otro estado (el selector sigue visible).

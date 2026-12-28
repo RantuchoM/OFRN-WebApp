@@ -1,36 +1,31 @@
-// src/components/ui/NotificationListener.jsx
-import React, { useEffect } from 'react';
-import { useAuth } from '../../context/AuthContext';
-import { toast } from 'sonner'; // O tu librería de toasts preferida, o un simple alert custom
+import { useEffect } from "react";
+import { toast } from "sonner";
+import { useAuth } from "../../context/AuthContext";
+import { mentionIdsInclude } from "../../utils/commentThreads";
 
 export default function NotificationListener({ supabase }) {
-  const { user, isEditor, isAdmin } = useAuth();
+  const { user } = useAuth();
 
   useEffect(() => {
     if (!user) return;
 
-    const channel = supabase.channel('global-notifications')
+    const channel = supabase
+      .channel("global-notifications")
       .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'sistema_comentarios' },
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "sistema_comentarios" },
         (payload) => {
           const newComment = payload.new;
-          
-          // No notificar mis propios comentarios
-          if (newComment.id_autor === user.id) return;
+          if (String(newComment.id_autor) === String(user.id)) return;
 
-          // 1. Me etiquetaron?
-          if (newComment.etiquetados && newComment.etiquetados.includes(user.id)) {
-            // Mostrar Toast: "Te mencionaron en un comentario"
-            new Audio('/notification_sound.mp3').play().catch(e => {}); // Opcional
-            alert(`💬 TE MENCIONARON: \n"${newComment.contenido.substring(0, 50)}..."`);
-          } 
-          // 2. Soy Admin/Editor y es un comentario general?
-          else if (isAdmin || isEditor) {
-             // Mostrar Toast discreto
-             // console.log("Nuevo comentario en el sistema:", newComment.id);
+          if (mentionIdsInclude(newComment.etiquetados, user.id)) {
+            new Audio("/notification_sound.mp3").play().catch(() => {});
+            const preview = String(newComment.contenido || "").slice(0, 80);
+            toast.message("Te mencionaron en un aviso", {
+              description: preview,
+            });
           }
-        }
+        },
       )
       .subscribe();
 
@@ -39,5 +34,5 @@ export default function NotificationListener({ supabase }) {
     };
   }, [user, supabase]);
 
-  return null; // Este componente no renderiza nada visual, solo escucha
+  return null;
 }

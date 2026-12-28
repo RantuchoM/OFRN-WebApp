@@ -21,6 +21,7 @@ import GirasUbicacionFilter from "../../components/giras/GirasUbicacionFilter";
 
 function GirasListPdfMenu({ disabled, busy, onDownload }) {
   const [open, setOpen] = useState(false);
+  const [reportKind, setReportKind] = useState("list");
   const [includeConcerts, setIncludeConcerts] = useState(true);
   const triggerRef = useRef(null);
   const panelRef = useRef(null);
@@ -33,7 +34,7 @@ function GirasListPdfMenu({ disabled, busy, onDownload }) {
     }
     const place = () => {
       const rect = triggerRef.current.getBoundingClientRect();
-      const width = 220;
+      const width = 240;
       const left = Math.min(
         Math.max(8, rect.right - width),
         window.innerWidth - width - 8,
@@ -75,7 +76,7 @@ function GirasListPdfMenu({ disabled, busy, onDownload }) {
 
   const handleDownload = async () => {
     if (busy || disabled) return;
-    await onDownload?.(includeConcerts);
+    await onDownload?.({ report: reportKind, includeConcerts });
     setOpen(false);
   };
 
@@ -95,6 +96,34 @@ function GirasListPdfMenu({ disabled, busy, onDownload }) {
         </p>
         <p className="mb-2 text-[11px] leading-snug text-slate-500">
           Exporta los programas visibles con los filtros actuales.
+        </p>
+        <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          Reporte
+        </p>
+        <div className="mb-2 flex flex-col gap-1.5">
+          <label className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-[12px] font-semibold text-slate-700 hover:bg-slate-50">
+            <input
+              type="radio"
+              name="giras-list-pdf-kind"
+              checked={reportKind === "list"}
+              onChange={() => setReportKind("list")}
+              className="accent-indigo-600"
+            />
+            Listado
+          </label>
+          <label className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-[12px] font-semibold text-slate-700 hover:bg-slate-50">
+            <input
+              type="radio"
+              name="giras-list-pdf-kind"
+              checked={reportKind === "logistics"}
+              onChange={() => setReportKind("logistics")}
+              className="accent-indigo-600"
+            />
+            Logístico
+          </label>
+        </div>
+        <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          Conciertos
         </p>
         <div className="flex flex-col gap-1.5">
           <label className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-[12px] font-semibold text-slate-700 hover:bg-slate-50">
@@ -137,6 +166,7 @@ function GirasListPdfMenu({ disabled, busy, onDownload }) {
         ref={triggerRef}
         type="button"
         onClick={() => {
+          setReportKind("list");
           setIncludeConcerts(true);
           setOpen((v) => !v);
         }}

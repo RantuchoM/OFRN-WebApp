@@ -15,6 +15,9 @@ const BODY_TEXT = [30, 41, 59];
 const MUTED_TEXT = [100, 116, 139];
 const CONCERT_FILL = [248, 250, 252];
 const WARN_TEXT = [146, 64, 14];
+const PAGE_TOP_CONT = 12;
+const PAGE_BOTTOM = 12;
+const HEIGHT_SLACK_MM = 10;
 
 const TIPO_FILL = {
   Sinfónico: [238, 242, 255],
@@ -31,7 +34,7 @@ const ESTADO_FILL = {
   Cancelada: [255, 241, 242],
 };
 
-function pdfText(value) {
+export function pdfText(value) {
   return String(value ?? "")
     .replace(/[–—]/g, "-")
     .replace(/\u00b7/g, " | ")
@@ -54,7 +57,7 @@ function normalizeFamily(value) {
     .trim();
 }
 
-function programConcerts(gira) {
+export function programConcerts(gira) {
   return (gira.eventos || [])
     .filter(
       (e) =>
@@ -81,7 +84,7 @@ function confirmedArtists(gira, rol) {
     .filter(Boolean);
 }
 
-function sourceLabels(gira, ensemblesList) {
+export function sourceLabels(gira, ensemblesList) {
   const ensembleMap = new Map(
     (Array.isArray(ensemblesList) ? ensemblesList : []).map((e) => [
       String(e.value),
@@ -120,7 +123,7 @@ function localitiesLabel(gira) {
     .join(", ");
 }
 
-function dateCell(gira) {
+export function dateCell(gira) {
   const desde = formatDdMmYyyy(gira.fecha_desde);
   const hasta = formatDdMmYyyy(gira.fecha_hasta);
   if (!desde) return "-";
@@ -128,7 +131,7 @@ function dateCell(gira) {
   return desde;
 }
 
-function tipoCell(gira) {
+export function tipoCell(gira) {
   const style = getProgramStyle(gira.tipo);
   const tipo = style.label || gira.tipo || "-";
   const estado =
@@ -137,19 +140,19 @@ function tipoCell(gira) {
   return [tipo, estado, nomen].filter(Boolean).join("\n");
 }
 
-function zonaCell(gira) {
+export function zonaCell(gira) {
   const zona = String(gira.zona || "").trim();
   const locs = localitiesLabel(gira);
   return [zona || "-", locs || "Sin localía"].join("\n");
 }
 
-function titleCell(gira) {
+export function titleCell(gira) {
   const title = String(gira.nombre_gira || "").trim() || "-";
   const sub = String(gira.subtitulo || "").trim();
   return sub ? `${title}\n${sub}` : title;
 }
 
-function artistsCell(gira) {
+export function artistsCell(gira) {
   const directors = confirmedArtists(gira, "director");
   const soloists = confirmedArtists(gira, "solista");
   const dir = directors.length ? directors.join(" | ") : "-";
@@ -162,7 +165,7 @@ function organicoCell(gira) {
   return text || "-";
 }
 
-function concertDateLabel(concert) {
+export function concertDateLabel(concert) {
   const fecha =
     formatDdMmYyyyWeekday(concert.fecha) ||
     formatDdMmYyyy(concert.fecha) ||
@@ -172,91 +175,168 @@ function concertDateLabel(concert) {
   return time ? `${fecha}  ${time}` : fecha;
 }
 
-function concertVenueLabel(concert) {
+export function concertVenueLabel(concert) {
   return String(concert.locaciones?.nombre || "").trim() || "Sin locación";
 }
 
-function concertLocalityLabel(concert) {
+export function concertLocalityLabel(concert) {
   return String(concert.locaciones?.localidades?.localidad || "").trim() || "-";
 }
 
-function rowFill(gira) {
+export function rowFill(gira) {
   if (gira.estado && ESTADO_FILL[gira.estado]) return ESTADO_FILL[gira.estado];
   return TIPO_FILL[gira.tipo] || TIPO_FILL.default;
 }
 
-function rangeLabel(dateStart, dateEnd) {
+export function rangeLabel(dateStart, dateEnd) {
   const a = formatDdMmYyyy(dateStart);
   const b = formatDdMmYyyy(dateEnd);
   if (a && b) return `${a} - ${b}`;
   return a || b || "sin rango";
 }
 
-function buildBody(giras, ensemblesList, includeConcerts) {
+function buildGiraBody(gira, ensemblesList, includeConcerts) {
   const body = [];
-  for (const gira of giras) {
-    const fill = rowFill(gira);
+  const fill = rowFill(gira);
+  body.push([
+    { content: pdfText(dateCell(gira)), styles: { fillColor: fill } },
+    { content: pdfText(tipoCell(gira)), styles: { fillColor: fill } },
+    { content: pdfText(zonaCell(gira)), styles: { fillColor: fill } },
+    {
+      content: pdfText(sourceLabels(gira, ensemblesList) || "-"),
+      styles: { fillColor: fill },
+    },
+    {
+      content: pdfText(titleCell(gira)),
+      styles: { fillColor: fill, fontStyle: "bold" },
+    },
+    { content: pdfText(artistsCell(gira)), styles: { fillColor: fill } },
+    { content: pdfText(organicoCell(gira)), styles: { fillColor: fill } },
+  ]);
+
+  if (!includeConcerts) return body;
+
+  const concerts = programConcerts(gira);
+  if (concerts.length === 0) {
     body.push([
-      { content: pdfText(dateCell(gira)), styles: { fillColor: fill } },
-      { content: pdfText(tipoCell(gira)), styles: { fillColor: fill } },
-      { content: pdfText(zonaCell(gira)), styles: { fillColor: fill } },
       {
-        content: pdfText(sourceLabels(gira, ensemblesList) || "-"),
-        styles: { fillColor: fill },
+        content: pdfText("Sin conciertos"),
+        colSpan: 7,
+        styles: {
+          fillColor: CONCERT_FILL,
+          textColor: gira.tipo === "Comisión" ? MUTED_TEXT : WARN_TEXT,
+          fontStyle: "italic",
+          fontSize: 7,
+        },
       },
-      {
-        content: pdfText(titleCell(gira)),
-        styles: { fillColor: fill, fontStyle: "bold" },
-      },
-      { content: pdfText(artistsCell(gira)), styles: { fillColor: fill } },
-      { content: pdfText(organicoCell(gira)), styles: { fillColor: fill } },
     ]);
+    return body;
+  }
 
-    if (!includeConcerts) continue;
-
-    const concerts = programConcerts(gira);
-    if (concerts.length === 0) {
-      body.push([
-        {
-          content: pdfText("Sin conciertos"),
-          colSpan: 7,
-          styles: {
-            fillColor: CONCERT_FILL,
-            textColor: gira.tipo === "Comisión" ? MUTED_TEXT : WARN_TEXT,
-            fontStyle: "italic",
-            fontSize: 7,
-          },
-        },
-      ]);
-      continue;
-    }
-
-    const concertStyles = {
-      fillColor: CONCERT_FILL,
-      textColor: MUTED_TEXT,
-      fontSize: 7.5,
-    };
-    for (const concert of concerts) {
-      body.push([
-        {
-          content: pdfText(concertDateLabel(concert)),
-          colSpan: 2,
-          styles: concertStyles,
-        },
-        {
-          content: pdfText(concertVenueLabel(concert)),
-          colSpan: 2,
-          styles: concertStyles,
-        },
-        {
-          content: pdfText(concertLocalityLabel(concert)),
-          colSpan: 3,
-          styles: concertStyles,
-        },
-      ]);
-    }
+  const concertStyles = {
+    fillColor: CONCERT_FILL,
+    textColor: MUTED_TEXT,
+    fontSize: 7.5,
+  };
+  for (const concert of concerts) {
+    body.push([
+      {
+        content: pdfText(concertDateLabel(concert)),
+        colSpan: 2,
+        styles: concertStyles,
+      },
+      {
+        content: pdfText(concertVenueLabel(concert)),
+        colSpan: 2,
+        styles: concertStyles,
+      },
+      {
+        content: pdfText(concertLocalityLabel(concert)),
+        colSpan: 3,
+        styles: concertStyles,
+      },
+    ]);
   }
   return body;
+}
+
+export function pdfPageNumber(doc) {
+  return doc.getCurrentPageInfo()?.pageNumber || doc.getNumberOfPages();
+}
+
+function measureTableHeight({ tableBase, tableHead, body, withHead }) {
+  const scratch = new jsPDF({
+    orientation: "landscape",
+    unit: "mm",
+    format: "a4",
+  });
+  autoTable(scratch, {
+    ...tableBase,
+    startY: PAGE_TOP_CONT,
+    head: tableHead,
+    showHead: withHead ? "everyPage" : "never",
+    body,
+    pageBreak: "auto",
+    didDrawPage: undefined,
+  });
+  const pages = scratch.getNumberOfPages();
+  if (pages > 1) {
+    return { pages, height: Number.POSITIVE_INFINITY };
+  }
+  return {
+    pages,
+    height: (scratch.lastAutoTable?.finalY || PAGE_TOP_CONT) - PAGE_TOP_CONT,
+  };
+}
+
+/** Dibuja cada gira en su propia tabla y la pasa entera si no entra en la página. */
+export function appendGiraTablesKeepingTogether({
+  doc,
+  bodies,
+  tableHead,
+  tableBase,
+  startY,
+  pageH,
+}) {
+  let y = startY;
+  (bodies || []).forEach((body, index) => {
+    const atPageTop = y <= PAGE_TOP_CONT + 2;
+    let withHead = index === 0 || atPageTop;
+    let measured = measureTableHeight({
+      tableBase,
+      tableHead,
+      body,
+      withHead,
+    });
+    const remaining = pageH - PAGE_BOTTOM - y;
+    const fitsHere =
+      measured.pages === 1 && measured.height + HEIGHT_SLACK_MM <= remaining;
+    if (!fitsHere && y > PAGE_TOP_CONT + 2) {
+      doc.addPage();
+      y = PAGE_TOP_CONT;
+      withHead = true;
+      measured = measureTableHeight({
+        tableBase,
+        tableHead,
+        body,
+        withHead: true,
+      });
+    }
+    const tallerThanPage =
+      measured.pages > 1 ||
+      measured.height > pageH - PAGE_BOTTOM - PAGE_TOP_CONT;
+    autoTable(doc, {
+      ...tableBase,
+      startY: y,
+      head: tableHead,
+      showHead: withHead || tallerThanPage ? "everyPage" : "never",
+      body,
+      pageBreak: tallerThanPage ? "auto" : "avoid",
+      rowPageBreak: "avoid",
+    });
+    y = doc.lastAutoTable?.finalY || y;
+  });
+  return y;
 }
 
 const TYPE_PDF_LABEL = {
@@ -359,61 +439,67 @@ export function downloadGirasListPdf({
   doc.setDrawColor(203, 213, 225);
   doc.line(PAGE_MARGIN_X, headerBottom, pageW - PAGE_MARGIN_X, headerBottom);
 
-  autoTable(doc, {
-    startY: headerBottom + 3,
-    head: [
-      [
-        "Fecha",
-        "Tipo / Nomenclador",
-        "Zona / Localía",
-        "Ensambles / Familia",
-        "Título",
-        "Directores / Solistas",
-        "Orgánico",
-      ],
+  const tableHead = [
+    [
+      "Fecha",
+      "Tipo / Nomenclador",
+      "Zona / Localía",
+      "Ensambles / Familia",
+      "Título",
+      "Directores / Solistas",
+      "Orgánico",
     ],
-    body: buildBody(list, ensemblesList, includeConcerts),
-    theme: "grid",
-    styles: {
-      font: "helvetica",
-      fontSize: 7.5,
-      cellPadding: 1.5,
-      valign: "top",
-      textColor: BODY_TEXT,
-      lineColor: [226, 232, 240],
-      lineWidth: 0.15,
-      overflow: "linebreak",
-    },
-    headStyles: {
-      fillColor: HEAD_FILL,
-      textColor: HEAD_TEXT,
-      fontStyle: "bold",
-      fontSize: 7,
-      valign: "middle",
-    },
-    columnStyles: {
-      0: { cellWidth: 24 },
-      1: { cellWidth: 32 },
-      2: { cellWidth: 36 },
-      3: { cellWidth: 38 },
-      4: { cellWidth: 62 },
-      5: { cellWidth: 52 },
-      6: { cellWidth: 33 },
-    },
-    margin: { left: PAGE_MARGIN_X, right: PAGE_MARGIN_X, top: 12, bottom: 12 },
-    didDrawPage: (data) => {
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(7.5);
-      doc.setTextColor(...MUTED_TEXT);
-      const page = data.pageNumber;
-      doc.text(
-        `OFRN  |  Programas  |  ${concertsLabel}`,
-        PAGE_MARGIN_X,
-        pageH - 6,
-      );
-      doc.text(String(page), pageW - PAGE_MARGIN_X, pageH - 6, {
-        align: "right",
-      });
+  ];
+  appendGiraTablesKeepingTogether({
+    doc,
+    bodies: list.map((gira) =>
+      buildGiraBody(gira, ensemblesList, includeConcerts),
+    ),
+    tableHead,
+    startY: headerBottom + 3,
+    pageH,
+    tableBase: {
+      theme: "grid",
+      styles: {
+        font: "helvetica",
+        fontSize: 7.5,
+        cellPadding: 1.5,
+        valign: "top",
+        textColor: BODY_TEXT,
+        lineColor: [226, 232, 240],
+        lineWidth: 0.15,
+        overflow: "linebreak",
+      },
+      headStyles: {
+        fillColor: HEAD_FILL,
+        textColor: HEAD_TEXT,
+        fontStyle: "bold",
+        fontSize: 7,
+        valign: "middle",
+      },
+      columnStyles: {
+        0: { cellWidth: 24 },
+        1: { cellWidth: 32 },
+        2: { cellWidth: 36 },
+        3: { cellWidth: 38 },
+        4: { cellWidth: 62 },
+        5: { cellWidth: 52 },
+        6: { cellWidth: 33 },
+      },
+      margin: { left: PAGE_MARGIN_X, right: PAGE_MARGIN_X, top: 12, bottom: 12 },
+      didDrawPage: () => {
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7.5);
+        doc.setTextColor(...MUTED_TEXT);
+        doc.text(
+          `OFRN  |  Programas  |  ${concertsLabel}`,
+          PAGE_MARGIN_X,
+          pageH - 6,
+        );
+        doc.text(String(pdfPageNumber(doc)), pageW - PAGE_MARGIN_X, pageH - 6, {
+          align: "right",
+        });
+      },
     },
   });
 

@@ -99,6 +99,10 @@ import {
   buildGirasListPdfFilterSummary,
   downloadGirasListPdf,
 } from "../../utils/girasListPdf";
+import {
+  downloadGirasLogisticsPdf,
+  loadGirasLogisticsPdfRows,
+} from "../../utils/girasLogisticsPdf";
 
 function readCachedGirasVista() {
   try {
@@ -1321,14 +1325,24 @@ export default function GirasView({ supabase, trigger = 0 }) {
     if (editingId && mode !== "LIST" && mode !== "EDICION") closeForm();
   }, [mode, editingId]);
 
-  const handleCommentNavigation = (type, entityId) => {
-    const currentGira = giras.find((g) => g.id === globalCommentsGiraId);
+  const handleCommentNavigation = (giraIdOrType, view, subTab) => {
+    const targetGiraId = giraIdOrType || globalCommentsGiraId;
+    const currentGira = giras.find(
+      (g) => String(g.id) === String(targetGiraId),
+    );
     if (!currentGira) return;
     setGlobalCommentsGiraId(null);
-    if (type === "EVENTO") updateView("AGENDA", currentGira.id);
-    else if (type === "OBRA") updateView("REPERTOIRE", currentGira.id);
-    else if (type === "HABITACION")
-      updateView("LOGISTICS", currentGira.id, "rooming");
+    const targetView =
+      view === "EVENTO"
+        ? "AGENDA"
+        : view === "OBRA"
+          ? "REPERTOIRE"
+          : view === "HABITACION"
+            ? "LOGISTICS"
+            : view || "AGENDA";
+    const targetSubTab =
+      subTab || (targetView === "LOGISTICS" ? "rooming" : null);
+    updateView(targetView, currentGira.id, targetSubTab);
   };
 
   const [resolvedRoster, setResolvedRoster] = useState(null);
@@ -1347,28 +1361,44 @@ export default function GirasView({ supabase, trigger = 0 }) {
       canSeeCanceladas,
     });
 
-  const handleDownloadListPdf = async (includeConcerts = true) => {
+  const handleDownloadListPdf = async ({
+    report = "list",
+    includeConcerts = true,
+  } = {}) => {
     if (!filteredGiras.length) {
       toast.error("No hay programas para exportar");
       return;
     }
     setListPdfBusy(true);
     try {
+      const filterSummary = buildGirasListPdfFilterSummary({
+        filterType,
+        filterStatus,
+        selectedFilterEnsamble,
+        filterZonas,
+        zonaFilterOptions,
+        filterLocalidades,
+        localidadFilterOptions,
+      });
+      if (report === "logistics") {
+        const rows = await loadGirasLogisticsPdfRows(supabase, filteredGiras);
+        await downloadGirasLogisticsPdf({
+          rows,
+          ensemblesList,
+          includeConcerts,
+          dateStart: filterDateStart,
+          dateEnd: filterDateEnd,
+          filterSummary,
+        });
+        return;
+      }
       await downloadGirasListPdf({
         giras: filteredGiras,
         ensemblesList,
         includeConcerts,
         dateStart: filterDateStart,
         dateEnd: filterDateEnd,
-        filterSummary: buildGirasListPdfFilterSummary({
-          filterType,
-          filterStatus,
-          selectedFilterEnsamble,
-          filterZonas,
-          zonaFilterOptions,
-          filterLocalidades,
-          localidadFilterOptions,
-        }),
+        filterSummary,
       });
     } catch (err) {
       console.error("[GirasView] PDF listado:", err);
@@ -2209,20 +2239,14 @@ export default function GirasView({ supabase, trigger = 0 }) {
         />
       )}
       {commentsState && (
-        <div
-          className="fixed inset-0 z-50 flex justify-end bg-black/20 backdrop-blur-[1px]"
-          onClick={() => setCommentsState(null)}
-        >
-          <div onClick={(e) => e.stopPropagation()} className="h-full">
-            <CommentsManager
-              supabase={supabase}
-              entityType={commentsState.type}
-              entityId={commentsState.id}
-              title={commentsState.title}
-              onClose={() => setCommentsState(null)}
-            />
-          </div>
-        </div>
+        <CommentsManager
+          supabase={supabase}
+          entityType={commentsState.type}
+          entityId={commentsState.id}
+          title={commentsState.title}
+          focusThreadId={commentsState.threadId}
+          onClose={() => setCommentsState(null)}
+        />
       )}
     </div>
   );

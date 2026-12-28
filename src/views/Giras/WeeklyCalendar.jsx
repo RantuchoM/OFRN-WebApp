@@ -733,20 +733,14 @@ export default function WeeklyCalendar({
 
       {/* 3. PANEL LATERAL DE COMENTARIOS */}
       {commentsState && isEditor && (
-        <div
-          className="fixed inset-0 z-[70] flex justify-end bg-black/20 backdrop-blur-[1px]"
-          onClick={() => setCommentsState(null)}
-        >
-          <div onClick={(e) => e.stopPropagation()} className="h-full">
-            <CommentsManager
-              supabase={supabase}
-              entityType={commentsState.type}
-              entityId={commentsState.id}
-              title={commentsState.title}
-              onClose={() => setCommentsState(null)}
-            />
-          </div>
-        </div>
+        <CommentsManager
+          supabase={supabase}
+          entityType={commentsState.type}
+          entityId={commentsState.id}
+          title={commentsState.title}
+          focusThreadId={commentsState.threadId}
+          onClose={() => setCommentsState(null)}
+        />
       )}
     </div>
   );

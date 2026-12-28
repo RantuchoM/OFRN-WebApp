@@ -1,529 +1,125 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { format } from "date-fns";
 import {
-  IconCheckCircle,
-  IconX,
-  IconLoader,
   IconAlertCircle,
   IconArrowRight,
-  IconArchive,
-  IconClock,
-  IconEdit,
-  IconSend,
   IconAtSign,
-  IconLink,
   IconBed,
-  IconMusic,
   IconCalendar,
-  IconUser,
+  IconCheckCircle,
   IconEye,
   IconEyeOff,
+  IconLink,
+  IconLoader,
   IconMessageCircle,
+  IconMusic,
+  IconSearch,
+  IconX,
 } from "../ui/Icons";
-import { format, isBefore, isToday, addDays, parseISO } from "date-fns";
-import { es } from "date-fns/locale";
 import { useAuth } from "../../context/AuthContext";
 import { useConfirmDialog } from "../../hooks/useConfirmDialog";
+import {
+  buildCommentLecturaRows,
+  buildEntityReadMap,
+  buildTopicThreads,
+  collectDescendantIds,
+  COMMENT_AUTHOR_EMBED,
+  commentLecturaTipos,
+  commentNavigateTarget,
+  countUnreadCommentThreads,
+  extractMentionIds,
+  getCommentEntityKey,
+  getThreadLastReadAt,
+  normalizeCommentEntityType,
+  normalizeCommentId,
+  parseHiloParam,
+  sortInboxThreads,
+  threadHasUnread,
+  threadHasUnreadMention,
+  threadIsMine,
+  threadMatchesHilo,
+  threadMatchesSearch,
+  threadMentionsUser,
+} from "../../utils/commentThreads";
+import {
+  CommentComposer,
+  CommentDeadline,
+  CommentMessageNode,
+  ImageLightbox,
+} from "./commentUi";
+import CommentsManager from "./CommentsManager";
 
-// --- HELPER PARA NORMALIZAR IDs ---
-const normalizeId = (id) => {
-  if (id === null || id === undefined) return "";
-  return String(id).trim();
+const ENTITY_LABELS = {
+  GIRA: "Gira",
+  EVENTO: "Evento",
+  OBRA: "Obra",
+  HABITACION: "Habitación",
 };
 
-const getThreadKey = (tipo, id) => {
-  return `${tipo}_${normalizeId(id)}`;
-};
-
-// --- COMPONENTE DE AVATAR ---
-const UserAvatar = ({ user, size = "sm", onClick }) => {
-  if (!user)
-    return (
-      <div
-        className={`rounded-full bg-slate-200 flex items-center justify-center ${size === "sm" ? "w-6 h-6" : "w-8 h-8"}`}
-      >
-        <IconUser size={size === "sm" ? 14 : 16} className="text-slate-400" />
-      </div>
-    );
-
-  const initials =
-    `${user.nombre?.[0] || ""}${user.apellido?.[0] || ""}`.toUpperCase();
-  const bgColor = user.avatar_color || "#6366f1";
-  const hasImage = !!user.avatar_url;
-
-  return (
-    <div
-      onClick={(e) => {
-        if (hasImage && onClick) {
-          e.stopPropagation();
-          onClick(user.avatar_url);
-        }
-      }}
-      className={`rounded-full flex items-center justify-center text-white font-bold shrink-0 overflow-hidden border border-white shadow-sm transition-transform hover:scale-105 
-          ${size === "sm" ? "w-6 h-6 text-[9px]" : "w-8 h-8 text-xs"}
-          ${hasImage ? "cursor-zoom-in" : "cursor-default"}
-      `}
-      style={{ backgroundColor: hasImage ? "transparent" : bgColor }}
-      title={hasImage ? "Clic para ampliar" : ""}
-    >
-      {hasImage ? (
-        <img
-          src={user.avatar_url}
-          alt={initials}
-          className="w-full h-full object-cover"
-        />
-      ) : (
-        <span>{initials}</span>
-      )}
-    </div>
-  );
-};
-
-// --- NUEVO COMPONENTE RECURSIVO PARA MENSAJES (Tree Node) ---
-const MessageNode = ({
-  msg,
-  user,
-  isAdmin,
-  lastReadAt,
-  onDelete,
-  onPreviewImage,
-  isChild = false,
-}) => {
-  const isMine = msg.id_autor === user.id;
-  const isMsgUnread = new Date(msg.created_at) > lastReadAt;
-
-  return (
-    <div
-      className={`flex flex-col ${isChild ? "ml-6 mt-1 pl-3 border-l-2 border-slate-100" : "mt-2"}`}
-    >
-      <div
-        className={`flex gap-3 group/msg transition-colors rounded p-2 -mx-1 ${isMsgUnread ? "bg-blue-50/50" : ""}`}
-      >
-        {/* AVATAR */}
-        <div className="mt-0.5">
-          <UserAvatar
-            user={msg.integrantes}
-            size={isChild ? "sm" : "sm"} // Siempre sm en lista compacta
-            onClick={onPreviewImage}
-          />
-        </div>
-
-        {/* CONTENIDO */}
-        <div className="flex-1 flex flex-col gap-0.5 min-w-0">
-          <div className="flex justify-between items-baseline">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span
-                className={`text-xs font-bold ${isMine ? "text-indigo-700" : "text-slate-700"}`}
-              >
-                {msg.integrantes?.nombre} {msg.integrantes?.apellido}
-              </span>
-              <span className="text-[10px] text-slate-400">
-                {format(new Date(msg.created_at), "dd/MM HH:mm", {
-                  locale: es,
-                })}
-              </span>
-              {isMsgUnread && (
-                <span className="w-1.5 h-1.5 bg-blue-400 rounded-full shrink-0"></span>
-              )}
-            </div>
-
-            {(isMine || isAdmin) && (
-              <button
-                onClick={() => onDelete(msg.id)}
-                className="opacity-0 group-hover/msg:opacity-100 text-slate-300 hover:text-red-400 transition-opacity p-1"
-                title="Eliminar mensaje"
-              >
-                <IconArchive size={12} />
-              </button>
-            )}
-          </div>
-
-          <p className="text-sm text-slate-600 whitespace-pre-wrap break-words">
-            {msg.contenido}
-          </p>
-        </div>
-      </div>
-
-      {/* RECURSIVIDAD: Renderizar hijos si existen */}
-      {msg.children && msg.children.length > 0 && (
-        <div className="flex flex-col">
-          {msg.children.map((child) => (
-            <MessageNode
-              key={child.id}
-              msg={child}
-              user={user}
-              isAdmin={isAdmin}
-              lastReadAt={lastReadAt}
-              onDelete={onDelete}
-              onPreviewImage={onPreviewImage}
-              isChild={true}
-            />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-};
-
-// --- COMPONENTE DE HILO (CONTENEDOR DE CONTEXTO) ---
-const GlobalThreadItem = ({
-  thread,
-  user,
-  isAdmin,
-  onReply,
-  onResolve,
-  onDelete,
-  onUpdateDate,
-  onNavigate,
-  onMarkRead,
-  onMarkUnread,
-  editingDateId,
-  setEditingDateId,
-  isGlobalView,
-  lastReadMap,
-  onPreviewImage,
-}) => {
-  const contextData = thread.contextData;
-  const messages = thread.messages; // Lista plana original
-
-  // Encontrar el último mensaje real para la fecha límite
-  const lastMessage = messages[messages.length - 1];
-
-  const threadKey = getThreadKey(
-    contextData.entidad_tipo,
-    contextData.entidad_id,
-  );
-
-  const lastReadAt = lastReadMap[threadKey]
-    ? new Date(lastReadMap[threadKey])
-    : new Date(0);
-
-  const hasUnreadMessages = messages.some(
-    (m) => new Date(m.created_at) > lastReadAt,
-  );
-
-  const isMentionedInThread = messages.some((m) =>
-    m.etiquetados?.includes(user.id),
-  );
-
-  // --- LÓGICA DE ÁRBOL ---
-  // Convertimos la lista plana 'messages' en un árbol basado en parent_id
-  const rootMessages = React.useMemo(() => {
-    const map = {};
-    const roots = [];
-    // 1. Inicializar mapa
-    messages.forEach((m) => {
-      map[m.id] = { ...m, children: [] };
-    });
-    // 2. Conectar padres e hijos
-    messages.forEach((m) => {
-      if (m.parent_id && map[m.parent_id]) {
-        map[m.parent_id].children.push(map[m.id]);
-      } else {
-        roots.push(map[m.id]);
-      }
-    });
-    // 3. Retornar raíces (ordenadas por fecha si es necesario, aunque ya vienen ordenadas del query)
-    return roots;
-  }, [messages]);
-
-  const [tempDate, setTempDate] = useState(
-    lastMessage.fecha_limite ? lastMessage.fecha_limite.split("T")[0] : "",
-  );
-
-  useEffect(() => {
-    setTempDate(
-      lastMessage.fecha_limite ? lastMessage.fecha_limite.split("T")[0] : "",
-    );
-  }, [lastMessage.fecha_limite]);
-
-  const handleSaveDate = () => {
-    onUpdateDate(lastMessage.id, tempDate);
-    setEditingDateId(null);
-  };
-
-  const handleClearDate = () => {
-    onUpdateDate(lastMessage.id, null);
-    setEditingDateId(null);
-  };
-
-  const getContextIcon = (type) => {
-    if (type === "EVENTO") return <IconCalendar size={14} />;
-    if (type === "OBRA") return <IconMusic size={14} />;
-    if (type === "HABITACION") return <IconBed size={14} />;
-    return <IconLink size={14} />;
-  };
-
-  const handleNavigate = () => {
-    if (!onNavigate) return;
-    if (hasUnreadMessages) onMarkRead(thread);
-
-    let targetView = "AGENDA";
-    if (contextData.entidad_tipo === "OBRA") targetView = "REPERTOIRE";
-    if (contextData.entidad_tipo === "HABITACION") targetView = "LOGISTICS";
-    if (contextData.entidad_tipo === "GIRA") targetView = "AGENDA";
-
-    const targetGiraId =
-      contextData.gira_id ||
-      (contextData.entidad_tipo === "GIRA" ? contextData.entidad_id : null);
-
-    if (targetGiraId) {
-      onNavigate(targetGiraId, targetView);
-    } else {
-      alert("No se pudo determinar la gira asociada.");
+const attachTreeChildren = (messages, rootId) => {
+  const map = {};
+  messages.forEach((msg) => {
+    map[msg.id] = { ...msg, children: [] };
+  });
+  messages.forEach((msg) => {
+    if (msg.parent_id && map[msg.parent_id]) {
+      map[msg.parent_id].children.push(map[msg.id]);
     }
-  };
-
-  let deadlineClass = "bg-slate-100 text-slate-500 border-slate-200";
-  if (lastMessage.fecha_limite && !lastMessage.resuelto) {
-    const d = parseISO(lastMessage.fecha_limite);
-    const now = new Date();
-    if (isBefore(d, new Date(now.setHours(0, 0, 0, 0))))
-      deadlineClass = "bg-red-100 text-red-600 border-red-200 font-bold";
-    else if (isToday(d))
-      deadlineClass =
-        "bg-orange-100 text-orange-600 border-orange-200 font-bold";
-    else if (isBefore(d, addDays(now, 3)))
-      deadlineClass = "bg-amber-100 text-amber-600 border-amber-200";
-    else deadlineClass = "bg-indigo-50 text-indigo-600 border-indigo-200";
-  }
-
-  return (
-    <div
-      className={`bg-white rounded-lg border shadow-sm flex flex-col transition-all hover:shadow-md relative ${
-        hasUnreadMessages
-          ? "border-l-4 border-l-blue-500 ring-1 ring-blue-50"
-          : isMentionedInThread
-            ? "border-l-4 border-l-indigo-300"
-            : "border-slate-200"
-      }`}
-    >
-      {hasUnreadMessages && (
-        <span className="absolute -top-1 -left-1 w-3 h-3 bg-blue-500 rounded-full border-2 border-white shadow-sm z-10 animate-pulse"></span>
-      )}
-
-      {/* HEADER CONTEXTO */}
-      <div
-        className={`p-3 border-b border-slate-100 flex justify-between items-start rounded-t-lg ${
-          hasUnreadMessages ? "bg-blue-50/30" : "bg-slate-50/50"
-        }`}
-      >
-        <div className="flex flex-col gap-1 max-w-[70%]">
-          <div className="flex items-center gap-2 flex-wrap text-[10px] uppercase font-bold text-slate-400">
-            {isGlobalView && contextData.nombre_gira ? (
-              <>
-                <span className="text-indigo-600 bg-indigo-50 px-1.5 rounded">
-                  {contextData.nombre_gira}
-                </span>
-                {contextData.nomenclador && (
-                  <span className="text-slate-500 hidden sm:inline">
-                    {contextData.nomenclador}
-                  </span>
-                )}
-                <span>•</span>
-              </>
-            ) : null}
-            <span>{contextData.entidad_tipo}</span>
-          </div>
-          <span
-            className={`text-sm truncate ${
-              hasUnreadMessages
-                ? "font-black text-slate-900"
-                : "font-bold text-slate-700"
-            }`}
-            title={contextData.contexto || "General"}
-          >
-            {contextData.contexto || "General"}
-          </span>
-        </div>
-
-        <div className="flex gap-1 shrink-0">
-          {hasUnreadMessages ? (
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                onMarkRead(thread);
-              }}
-              className="p-1.5 rounded bg-white text-blue-500 hover:bg-blue-100 border border-blue-100 transition-all mr-1"
-              title="Marcar como Leído"
-            >
-              <IconEye size={16} />
-            </button>
-          ) : (
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                onMarkUnread(thread);
-              }}
-              className="p-1.5 rounded text-slate-300 hover:text-blue-500 hover:bg-blue-50 transition-all mr-1"
-              title="Marcar como No Leído"
-            >
-              <IconEyeOff size={16} />
-            </button>
-          )}
-
-          {onNavigate && (
-            <button
-              onClick={handleNavigate}
-              className="p-1.5 rounded bg-slate-50 text-slate-500 hover:bg-indigo-50 hover:text-indigo-600 border border-transparent hover:border-indigo-100 transition-all mr-1"
-              title="Ir al detalle"
-            >
-              {getContextIcon(contextData.entidad_tipo)}
-            </button>
-          )}
-
-          <button
-            onClick={() => onReply(thread)}
-            className="p-1.5 rounded hover:bg-indigo-50 text-indigo-500"
-            title="Responder al hilo"
-          >
-            <IconArrowRight size={16} />
-          </button>
-
-          <button
-            onClick={() => onResolve(thread)}
-            className="p-1.5 rounded hover:bg-emerald-50 text-slate-300 hover:text-emerald-600"
-            title="Resolver Hilo Completo"
-          >
-            <IconCheckCircle size={16} />
-          </button>
-        </div>
-      </div>
-
-      {/* BODY: RENDERIZADO DE ÁRBOL DE MENSAJES */}
-      <div className="p-3 flex flex-col pb-1">
-        {rootMessages.length === 0 && (
-          <p className="text-xs text-slate-400 italic">Hilo vacío</p>
-        )}
-        {rootMessages.map((msgNode) => (
-          <MessageNode
-            key={msgNode.id}
-            msg={msgNode}
-            user={user}
-            isAdmin={isAdmin}
-            lastReadAt={lastReadAt}
-            onDelete={onDelete}
-            onPreviewImage={onPreviewImage}
-            isChild={false} // Raíz
-          />
-        ))}
-      </div>
-
-      {/* FOOTER */}
-      <div className="px-3 py-2 border-t border-slate-50 flex justify-between items-center bg-slate-50/30 rounded-b-lg">
-        <div className="flex items-center gap-2">
-          <div className="flex items-center group/date">
-            {editingDateId === thread.key ? (
-              <div className="flex items-center gap-1 bg-white border border-indigo-300 rounded px-1 shadow-sm z-10 animate-in zoom-in-95">
-                <input
-                  type="date"
-                  className="text-[10px] py-0.5 bg-transparent outline-none w-24"
-                  value={tempDate}
-                  onChange={(e) => setTempDate(e.target.value)}
-                  onBlur={handleSaveDate}
-                  onKeyDown={(e) => e.key === "Enter" && handleSaveDate()}
-                  autoFocus
-                />
-                <button
-                  onMouseDown={handleClearDate}
-                  className="text-red-400 hover:text-red-600 p-0.5 hover:bg-red-50 rounded"
-                >
-                  <IconX size={12} />
-                </button>
-              </div>
-            ) : (
-              <div
-                className={`text-[9px] px-1.5 py-0.5 rounded border flex items-center gap-1 cursor-pointer hover:shadow-sm transition-colors ${deadlineClass}`}
-                onClick={() => {
-                  if (messages.some((m) => m.id_autor === user.id) || isAdmin)
-                    setEditingDateId(thread.key);
-                }}
-                title="Clic para editar fecha límite del hilo"
-              >
-                <IconClock size={10} />
-                {lastMessage.fecha_limite
-                  ? `Vence: ${format(
-                      parseISO(lastMessage.fecha_limite),
-                      "dd/MM",
-                    )}`
-                  : "Fecha límite"}
-                {(messages.some((m) => m.id_autor === user.id) || isAdmin) && (
-                  <IconEdit
-                    size={8}
-                    className="opacity-0 group-hover/date:opacity-50 ml-1"
-                  />
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-        {isMentionedInThread && (
-          <span className="text-[9px] bg-indigo-600 text-white px-2 py-0.5 rounded-full font-bold flex items-center gap-1">
-            <IconAtSign size={10} /> Para mí
-          </span>
-        )}
-      </div>
-    </div>
-  );
+  });
+  return map[rootId] || { ...messages[0], children: [] };
 };
 
-// --- COMPONENTE PRINCIPAL (VIEWER) ---
 export default function GlobalCommentsViewer({
   supabase,
   giraId = null,
   onClose,
   onNavigate,
   onCountsChange,
+  variant = "modal",
+  initialHilo = null,
 }) {
   const { user, isAdmin } = useAuth();
   const { confirm, dialog } = useConfirmDialog();
+  const isPage = variant === "page";
 
   const [threads, setThreads] = useState([]);
-  const [filteredThreads, setFilteredThreads] = useState([]);
   const [loading, setLoading] = useState(false);
   const [lastReadMap, setLastReadMap] = useState({});
-
   const [filterMentioned, setFilterMentioned] = useState(false);
   const [filterUnread, setFilterUnread] = useState(false);
-
-  const [replyingThread, setReplyingThread] = useState(null);
-  const [newResponse, setNewResponse] = useState("");
-  const [sending, setSending] = useState(false);
-  const [editingDateId, setEditingDateId] = useState(null);
+  const [filterMine, setFilterMine] = useState(false);
+  const [filterType, setFilterType] = useState("");
+  const [filterGira, setFilterGira] = useState("");
+  const [search, setSearch] = useState("");
+  const [viewMode, setViewMode] = useState("pending");
   const [usersList, setUsersList] = useState([]);
-
-  // Visor de imagen
   const [previewImage, setPreviewImage] = useState(null);
   const [currentUserData, setCurrentUserData] = useState(null);
-
-  const [mentionQuery, setMentionQuery] = useState(null);
-  const [showMentions, setShowMentions] = useState(false);
-  const replyInputRef = useRef(null);
-
+  const [editingDateId, setEditingDateId] = useState(null);
+  const [replyingKey, setReplyingKey] = useState(null);
+  const [replyText, setReplyText] = useState("");
+  const [replyDeadline, setReplyDeadline] = useState("");
+  const [sending, setSending] = useState(false);
+  const [expanded, setExpanded] = useState({});
+  const [conversation, setConversation] = useState(null);
   const [counts, setCounts] = useState({ total: 0, mentioned: 0 });
+  const threadRefs = useRef({});
+  const hilo = parseHiloParam(initialHilo);
 
   useEffect(() => {
     fetchGlobalComments();
     fetchUsers();
-  }, [giraId]);
+  }, [giraId, viewMode]);
 
   useEffect(() => {
-    let result = threads;
-    if (filterMentioned) {
-      result = result.filter((t) =>
-        t.messages.some((m) => m.etiquetados?.includes(user.id)),
-      );
-    }
-    if (filterUnread) {
-      result = result.filter((t) => {
-        const key = t.key;
-        const lastRead = lastReadMap[key]
-          ? new Date(lastReadMap[key])
-          : new Date(0);
-        return t.messages.some((m) => new Date(m.created_at) > lastRead);
-      });
-    }
-    setFilteredThreads(result);
-  }, [filterMentioned, filterUnread, threads, user.id, lastReadMap]);
+    if (!hilo) return;
+    const match = threads.find((thread) => threadMatchesHilo(thread, hilo));
+    if (!match) return;
+    setExpanded((prev) => ({ ...prev, [match.key]: true }));
+    const node = threadRefs.current[match.key];
+    if (node) node.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [hilo, threads]);
 
   const fetchUsers = async () => {
     const { data } = await supabase
@@ -532,7 +128,7 @@ export default function GlobalCommentsViewer({
       .order("nombre");
     if (data) {
       setUsersList(data);
-      const me = data.find((u) => u.id === user.id);
+      const me = data.find((u) => String(u.id) === String(user.id));
       if (me) setCurrentUserData(me);
     }
   };
@@ -542,204 +138,49 @@ export default function GlobalCommentsViewer({
     try {
       let query = supabase
         .from("sistema_comentarios")
-        .select("*, integrantes(nombre, apellido, avatar_url, avatar_color)")
-        .eq("resuelto", false)
-        .eq("deleted", false)
+        .select(`*, ${COMMENT_AUTHOR_EMBED}`)
         .order("created_at", { ascending: true });
 
-      const { data: allComments } = await query;
-      let rawComments = allComments || [];
+      if (viewMode === "pending") {
+        query = query.eq("resuelto", false).eq("deleted", false);
+      } else {
+        query = query.or("resuelto.eq.true,deleted.eq.true");
+      }
+
+      const { data: allComments, error: commentsError } = await query;
+      if (commentsError) throw commentsError;
+      let rawComments = (allComments || []).map((comment) => ({
+        ...comment,
+        entidad_tipo: normalizeCommentEntityType(comment.entidad_tipo),
+      }));
 
       const { data: readings } = await supabase
         .from("comentarios_lecturas")
         .select("entidad_tipo, entidad_id, last_read_at")
         .eq("user_id", user.id);
 
-      const readingsMap = {};
-      readings?.forEach((r) => {
-        readingsMap[getThreadKey(r.entidad_tipo, r.entidad_id)] =
-          r.last_read_at;
-      });
-
+      const readingsMap = buildEntityReadMap(readings);
       setLastReadMap(readingsMap);
 
-      if (giraId) {
-        const contextMap = await buildContextMapForGira(giraId);
-        const normalizedGiraId = normalizeId(giraId);
+      rawComments = await enrichComments(rawComments, giraId);
 
-        rawComments = rawComments.filter((c) => {
-          if (
-            c.entidad_tipo === "PROGRAMA" && // CAMBIO: Usamos PROGRAMA como estándar
-            normalizeId(c.entidad_id) === normalizedGiraId
-          ) {
-            c.contexto = "General de Gira";
-            return true;
-          }
-          // Compatibilidad: algunos registros viejos pueden tener "GIRA"
-          if (
-            c.entidad_tipo === "GIRA" &&
-            normalizeId(c.entidad_id) === normalizedGiraId
-          ) {
-            c.contexto = "General de Gira";
-            return true;
-          }
+      const topicThreads = buildTopicThreads(rawComments).map((thread) => ({
+        ...thread,
+        contextData: thread.root,
+      }));
 
-          const key = getThreadKey(c.entidad_tipo, c.entidad_id);
-          if (contextMap[key]) {
-            c.contexto = contextMap[key];
-            return true;
-          }
-          return false;
-        });
-      } else {
-        // --- VISTA GLOBAL (Sin giraId) ---
-        const eventIds = rawComments
-          .filter((c) => c.entidad_tipo === "EVENTO")
-          .map((c) => c.entidad_id);
-        const workIds = rawComments
-          .filter((c) => c.entidad_tipo === "OBRA")
-          .map((c) => c.entidad_id);
-        const roomIds = rawComments
-          .filter((c) => c.entidad_tipo === "HABITACION")
-          .map((c) => c.entidad_id);
+      const sorted = sortInboxThreads(topicThreads, readingsMap, user.id);
+      setThreads(sorted);
 
-        // Carga de contextos para vista global
-        const { data: progs } = await supabase
-          .from("programas")
-          .select("id, nombre_gira, nomenclador, mes_letra");
-        const progMap = {};
-        progs?.forEach((p) => (progMap[p.id] = p));
-        const contextMap = {};
-
-        if (eventIds.length > 0) {
-          const { data: evs } = await supabase
-            .from("eventos")
-            .select("id, descripcion, fecha, id_gira")
-            .in("id", eventIds);
-          evs?.forEach((e) => {
-            contextMap[getThreadKey("EVENTO", e.id)] = {
-              contexto: `${e.descripcion} (${format(
-                new Date(e.fecha),
-                "dd/MM",
-              )})`,
-              gira_id: e.id_gira,
-            };
-          });
-        }
-
-        if (workIds.length > 0) {
-          const { data: reps } = await supabase
-            .from("repertorio_obras")
-            .select(
-              `id, programas_repertorios ( id_programa ), obras ( titulo, obras_compositores ( compositores ( nombre, apellido ) ) )`,
-            )
-            .in("id", workIds);
-
-          reps?.forEach((r) => {
-            const obraData = r.obras;
-            const titulo = obraData?.titulo || "Sin Título";
-            let autorString = "";
-            const compositores = obraData?.obras_compositores || [];
-            if (compositores.length > 0 && compositores[0].compositores) {
-              const comp = compositores[0].compositores;
-              autorString = ` (${comp.apellido}, ${comp.nombre})`;
-            }
-            const tourId = r.programas_repertorios?.id_programa;
-            contextMap[getThreadKey("OBRA", r.id)] = {
-              contexto: `Obra: ${titulo}${autorString}`,
-              gira_id: tourId,
-            };
-          });
-        }
-
-        if (roomIds.length > 0) {
-          const { data: rooms } = await supabase
-            .from("hospedaje_habitaciones")
-            .select(
-              "id, orden, programas_hospedajes(id_programa, hoteles(nombre))",
-            )
-            .in("id", roomIds);
-          rooms?.forEach((r) => {
-            contextMap[getThreadKey("HABITACION", r.id)] = {
-              contexto: `Hab. ${r.orden} (${r.programas_hospedajes?.hoteles?.nombre})`,
-              gira_id: r.programas_hospedajes?.id_programa,
-            };
-          });
-        }
-
-        rawComments = rawComments.map((c) => {
-          let info = {
-            contexto: `${c.entidad_tipo} #${c.entidad_id}`,
-            gira_id: null,
-          };
-          if (c.entidad_tipo === "PROGRAMA" || c.entidad_tipo === "GIRA") {
-            info.gira_id = parseInt(c.entidad_id);
-            info.contexto = "General";
-          } else {
-            const key = getThreadKey(c.entidad_tipo, c.entidad_id);
-            if (contextMap[key]) info = contextMap[key];
-          }
-
-          const progData = progMap[info.gira_id];
-          return {
-            ...c,
-            contexto: info.contexto,
-            gira_id: info.gira_id,
-            nombre_gira: progData ? progData.nombre_gira : "Sin Asignar",
-            nomenclador: progData
-              ? `${progData.mes_letra} | ${progData.nomenclador}`
-              : "",
-          };
-        });
+      if (viewMode === "pending") {
+        const nextCounts = countUnreadCommentThreads(
+          rawComments,
+          readings,
+          user.id,
+        );
+        setCounts(nextCounts);
+        if (onCountsChange) onCountsChange(nextCounts);
       }
-
-      const threadsMap = rawComments.reduce((acc, comment) => {
-        // Agrupar por Entidad (Contexto)
-        const key = getThreadKey(comment.entidad_tipo, comment.entidad_id);
-        if (!acc[key]) {
-          acc[key] = { key, contextData: { ...comment }, messages: [] };
-        }
-        acc[key].messages.push(comment);
-        return acc;
-      }, {});
-
-      const sortedThreads = Object.values(threadsMap).sort((a, b) => {
-        const dateA = new Date(a.messages[a.messages.length - 1].created_at);
-        const dateB = new Date(b.messages[b.messages.length - 1].created_at);
-        return dateB - dateA;
-      });
-
-      setThreads(sortedThreads);
-
-      let unreadThreadCount = 0;
-      let unreadMentionCount = 0;
-
-      sortedThreads.forEach((t) => {
-        const key = t.key;
-        const lastRead = readingsMap[key]
-          ? new Date(readingsMap[key])
-          : new Date(0);
-
-        const hasUnread = t.messages.some(
-          (m) => new Date(m.created_at) > lastRead,
-        );
-        if (hasUnread) unreadThreadCount++;
-
-        const hasUnreadMention = t.messages.some(
-          (m) =>
-            m.etiquetados?.includes(user.id) &&
-            m.id_autor !== user.id &&
-            new Date(m.created_at) > lastRead,
-        );
-        if (hasUnreadMention) unreadMentionCount++;
-      });
-
-      setCounts({ total: unreadThreadCount, mentioned: unreadMentionCount });
-      if (onCountsChange)
-        onCountsChange({
-          total: unreadThreadCount,
-          mentioned: unreadMentionCount,
-        });
     } catch (err) {
       console.error(err);
     } finally {
@@ -747,165 +188,281 @@ export default function GlobalCommentsViewer({
     }
   };
 
-  const buildContextMapForGira = async (targetId) => {
-    const map = {};
-    const { data: evs } = await supabase
-      .from("eventos")
-      .select("id, descripcion, fecha")
-      .eq("id_gira", targetId);
-    evs?.forEach((e) => {
-      map[getThreadKey("EVENTO", e.id)] = `${e.descripcion} (${format(
-        new Date(e.fecha),
-        "dd/MM",
-      )})`;
-    });
+  const enrichComments = async (rawComments, scopedGiraId) => {
+    const eventIds = [
+      ...new Set(
+        rawComments
+          .filter((c) => c.entidad_tipo === "EVENTO")
+          .map((c) => c.entidad_id),
+      ),
+    ];
+    const workIds = [
+      ...new Set(
+        rawComments
+          .filter((c) => c.entidad_tipo === "OBRA")
+          .map((c) => c.entidad_id),
+      ),
+    ];
+    const roomIds = [
+      ...new Set(
+        rawComments
+          .filter((c) => c.entidad_tipo === "HABITACION")
+          .map((c) => c.entidad_id),
+      ),
+    ];
 
-    const { data: reps } = await supabase
-      .from("repertorio_obras")
-      .select(
-        `id, obras ( titulo, obras_compositores ( compositores ( nombre, apellido ) ) ), programas_repertorios!inner ( id_programa ) `,
-      )
-      .eq("programas_repertorios.id_programa", targetId);
+    const contextMap = {};
 
-    reps?.forEach((r) => {
-      const obraData = r.obras;
-      const titulo = obraData?.titulo || "Sin Título";
-      let autorString = "";
-      const compositores = obraData?.obras_compositores || [];
-      if (compositores.length > 0 && compositores[0].compositores) {
-        const comp = compositores[0].compositores;
-        autorString = ` (${comp.apellido}, ${comp.nombre})`;
-      }
-      map[getThreadKey("OBRA", r.id)] = `Obra: ${titulo}${autorString}`;
-    });
-
-    const { data: hosp } = await supabase
-      .from("programas_hospedajes")
-      .select("id, hoteles(nombre), hospedaje_habitaciones(id, orden)")
-      .eq("id_programa", targetId);
-    hosp?.forEach((h) => {
-      h.hospedaje_habitaciones?.forEach((room) => {
-        map[getThreadKey("HABITACION", room.id)] =
-          `Hab. ${room.orden} (${h.hoteles?.nombre})`;
+    if (eventIds.length > 0) {
+      const { data: evs } = await supabase
+        .from("eventos")
+        .select("id, descripcion, fecha, id_gira")
+        .in("id", eventIds);
+      evs?.forEach((e) => {
+        contextMap[getCommentEntityKey("EVENTO", e.id)] = {
+          contexto: `${e.descripcion} (${format(new Date(e.fecha), "dd/MM")})`,
+          gira_id: e.id_gira,
+        };
       });
+    }
+
+    if (workIds.length > 0) {
+      const { data: reps } = await supabase
+        .from("repertorio_obras")
+        .select(
+          `id, programas_repertorios ( id_programa ), obras ( titulo, obras_compositores ( compositores ( nombre, apellido ) ) )`,
+        )
+        .in("id", workIds);
+      reps?.forEach((r) => {
+        const obraData = r.obras;
+        const titulo = obraData?.titulo || "Sin Título";
+        let autorString = "";
+        const compositores = obraData?.obras_compositores || [];
+        if (compositores.length > 0 && compositores[0].compositores) {
+          const comp = compositores[0].compositores;
+          autorString = ` (${comp.apellido}, ${comp.nombre})`;
+        }
+        contextMap[getCommentEntityKey("OBRA", r.id)] = {
+          contexto: `Obra: ${titulo}${autorString}`,
+          gira_id: r.programas_repertorios?.id_programa,
+        };
+      });
+    }
+
+    if (roomIds.length > 0) {
+      const { data: rooms } = await supabase
+        .from("hospedaje_habitaciones")
+        .select("id, orden, programas_hospedajes(id_programa, hoteles(nombre))")
+        .in("id", roomIds);
+      rooms?.forEach((r) => {
+        contextMap[getCommentEntityKey("HABITACION", r.id)] = {
+          contexto: `Hab. ${r.orden} (${r.programas_hospedajes?.hoteles?.nombre})`,
+          gira_id: r.programas_hospedajes?.id_programa,
+        };
+      });
+    }
+
+    const giraIds = new Set();
+    rawComments.forEach((c) => {
+      if (c.entidad_tipo === "GIRA") giraIds.add(Number(c.entidad_id));
+      const info = contextMap[getCommentEntityKey(c.entidad_tipo, c.entidad_id)];
+      if (info?.gira_id) giraIds.add(Number(info.gira_id));
     });
-    return map;
+    if (scopedGiraId) giraIds.add(Number(scopedGiraId));
+
+    const progMap = {};
+    if (giraIds.size > 0) {
+      const { data: progs } = await supabase
+        .from("programas")
+        .select("id, nombre_gira, nomenclador, mes_letra")
+        .in("id", [...giraIds]);
+      progs?.forEach((p) => {
+        progMap[p.id] = p;
+      });
+    }
+
+    let enriched = rawComments.map((c) => {
+      let info = {
+        contexto: `${c.entidad_tipo} #${c.entidad_id}`,
+        gira_id: null,
+      };
+      if (c.entidad_tipo === "GIRA") {
+        info.gira_id = parseInt(c.entidad_id, 10);
+        info.contexto = scopedGiraId ? "General de Gira" : "General";
+      } else {
+        const key = getCommentEntityKey(c.entidad_tipo, c.entidad_id);
+        if (contextMap[key]) info = contextMap[key];
+      }
+      const progData = progMap[info.gira_id];
+      return {
+        ...c,
+        contexto: info.contexto,
+        gira_id: info.gira_id,
+        nombre_gira: progData ? progData.nombre_gira : "Sin Asignar",
+        nomenclador: progData
+          ? `${progData.mes_letra} | ${progData.nomenclador}`
+          : "",
+      };
+    });
+
+    if (scopedGiraId) {
+      const normalizedGiraId = normalizeCommentId(scopedGiraId);
+      enriched = enriched.filter((c) => {
+        if (
+          c.entidad_tipo === "GIRA" &&
+          normalizeCommentId(c.entidad_id) === normalizedGiraId
+        ) {
+          return true;
+        }
+        return normalizeCommentId(c.gira_id) === normalizedGiraId;
+      });
+    }
+
+    return enriched;
   };
 
-  const handleMarkThreadRead = async (thread) => {
+  const giraOptions = useMemo(() => {
+    const map = new Map();
+    threads.forEach((thread) => {
+      const id = thread.contextData?.gira_id;
+      if (!id) return;
+      map.set(String(id), thread.contextData.nombre_gira || `Gira ${id}`);
+    });
+    return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1], "es"));
+  }, [threads]);
+
+  const filteredThreads = useMemo(() => {
+    let result = threads;
+    if (hilo) result = result.filter((thread) => threadMatchesHilo(thread, hilo));
+    if (filterMentioned) {
+      result = result.filter((thread) => threadMentionsUser(thread, user.id));
+    }
+    if (filterUnread) {
+      result = result.filter((thread) =>
+        threadHasUnread(thread, lastReadMap, user.id),
+      );
+    }
+    if (filterMine) {
+      result = result.filter((thread) => threadIsMine(thread, user.id));
+    }
+    if (filterType) {
+      result = result.filter(
+        (thread) =>
+          normalizeCommentEntityType(thread.contextData.entidad_tipo) ===
+          filterType,
+      );
+    }
+    if (filterGira) {
+      result = result.filter(
+        (thread) => String(thread.contextData.gira_id) === String(filterGira),
+      );
+    }
+    if (search.trim()) {
+      result = result.filter((thread) => threadMatchesSearch(thread, search));
+    }
+    return result;
+  }, [
+    threads,
+    hilo,
+    filterMentioned,
+    filterUnread,
+    filterMine,
+    filterType,
+    filterGira,
+    search,
+    lastReadMap,
+    user.id,
+  ]);
+
+  const persistRead = async (thread, { reload = true } = {}) => {
     const context = thread.contextData;
     const now = new Date().toISOString();
-    const key = getThreadKey(context.entidad_tipo, context.entidad_id);
-
+    const key = getCommentEntityKey(context.entidad_tipo, context.entidad_id);
     setLastReadMap((prev) => ({ ...prev, [key]: now }));
-
     const { error } = await supabase.from("comentarios_lecturas").upsert(
-      {
-        user_id: user.id,
-        entidad_tipo: context.entidad_tipo,
-        entidad_id: normalizeId(context.entidad_id),
-        last_read_at: now,
-      },
+      buildCommentLecturaRows(
+        user.id,
+        context.entidad_tipo,
+        context.entidad_id,
+        now,
+      ),
       { onConflict: "user_id, entidad_tipo, entidad_id" },
     );
-
-    if (!error) fetchGlobalComments();
-    else console.error("Error al guardar lectura:", error);
+    if (error) console.error("Error al guardar lectura:", error);
+    else if (reload) fetchGlobalComments();
   };
 
-  const handleMarkThreadUnread = async (thread) => {
+  const persistUnread = async (thread) => {
     const context = thread.contextData;
-    const key = getThreadKey(context.entidad_tipo, context.entidad_id);
-
+    const key = getCommentEntityKey(context.entidad_tipo, context.entidad_id);
     setLastReadMap((prev) => ({ ...prev, [key]: new Date(0).toISOString() }));
-
     const { error } = await supabase
       .from("comentarios_lecturas")
       .delete()
-      .match({
-        user_id: user.id,
-        entidad_tipo: context.entidad_tipo,
-        entidad_id: normalizeId(context.entidad_id),
-      });
+      .eq("user_id", user.id)
+      .eq("entidad_id", normalizeCommentId(context.entidad_id))
+      .in("entidad_tipo", commentLecturaTipos(context.entidad_tipo));
     if (!error) fetchGlobalComments();
   };
 
-  const handleInputChange = (e) => {
-    const val = e.target.value;
-    setNewResponse(val);
-    const words = val.split(" ");
-    const lastWord = words[words.length - 1];
-    if (lastWord.startsWith("@")) {
-      setMentionQuery(lastWord.slice(1));
-      setShowMentions(true);
-    } else {
-      setShowMentions(false);
-      setMentionQuery(null);
-    }
+  const markAllRead = async () => {
+    const now = new Date().toISOString();
+    const seen = new Set();
+    const rows = [];
+    filteredThreads.forEach((thread) => {
+      const key = getCommentEntityKey(
+        thread.contextData.entidad_tipo,
+        thread.contextData.entidad_id,
+      );
+      if (seen.has(key)) return;
+      seen.add(key);
+      rows.push(
+        ...buildCommentLecturaRows(
+          user.id,
+          thread.contextData.entidad_tipo,
+          thread.contextData.entidad_id,
+          now,
+        ),
+      );
+    });
+    if (!rows.length) return;
+    await supabase
+      .from("comentarios_lecturas")
+      .upsert(rows, { onConflict: "user_id, entidad_tipo, entidad_id" });
+    fetchGlobalComments();
   };
 
-  const selectMentionUser = (u) => {
-    const words = newResponse.split(" ");
-    words.pop();
-    const userNameTag = `@${u.nombre}${u.apellido}`;
-    const newText = [...words, userNameTag, ""].join(" ");
-    setNewResponse(newText);
-    setShowMentions(false);
-    if (replyInputRef.current) replyInputRef.current.focus();
-  };
-
-  const handleReplySubmit = async (e) => {
-    e.preventDefault();
-    if (!newResponse.trim() || !replyingThread) return;
-    setSending(true);
-
-    handleMarkThreadRead(replyingThread);
-
-    const context = replyingThread.contextData;
-    const taggedIds = usersList
-      .filter((u) => {
-        const tag = `@${u.nombre}${u.apellido}`;
-        return newResponse.includes(tag);
-      })
-      .map((u) => u.id);
-
-    // RESPONDER AL ÚLTIMO MENSAJE DEL HILO (Para mantenerlo lineal en el tiempo)
-    // Opcional: Podríamos responder al thread.messages[0] si quisiéramos estructura de árbol estricta
-    const lastMsgId =
-      replyingThread.messages[replyingThread.messages.length - 1].id;
-
-    const payload = {
-      entidad_tipo: context.entidad_tipo,
-      entidad_id: normalizeId(context.entidad_id),
-      id_autor: user.id,
-      contenido: newResponse,
-      etiquetados: taggedIds,
-      parent_id: lastMsgId,
-      resuelto: false,
-      deleted: false,
-    };
-
-    try {
-      const { error } = await supabase
-        .from("sistema_comentarios")
-        .insert([payload]);
-      if (error) throw error;
-      setNewResponse("");
-      setReplyingThread(null);
-      await fetchGlobalComments();
-    } catch (err) {
-      alert("Error al guardar: " + err.message);
-    } finally {
-      setSending(false);
+  const handleNavigate = (thread) => {
+    if (!onNavigate) return;
+    if (threadHasUnread(thread, lastReadMap, user.id)) persistRead(thread);
+    const target = commentNavigateTarget(thread.contextData);
+    if (!target.giraId) {
+      confirm({
+        title: "Sin gira asociada",
+        message: "No se pudo determinar la gira de este pendiente.",
+        hideCancel: true,
+        confirmText: "Entendido",
+        overlayClassName: "z-[120]",
+      });
+      return;
     }
+    onNavigate(target.giraId, target.view, target.subTab, target);
   };
 
   const handleResolveThread = async (thread) => {
-    if (!(await confirm({
-      title: "Resolver hilo",
-      message: "¿Marcar todo este hilo como resuelto?",
-    }))) return;
-    const ids = thread.messages.map((m) => m.id);
+    if (
+      !(await confirm({
+        title: "Resolver hilo",
+        message: "¿Marcar este tema y sus respuestas como resuelto?",
+        overlayClassName: "z-[120]",
+      }))
+    ) {
+      return;
+    }
+    const ids = collectDescendantIds(
+      thread.messages,
+      thread.rootId,
+    );
     await supabase
       .from("sistema_comentarios")
       .update({
@@ -918,15 +475,26 @@ export default function GlobalCommentsViewer({
   };
 
   const handleArchiveMsg = async (id) => {
-    if (!(await confirm({
-      title: "Eliminar mensaje",
-      message: "¿Eliminar este mensaje?",
-      destructive: true,
-    }))) return;
+    if (
+      !(await confirm({
+        title: "Eliminar mensaje",
+        message: "¿Eliminar este mensaje?",
+        destructive: true,
+        overlayClassName: "z-[120]",
+      }))
+    ) {
+      return;
+    }
+    const thread = threads.find((item) =>
+      item.messages.some((msg) => String(msg.id) === String(id)),
+    );
+    const ids = thread
+      ? collectDescendantIds(thread.messages, id)
+      : [id];
     await supabase
       .from("sistema_comentarios")
       .update({ deleted: true })
-      .eq("id", id);
+      .in("id", ids);
     fetchGlobalComments();
   };
 
@@ -938,78 +506,223 @@ export default function GlobalCommentsViewer({
     fetchGlobalComments();
   };
 
-  const filteredUsers = usersList.filter(
-    (u) =>
-      mentionQuery === "" ||
-      `${u.nombre} ${u.apellido}`
-        .toLowerCase()
-        .includes(mentionQuery?.toLowerCase()),
-  );
+  const handleReplySubmit = async (thread) => {
+    if (!replyText.trim()) return;
+    setSending(true);
+    persistRead(thread, { reload: false });
+    const payload = {
+      entidad_tipo: normalizeCommentEntityType(thread.contextData.entidad_tipo),
+      entidad_id: normalizeCommentId(thread.contextData.entidad_id),
+      id_autor: user.id,
+      contenido: replyText,
+      etiquetados: extractMentionIds(replyText, usersList),
+      parent_id: thread.lastMessage.id,
+      fecha_limite: replyDeadline || null,
+      resuelto: false,
+      deleted: false,
+    };
+    try {
+      const { error } = await supabase.from("sistema_comentarios").insert([payload]);
+      if (error) throw error;
+      setReplyText("");
+      setReplyDeadline("");
+      setReplyingKey(null);
+      await fetchGlobalComments();
+    } catch (err) {
+      await confirm({
+        title: "No se pudo guardar",
+        message: err.message,
+        hideCancel: true,
+        confirmText: "Entendido",
+        overlayClassName: "z-[120]",
+      });
+    } finally {
+      setSending(false);
+    }
+  };
 
-  return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-in fade-in">
+  const getContextIcon = (type) => {
+    if (type === "EVENTO") return <IconCalendar size={14} />;
+    if (type === "OBRA") return <IconMusic size={14} />;
+    if (type === "HABITACION") return <IconBed size={14} />;
+    return <IconLink size={14} />;
+  };
+
+  const shell = (
+    <div
+      className={
+        isPage
+          ? "h-full w-full bg-white dark:bg-slate-900 flex flex-col"
+          : "fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-in fade-in"
+      }
+    >
       {dialog}
-      <div className="bg-white w-full max-w-4xl h-[85vh] rounded-xl shadow-2xl flex flex-col relative">
-        <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="bg-amber-100 p-2 rounded-full text-amber-600">
-              <IconAlertCircle size={20} />
-            </div>
-            <div>
-              <h3 className="font-bold text-slate-800 text-lg">
-                {giraId ? "Pendientes de Gira" : "Gestor General de Pendientes"}
-              </h3>
-              <div className="flex items-center gap-2 mt-1">
-                <span
-                  className={`text-[10px] px-2 py-0.5 rounded-full font-bold border ${
-                    counts.total > 0
-                      ? "bg-indigo-100 text-indigo-600 border-indigo-200"
-                      : "bg-slate-100 text-slate-400 border-slate-200"
-                  }`}
-                >
-                  {counts.total} hilos no leídos
-                </span>
-                {counts.mentioned > 0 && (
-                  <span className="text-[10px] bg-red-100 text-red-600 px-2 py-0.5 rounded-full font-bold border border-red-200 animate-pulse">
-                    @{counts.mentioned} menciones no leídas
+      <div
+        className={
+          isPage
+            ? "bg-white dark:bg-slate-900 w-full h-full flex flex-col"
+            : "bg-white dark:bg-slate-900 w-full max-w-4xl h-[85vh] rounded-xl shadow-2xl flex flex-col relative"
+        }
+      >
+        <div className="p-4 border-b border-slate-100 dark:border-slate-700 flex flex-col gap-3 bg-slate-50 dark:bg-slate-800 shrink-0">
+          <div className="flex justify-between items-start gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="bg-amber-100 dark:bg-amber-950 p-2 rounded-full text-amber-600">
+                <IconAlertCircle size={20} />
+              </div>
+              <div>
+                <h3 className="font-bold text-slate-800 dark:text-slate-100 text-lg">
+                  {giraId ? "Pendientes de Gira" : "Gestor General de Pendientes"}
+                </h3>
+                <div className="flex items-center gap-2 mt-1 flex-wrap">
+                  <span
+                    className={`text-[10px] px-2 py-0.5 rounded-full font-bold border ${
+                      counts.total > 0
+                        ? "bg-indigo-100 text-indigo-600 border-indigo-200"
+                        : "bg-slate-100 text-slate-400 border-slate-200"
+                    }`}
+                  >
+                    {counts.total}{" "}
+                    {counts.total === 1 ? "hilo no leído" : "hilos no leídos"}
                   </span>
-                )}
+                  {counts.mentioned > 0 && (
+                    <span className="text-[10px] bg-red-100 text-red-600 px-2 py-0.5 rounded-full font-bold border border-red-200 animate-pulse">
+                      @{counts.mentioned} menciones no leídas
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
+            <div className="flex gap-2 items-center">
+              {onClose && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="p-2 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-full text-slate-400 hover:text-slate-600 transition-colors"
+                  title="Cerrar"
+                >
+                  <IconX size={20} />
+                </button>
+              )}
+            </div>
           </div>
-          <div className="flex gap-2">
+
+          <div className="flex flex-wrap gap-2 items-center">
+            <div className="relative flex-1 min-w-[180px]">
+              <IconSearch
+                size={14}
+                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Buscar gira, persona o texto..."
+                className="w-full pl-8 pr-3 py-1.5 rounded-lg text-xs border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
             <button
+              type="button"
               onClick={() => setFilterUnread(!filterUnread)}
               className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-all border ${
                 filterUnread
                   ? "bg-indigo-600 text-white border-indigo-600"
-                  : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                  : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-200 border-slate-200 dark:border-slate-600 hover:bg-slate-50"
               }`}
+              title="Mostrar solo hilos no leídos"
             >
-              <IconEyeOff size={14} />{" "}
+              <IconEyeOff size={14} />
               {filterUnread ? "Solo No Leídos" : "Filtrar No Leídos"}
             </button>
             <button
+              type="button"
               onClick={() => setFilterMentioned(!filterMentioned)}
               className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition-all border ${
                 filterMentioned
                   ? "bg-indigo-600 text-white border-indigo-600"
-                  : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                  : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-200 border-slate-200 dark:border-slate-600 hover:bg-slate-50"
               }`}
+              title="Mostrar solo hilos donde te mencionan"
             >
-              <IconAtSign size={14} />{" "}
+              <IconAtSign size={14} />
               {filterMentioned ? "Mis menciones" : "Filtrar Menciones"}
             </button>
             <button
-              onClick={onClose}
-              className="p-2 hover:bg-slate-200 rounded-full text-slate-400 hover:text-slate-600 transition-colors"
+              type="button"
+              onClick={() => setFilterMine(!filterMine)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${
+                filterMine
+                  ? "bg-indigo-600 text-white border-indigo-600"
+                  : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-200 border-slate-200 dark:border-slate-600"
+              }`}
+              title="Hilos en los que participaste"
             >
-              <IconX size={20} />
+              Míos
+            </button>
+            <select
+              value={filterType}
+              onChange={(e) => setFilterType(e.target.value)}
+              className="px-2 py-1.5 rounded-lg text-xs border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 dark:text-slate-100"
+              title="Filtrar por tipo"
+            >
+              <option value="">Todos los tipos</option>
+              <option value="GIRA">Gira</option>
+              <option value="EVENTO">Evento</option>
+              <option value="OBRA">Obra</option>
+              <option value="HABITACION">Habitación</option>
+            </select>
+            {!giraId && (
+              <select
+                value={filterGira}
+                onChange={(e) => setFilterGira(e.target.value)}
+                className="px-2 py-1.5 rounded-lg text-xs border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 dark:text-slate-100 max-w-[180px]"
+                title="Filtrar por gira"
+              >
+                <option value="">Todas las giras</option>
+                {giraOptions.map(([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            )}
+            <button
+              type="button"
+              onClick={markAllRead}
+              className="px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-200"
+              title="Marcar como leídos los hilos visibles"
+            >
+              Marcar todo leído
+            </button>
+          </div>
+
+          <div className="flex p-1 bg-slate-200 dark:bg-slate-700 rounded-lg w-fit">
+            <button
+              type="button"
+              onClick={() => setViewMode("pending")}
+              className={`px-3 py-1 text-xs font-bold rounded-md ${
+                viewMode === "pending"
+                  ? "bg-white dark:bg-slate-900 text-indigo-600 shadow-sm"
+                  : "text-slate-500"
+              }`}
+            >
+              Pendientes
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("history")}
+              className={`px-3 py-1 text-xs font-bold rounded-md ${
+                viewMode === "history"
+                  ? "bg-white dark:bg-slate-900 text-indigo-600 shadow-sm"
+                  : "text-slate-500"
+              }`}
+            >
+              Historial
             </button>
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50/30">
+        <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50/30 dark:bg-slate-950/40">
           {loading && (
             <div className="text-center py-10">
               <IconLoader className="animate-spin inline text-indigo-500" />
@@ -1018,131 +731,258 @@ export default function GlobalCommentsViewer({
           {!loading && filteredThreads.length === 0 && (
             <div className="flex flex-col items-center justify-center h-full text-slate-400 opacity-60">
               <IconCheckCircle size={64} className="text-emerald-200 mb-4" />
-              <p className="font-medium">¡Todo al día!</p>
-              <p className="text-sm">No hay mensajes pendientes.</p>
+              <p className="font-medium">
+                {viewMode === "history" ? "Sin historial" : "¡Todo al día!"}
+              </p>
+              <p className="text-sm">
+                {viewMode === "history"
+                  ? "No hay hilos resueltos o archivados."
+                  : "No hay mensajes pendientes."}
+              </p>
             </div>
           )}
 
-          {filteredThreads.map((thread) => (
-            <GlobalThreadItem
-              key={thread.key}
-              thread={thread}
-              user={user}
-              isAdmin={isAdmin}
-              lastReadMap={lastReadMap}
-              onReply={(t) => setReplyingThread(t)}
-              onResolve={handleResolveThread}
-              onDelete={handleArchiveMsg}
-              onUpdateDate={handleUpdateDate}
-              onNavigate={onNavigate}
-              onMarkRead={handleMarkThreadRead}
-              onMarkUnread={handleMarkThreadUnread}
-              editingDateId={editingDateId}
-              setEditingDateId={setEditingDateId}
-              isGlobalView={!giraId}
-              onPreviewImage={setPreviewImage} // Propagar función de zoom
-            />
-          ))}
-        </div>
+          {filteredThreads.map((thread) => {
+            const contextData = thread.contextData;
+            const unread = threadHasUnread(thread, lastReadMap, user.id);
+            const mentioned = threadMentionsUser(thread, user.id);
+            const lastReadAt = getThreadLastReadAt(thread, lastReadMap);
+            const isExpanded = expanded[thread.key] ?? thread.messages.length <= 3;
+            const tree = attachTreeChildren(thread.messages, thread.rootId);
+            const focused = hilo && threadMatchesHilo(thread, hilo);
 
-        {replyingThread && (
-          <div className="p-4 bg-white border-t border-slate-200 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)] animate-in slide-in-from-bottom-5 z-20 relative">
-            {showMentions && (
-              <div className="absolute bottom-full left-4 mb-2 w-64 bg-white border border-slate-200 shadow-2xl rounded-lg max-h-48 overflow-y-auto z-[100]">
-                <div className="text-[10px] font-bold text-slate-400 bg-slate-50 px-2 py-1 uppercase">
-                  Sugerencias
-                </div>
-                {filteredUsers.length > 0 ? (
-                  filteredUsers.map((u) => (
-                    <div
-                      key={u.id}
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        selectMentionUser(u);
-                      }}
-                      className="px-3 py-2 text-sm hover:bg-indigo-50 cursor-pointer flex items-center gap-2 text-slate-700"
-                    >
-                      <UserAvatar user={u} size="sm" />
-                      {u.nombre} {u.apellido}
+            return (
+              <div
+                key={thread.key}
+                ref={(node) => {
+                  threadRefs.current[thread.key] = node;
+                }}
+                className={`bg-white dark:bg-slate-900 rounded-lg border shadow-sm flex flex-col transition-all hover:shadow-md relative ${
+                  unread
+                    ? "border-l-4 border-l-blue-500 ring-1 ring-blue-50"
+                    : mentioned
+                      ? "border-l-4 border-l-indigo-300"
+                      : "border-slate-200 dark:border-slate-700"
+                } ${focused ? "ring-2 ring-indigo-400" : ""}`}
+              >
+                {unread && (
+                  <span className="absolute -top-1 -left-1 w-3 h-3 bg-blue-500 rounded-full border-2 border-white shadow-sm z-10 animate-pulse" />
+                )}
+
+                <div
+                  className={`p-3 border-b border-slate-100 dark:border-slate-700 flex justify-between items-start rounded-t-lg ${
+                    unread ? "bg-blue-50/30 dark:bg-blue-950/30" : "bg-slate-50/50 dark:bg-slate-800/60"
+                  }`}
+                >
+                  <div className="flex flex-col gap-1 max-w-[70%]">
+                    <div className="flex items-center gap-2 flex-wrap text-[10px] uppercase font-bold text-slate-400">
+                      {!giraId && contextData.nombre_gira ? (
+                        <>
+                          <span className="text-indigo-600 bg-indigo-50 dark:bg-indigo-950 px-1.5 rounded">
+                            {contextData.nombre_gira}
+                          </span>
+                          {contextData.nomenclador && (
+                            <span className="text-slate-500 hidden sm:inline">
+                              {contextData.nomenclador}
+                            </span>
+                          )}
+                          <span>•</span>
+                        </>
+                      ) : null}
+                      <span>
+                        {ENTITY_LABELS[contextData.entidad_tipo] ||
+                          contextData.entidad_tipo}
+                      </span>
                     </div>
-                  ))
-                ) : (
-                  <div className="p-2 text-xs text-slate-400 italic">
-                    No encontrado
+                    <span
+                      className={`text-sm truncate ${
+                        unread
+                          ? "font-black text-slate-900 dark:text-white"
+                          : "font-bold text-slate-700 dark:text-slate-200"
+                      }`}
+                      title={contextData.contexto || "General"}
+                    >
+                      {contextData.contexto || "General"}
+                    </span>
+                    <span className="text-xs text-slate-500 line-clamp-2">
+                      {thread.root.contenido}
+                    </span>
+                  </div>
+
+                  <div className="flex gap-1 shrink-0">
+                    {unread ? (
+                      <button
+                        type="button"
+                        onClick={() => persistRead(thread)}
+                        className="p-1.5 rounded bg-white text-blue-500 hover:bg-blue-100 border border-blue-100"
+                        title="Marcar como leído"
+                      >
+                        <IconEye size={16} />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => persistUnread(thread)}
+                        className="p-1.5 rounded text-slate-300 hover:text-blue-500 hover:bg-blue-50"
+                        title="Marcar como no leído"
+                      >
+                        <IconEyeOff size={16} />
+                      </button>
+                    )}
+                    {onNavigate && (
+                      <button
+                        type="button"
+                        onClick={() => handleNavigate(thread)}
+                        className="p-1.5 rounded bg-slate-50 text-slate-500 hover:bg-indigo-50 hover:text-indigo-600"
+                        title="Ir al detalle"
+                      >
+                        {getContextIcon(contextData.entidad_tipo)}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setConversation({
+                          type: contextData.entidad_tipo,
+                          id: contextData.entidad_id,
+                          title:
+                            contextData.nombre_gira ||
+                            contextData.contexto ||
+                            "Conversación",
+                          threadId: thread.rootId,
+                        })
+                      }
+                      className="p-1.5 rounded hover:bg-indigo-50 text-slate-500 hover:text-indigo-600"
+                      title="Abrir conversación"
+                    >
+                      <IconMessageCircle size={16} />
+                    </button>
+                    {viewMode === "pending" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReplyingKey(thread.key);
+                          setReplyText("");
+                          setReplyDeadline("");
+                          setExpanded((prev) => ({ ...prev, [thread.key]: true }));
+                        }}
+                        className="p-1.5 rounded hover:bg-indigo-50 text-indigo-500"
+                        title="Responder al hilo"
+                      >
+                        <IconArrowRight size={16} />
+                      </button>
+                    )}
+                    {viewMode === "pending" && (
+                      <button
+                        type="button"
+                        onClick={() => handleResolveThread(thread)}
+                        className="p-1.5 rounded hover:bg-emerald-50 text-slate-300 hover:text-emerald-600"
+                        title="Resolver este tema"
+                      >
+                        <IconCheckCircle size={16} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="p-3 flex flex-col pb-1">
+                  {isExpanded ? (
+                    <CommentMessageNode
+                      msg={tree}
+                      user={user}
+                      users={usersList}
+                      isAdmin={isAdmin}
+                      lastReadAt={lastReadAt}
+                      onDelete={handleArchiveMsg}
+                      onPreviewImage={setPreviewImage}
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      className="text-xs text-indigo-600 text-left"
+                      onClick={() =>
+                        setExpanded((prev) => ({ ...prev, [thread.key]: true }))
+                      }
+                    >
+                      Ver {thread.messages.length} mensajes
+                    </button>
+                  )}
+                  {thread.messages.length > 3 && isExpanded && (
+                    <button
+                      type="button"
+                      className="text-[10px] text-slate-400 mt-1 text-left"
+                      onClick={() =>
+                        setExpanded((prev) => ({ ...prev, [thread.key]: false }))
+                      }
+                    >
+                      Compactar hilo
+                    </button>
+                  )}
+                </div>
+
+                {replyingKey === thread.key && (
+                  <div className="px-3 pb-3">
+                    <CommentComposer
+                      value={replyText}
+                      onChange={setReplyText}
+                      onSubmit={() => handleReplySubmit(thread)}
+                      users={usersList}
+                      placeholder="Escribe tu respuesta... (Usa @ para mencionar)"
+                      sending={sending}
+                      currentUser={currentUserData || user}
+                      deadline={replyDeadline}
+                      onDeadlineChange={setReplyDeadline}
+                      autoFocus
+                    />
                   </div>
                 )}
-              </div>
-            )}
-            <div className="flex justify-between items-center mb-2 text-xs text-indigo-600 bg-indigo-50 px-3 py-1.5 rounded-lg border border-indigo-100">
-              <span className="truncate max-w-[80%]">
-                Respondiendo a: <b>{replyingThread.contextData.contexto}</b>
-              </span>
-              <button
-                onClick={() => setReplyingThread(null)}
-                className="text-slate-400 hover:text-red-500 transition-colors"
-              >
-                <IconX size={16} />
-              </button>
-            </div>
-            <div className="flex gap-2 items-start">
-              {/* Avatar propio en input */}
-              <div className="mt-1">
-                <UserAvatar user={currentUserData || user} size="md" />
-              </div>
-              <form
-                onSubmit={handleReplySubmit}
-                className="flex gap-2 relative flex-1"
-              >
-                <input
-                  ref={replyInputRef}
-                  autoFocus
-                  type="text"
-                  className="flex-1 border border-slate-300 p-2.5 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
-                  placeholder="Escribe tu respuesta... (Usa @ para mencionar)"
-                  value={newResponse}
-                  onChange={handleInputChange}
-                  onKeyDown={(e) => {
-                    if (e.key === "Escape") setShowMentions(false);
-                  }}
-                />
-                <button
-                  disabled={sending}
-                  className="bg-indigo-600 text-white px-4 rounded-lg font-bold hover:bg-indigo-700 disabled:opacity-50 transition-colors flex items-center justify-center min-w-[50px]"
-                >
-                  {sending ? (
-                    <IconLoader className="animate-spin" size={20} />
-                  ) : (
-                    <IconSend size={20} />
-                  )}
-                </button>
-              </form>
-            </div>
-          </div>
-        )}
 
-        {/* --- LIGHTBOX (ZOOM IMAGEN) --- */}
-        {previewImage && (
-          <div
-            className="fixed inset-0 z-[100] bg-black/90 flex items-center justify-center p-4 animate-in fade-in duration-200 backdrop-blur-sm"
-            onClick={() => setPreviewImage(null)}
-          >
-            <div className="relative max-w-full max-h-full">
-              <button
-                onClick={() => setPreviewImage(null)}
-                className="absolute -top-10 right-0 text-white/80 hover:text-white"
-              >
-                <IconX size={32} />
-              </button>
-              <img
-                src={previewImage}
-                alt="Vista previa"
-                className="max-h-[85vh] max-w-[90vw] object-contain rounded-lg shadow-2xl animate-in zoom-in-95 duration-200"
-                onClick={(e) => e.stopPropagation()}
-              />
-            </div>
-          </div>
-        )}
+                <div className="px-3 py-2 border-t border-slate-50 dark:border-slate-800 flex justify-between items-center bg-slate-50/30 dark:bg-slate-800/40 rounded-b-lg">
+                  <CommentDeadline
+                    fechaLimite={thread.lastMessage.fecha_limite}
+                    resuelto={thread.lastMessage.resuelto}
+                    canEdit={
+                      thread.messages.some(
+                        (m) => String(m.id_autor) === String(user.id),
+                      ) || isAdmin
+                    }
+                    editing={editingDateId === thread.key}
+                    onStartEdit={() => setEditingDateId(thread.key)}
+                    onSave={(value) =>
+                      handleUpdateDate(thread.lastMessage.id, value)
+                    }
+                    onClear={() => handleUpdateDate(thread.lastMessage.id, null)}
+                  />
+                  {mentioned && (
+                    <span className="text-[9px] bg-indigo-600 text-white px-2 py-0.5 rounded-full font-bold flex items-center gap-1">
+                      <IconAtSign size={10} /> Para mí
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
+
+      <ImageLightbox src={previewImage} onClose={() => setPreviewImage(null)} />
+
+      {conversation && (
+        <CommentsManager
+          supabase={supabase}
+          entityType={conversation.type}
+          entityId={conversation.id}
+          title={conversation.title}
+          focusThreadId={conversation.threadId}
+          onClose={() => {
+            setConversation(null);
+            fetchGlobalComments();
+          }}
+        />
+      )}
     </div>
   );
+
+  if (isPage) return shell;
+  return createPortal(shell, document.body);
 }
